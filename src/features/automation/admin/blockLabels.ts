@@ -1,0 +1,30 @@
+// The names of the flow-builder blocks, as orm-whatsapp's blockDefinitions.ts shows them.
+const LABELS: Record<string, string> = {
+  text: 'Text',
+  image: 'Image',
+  audio: 'Audio',
+  video: 'Video',
+  file: 'File',
+  location: 'Location',
+  'user-input': 'User Input Flow',
+  'user-question': 'New Question',
+  interactive: 'Interactive Message',
+  button: 'Button',
+  'quick-reply': 'Quick Reply',
+  section: 'Section',
+  row: 'Row',
+  template: 'Template Message',
+  'cta-url': 'CTA URL Button',
+  condition: 'Condition',
+  'sequence-campaign': 'New Sequence Campaign',
+  'sequence-message': 'Send Message After',
+  'label-assign': 'Label Assign',
+  'status-assign': 'Status Assign',
+  'random-number': 'Random Number Generator',
+  delay: 'Delay',
+  'session-reminder': 'Session Reminder',
+  'voice-call': 'AI Voice Call',
+  'ai-agent': 'AI Agent',
+}
+
+export const blockLabel = (type: string) => LABELS[type] ?? type
