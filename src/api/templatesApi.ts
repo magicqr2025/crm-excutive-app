@@ -19,6 +19,8 @@ export interface MessageTemplate {
   /** On WhatsApp: it can't be changed, and deleting it deletes it there too. */
   metaManaged?: boolean
   body: string
+  /** The numbered slots in the body, e.g. ['1', '2']. */
+  variables?: string[]
   updatedAt: string
   /** 'Text', 'Image', 'Video' or 'Document'. */
   headerType?: string
@@ -31,7 +33,7 @@ export interface MessageTemplate {
   buttonMode?: 'none' | 'cta' | 'quick-reply'
   ctaButtons?: { id: string; text: string }[]
   quickReplyButtons?: string[]
-  mixedButtons?: { id: string; text: string }[]
+  mixedButtons?: { id: string; text: string; kind?: string; urlType?: string; value?: string; example?: string; index?: number }[]
 }
 
 const businessId = () => {

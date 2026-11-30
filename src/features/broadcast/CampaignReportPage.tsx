@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, RotateCcw, Trash2 } from 'lucide-react'
+import { AlertTriangle, Pencil, RotateCcw, Trash2 } from 'lucide-react'
 import { fetchCampaign, type Campaign, type RecipientStatus } from '@/api/broadcastsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -123,6 +123,11 @@ function Report({ campaign }: { campaign: Campaign }) {
       </dl>
 
       <div className="flex flex-wrap gap-2">
+        {campaign.status === 'scheduled' && (
+          <Button className="h-11 gap-1.5" onClick={() => navigate(`/admin/broadcasts/${campaign.id}/edit`)}>
+            <Pencil size={15} /> Edit
+          </Button>
+        )}
         {canRetry(campaign) && (
           <Button className="h-11 gap-1.5" onClick={() => setRetrying(true)}>
             <RotateCcw size={15} /> {campaign.processed === 0 ? 'Retry campaign' : 'Retry failed'}

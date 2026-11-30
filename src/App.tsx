@@ -28,6 +28,7 @@ const TaskBoardPage = lazy(() => import('@/features/tasks/board/TaskBoardPage').
 const ProjectNotesPage = lazy(() => import('@/features/tasks/notes/ProjectNotesPage').then((m) => ({ default: m.ProjectNotesPage })))
 const LinkEditorPage = lazy(() => import('@/features/scheduling/admin/LinkEditorPage').then((m) => ({ default: m.LinkEditorPage })))
 const CreateTemplatePage = lazy(() => import('@/features/templates/create/CreateTemplatePage').then((m) => ({ default: m.CreateTemplatePage })))
+const CampaignFormPage = lazy(() => import('@/features/broadcast/create/CampaignFormPage').then((m) => ({ default: m.CampaignFormPage })))
 const BroadcastsPage = lazy(() => import('@/features/broadcast/BroadcastsPage').then((m) => ({ default: m.BroadcastsPage })))
 const CampaignReportPage = lazy(() => import('@/features/broadcast/CampaignReportPage').then((m) => ({ default: m.CampaignReportPage })))
 const TemplatesPage = lazy(() => import('@/features/templates/TemplatesPage').then((m) => ({ default: m.TemplatesPage })))
@@ -111,6 +112,8 @@ export default function App() {
               <Route path="/admin/templates" element={<TemplatesPage />} />
               <Route path="/admin/broadcasts" element={<BroadcastsPage />} />
               <Route path="/admin/broadcasts/:campaignId" element={<CampaignReportPage />} />
+              <Route path="/admin/broadcasts/new" element={<CampaignFormPage />} />
+              <Route path="/admin/broadcasts/:campaignId/edit" element={<CampaignFormPage />} />
               <Route path="/admin/templates/new" element={<CreateTemplatePage />} />
               <Route path="/meetings/links/new" element={<LinkEditorPage />} />
               <Route path="/meetings/links/:linkId/edit" element={<LinkEditorPage />} />
