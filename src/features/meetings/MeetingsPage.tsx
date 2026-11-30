@@ -57,6 +57,7 @@ export function MeetingsPage() {
   })
   const allCard = allCardFor(range)
   const userId = useAuthStore((s) => s.user?.id ?? '')
+  const isAdmin = useAuthStore((s) => s.isAdmin)
   const [formOpen, setFormOpen] = useState(Boolean(prefillContact))
   const [contact, setContact] = useState<CrmContact | null>(prefillContact)
 
@@ -136,7 +137,7 @@ export function MeetingsPage() {
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {meetings.map((meeting) => (
-              <MeetingCard key={meeting.id} meeting={meeting} userId={userId} isAdmin={false} showContact onOpen={() => navigate(`/meetings/${meeting.id}`)} />
+              <MeetingCard key={meeting.id} meeting={meeting} userId={userId} isAdmin={isAdmin} showContact onOpen={() => navigate(`/meetings/${meeting.id}`)} />
             ))}
           </div>
         )}

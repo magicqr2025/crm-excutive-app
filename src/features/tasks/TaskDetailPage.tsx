@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Building2, ChevronDown, CalendarClock, Check, CircleCheck, Clock, Copy, Eye, FolderKanban, Pencil, Play, UserPlus, UserRound, X, XCircle } from 'lucide-react'
+import { ArrowLeft, Building2, ChevronDown, CalendarClock, Check, CircleCheck, Clock, Copy, Eye, FolderKanban, Pencil, Play, Trash2, UserPlus, UserRound, X, XCircle } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
@@ -14,6 +14,7 @@ import { useAuthStore, useCan } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
 import { ActionButton, FactCell } from './TaskCardParts'
 import { CancelTaskDialog, ReassignMenu } from './TaskDialogs'
+import { DeleteTaskDialog } from './DeleteTaskDialog'
 import { TaskComments } from './TaskComments'
 import { TaskLog } from './TaskLog'
 import { TaskSubtasks } from './TaskSubtasks'
@@ -120,6 +121,7 @@ function TaskView({ task, staff, userId, isAdmin }: { task: CrmTask; staff: Staf
   const setStatus = useSetTaskStatus()
   const updateTask = useUpdateTask()
   const [cancelling, setCancelling] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const can = getTaskPermissions(task, userId, isAdmin)
   const overdue = isTaskOverdue(task)
   const completedLate = isTaskCompletedLate(task)
@@ -344,9 +346,15 @@ function TaskView({ task, staff, userId, isAdmin }: { task: CrmTask; staff: Staf
         )}
         <TaskComments task={task} staff={staff} userId={userId} />
 
+        {isAdmin && (
+          <Button variant="secondary" className="h-11 w-full justify-center gap-1.5 text-[var(--error)]" onClick={() => setDeleting(true)}>
+            <Trash2 size={15} /> Delete task
+          </Button>
+        )}
       </div>
 
       <CancelTaskDialog task={cancelling ? task : null} onClose={() => setCancelling(false)} />
+      {deleting && <DeleteTaskDialog task={task} onClose={() => setDeleting(false)} onDeleted={() => navigate('/tasks', { replace: true })} />}
     </div>
   )
 }

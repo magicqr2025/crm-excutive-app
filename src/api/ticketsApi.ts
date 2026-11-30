@@ -204,5 +204,23 @@ export const fetchTicketAttachment = (id: string) => apiRequestBlob(`/crm/ticket
 export const fetchTicketMasters = (kind: 'categories' | 'products') =>
   apiRequest<TicketMaster[]>(`/crm/tickets/${kind}?business_id=${encodeURIComponent(businessId())}`, { headers: authHeaders() })
 
+// Admin: managing the lists above.
+export const fetchAllTicketMasters = (kind: 'categories' | 'products') =>
+  apiRequest<TicketMaster[]>(`/crm/tickets/${kind}?business_id=${encodeURIComponent(businessId())}&include_inactive=true`, { headers: authHeaders() })
+
+export const createTicketMaster = (kind: 'categories' | 'products', name: string) =>
+  apiRequest<TicketMaster>(`/crm/tickets/${kind}`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ business_id: businessId(), name }) })
+
+export const updateTicketMaster = (kind: 'categories' | 'products', id: string, patch: { name?: string; isActive?: boolean }) =>
+  apiRequest<TicketMaster>(`/crm/tickets/${kind}/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify({ name: patch.name, is_active: patch.isActive }),
+  })
+
+/** Refused when a ticket already uses it. */
+export const deleteTicketMaster = (kind: 'categories' | 'products', id: string) =>
+  apiRequest<unknown>(`/crm/tickets/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() })
+
 /** The slug of the business's public ticket page (/public/<slug>/ticket). Any role that can view tickets may read it. */
 export const fetchTicketPublicLink = () => apiRequest<{ slug: string; agency_domain: string | null }>('/crm/tickets/public-link', { headers: authHeaders() })
