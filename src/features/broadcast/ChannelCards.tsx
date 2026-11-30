@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { CheckCircle2, Mail, PhoneCall, Plus } from 'lucide-react'
 import { botLabel, type Bot } from '@/api/botsApi'
@@ -8,7 +9,7 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { useAuthStore } from '@/store/useAuthStore'
 
 // The three channel cards of the admin web app's Broadcast Center, with the same figures. Only the WhatsApp list is
-// in this app so far, so the cards don't switch between lists, and starting a campaign is not here yet.
+// in this app so far, so the cards don't switch between lists, and only WhatsApp campaigns can be started.
 
 interface ChannelView {
   /** The channel's own colour: top bar, icon tile and, for the list on screen, the outline. */
@@ -21,6 +22,8 @@ interface ChannelView {
   detail?: string
   stats: { label: string; value: string }[]
   viewing?: boolean
+  /** Starts a new campaign; left out while that screen isn't in this app. */
+  create?: () => void
 }
 
 const count = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString())
@@ -33,6 +36,7 @@ interface ChannelCardsProps {
 }
 
 export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) {
+  const navigate = useNavigate()
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const email = useQuery({ queryKey: ['channel-totals', 'email', businessId], queryFn: fetchEmailTotals })
   const voice = useQuery({ queryKey: ['channel-totals', 'voice', businessId], queryFn: fetchVoiceTotals })
@@ -50,6 +54,7 @@ export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) 
         { label: 'Messages sent', value: botsLoaded && !bot ? '0' : count(campaigns?.reduce((n, c) => n + c.processed, 0)) },
       ],
       viewing: true,
+      create: bot?.meta ? () => navigate(`/admin/broadcasts/new?bot=${bot.id}`) : undefined,
     },
     {
       color: '#d97706',
@@ -131,8 +136,14 @@ export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) 
             </dl>
           </div>
           <div className="border-t border-[var(--border)] p-2.5">
-            <button type="button" disabled className="flex min-h-10 w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[12.5px] font-semibold text-white opacity-55" style={{ background: v.color }}>
-              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign · coming soon
+            <button
+              type="button"
+              disabled={!v.create}
+              onClick={v.create}
+              className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[12.5px] font-semibold text-white enabled:hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-55"
+              style={{ background: v.color }}
+            >
+              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign{v.viewing ? '' : ' · coming soon'}
             </button>
           </div>
         </section>

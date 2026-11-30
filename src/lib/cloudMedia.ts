@@ -34,6 +34,17 @@ export async function uploadTemplateCopy(businessId: string, file: File): Promis
   return upload(businessId, file)
 }
 
+/**
+ * A campaign's header file (image, MP4 or PDF), stored so WhatsApp can fetch it by link whenever the campaign
+ * sends. The caller has already checked its type and size.
+ */
+export async function uploadCampaignHeader(businessId: string, file: File): Promise<string> {
+  const url = await upload(businessId, file)
+  // The campaign is only saved with an https link.
+  if (!url.startsWith('https://')) throw new Error("The storage didn't return a usable link. Please try again.")
+  return url
+}
+
 async function upload(businessId: string, file: File): Promise<string> {
   const res = await fetch(`${MEDIA_BASE_URL}/public/businesses/${encodeURIComponent(businessId)}/media/presign`, {
     method: 'POST',

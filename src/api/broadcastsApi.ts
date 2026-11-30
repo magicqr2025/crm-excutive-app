@@ -1,5 +1,6 @@
-import { apiRequest } from '@/lib/apiClient'
+import { apiRequest, apiRequestForm } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
+import { useAuthStore } from '@/store/useAuthStore'
 
 // Admin: WhatsApp broadcast campaigns. Same endpoints as orm-whatsapp's Broadcast page.
 
@@ -53,19 +54,46 @@ export interface Campaign {
   config: { templateId?: string; audienceType?: 'any' | 'session'; sessionWindowHours?: number; messageText?: string } & Record<string, unknown>
 }
 
-const request = <T>(path: string, method: 'GET' | 'POST' | 'DELETE' = 'GET', body?: unknown) =>
+const request = <T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown) =>
   apiRequest<T>(path, { method, headers: crmSessionAuthHeaders(), ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const id = encodeURIComponent
 
 export const fetchCampaigns = (botId: string) => request<Campaign[]>(`/automation/broadcasts/list?bot_id=${id(botId)}`)
 export const fetchCampaign = (campaignId: string) => request<Campaign>(`/automation/broadcasts/detail/${id(campaignId)}`)
 
-/** Who the saved settings would reach if sent now. */
-export const previewAudience = (botId: string, config: Campaign['config']) =>
-  request<{ recipients: number; optedOut: number }>('/automation/broadcasts/audience-preview', 'POST', { botId, config })
+export interface AudiencePreview {
+  recipients: number
+  optedOut: number
+  invalidPhone: number
+  outsideWindow: number
+}
+
+/** Who these settings would reach if sent now. */
+export const previewAudience = (botId: string, config: object) => request<AudiencePreview>('/automation/broadcasts/audience-preview', 'POST', { botId, config })
 
 /** Sends real messages: to everyone who failed, or, if nothing was ever sent, to whoever matches now. */
 export const retryCampaign = (campaignId: string) => request<Campaign>(`/automation/broadcasts/retry/${id(campaignId)}`, 'POST')
 
 /** Removes the campaign and its report. Messages already sent stay sent. */
 export const deleteCampaign = (campaignId: string) => request<unknown>(`/automation/broadcasts/delete/${id(campaignId)}`, 'DELETE')
+
+export interface CampaignInput {
+  name: string
+  config: object
+  /** Only for a campaign scheduled for later. */
+  scheduledAt?: string
+}
+
+/** Unless it is scheduled for later, this starts sending real messages. */
+export const createCampaign = (botId: string, input: CampaignInput) => request<Campaign>('/automation/broadcasts/add', 'POST', { botId, ...input })
+
+/** Only a campaign that hasn't started. Switching it to "send now" starts sending. */
+export const updateCampaign = (campaignId: string, input: CampaignInput) => request<Campaign>(`/automation/broadcasts/update/${id(campaignId)}`, 'PUT', input)
+
+/** Gives WhatsApp a file for this number and returns its media id. */
+export function uploadCampaignMedia(botId: string, file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', bot_id: botId })
+  return apiRequestForm<{ mediaId: string }>(`/automation/media/upload?${query}`, form, crmSessionAuthHeaders())
+}

@@ -62,7 +62,6 @@ export function BroadcastsPage() {
             ))}
           </select>
         )}
-        <p className="text-[12.5px] text-[var(--text-muted)]">To create or edit a campaign, use the admin web app.</p>
         {/* Only once the list has loaded: zeros before that would read as real figures. */}
         {query.data && (
           <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
