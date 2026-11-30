@@ -1,6 +1,10 @@
 import { usePagedList } from '@/lib/usePagedList'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  cancelSubscription,
+  deleteDeal,
+  updateSubscription,
+  type UpdateSubscriptionInput,
   fetchSearchPipelines,
   saveTaskWorkNotes,
   fetchUnclaimedBookings,
@@ -434,6 +438,16 @@ export function useUpdateDeal() {
   })
 }
 
+export function useDeleteDeal() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => deleteDeal(id),
+    onSuccess: () => {
+      for (const key of ['deals', 'tasks', 'subscriptions', 'lead-activity']) queryClient.invalidateQueries({ queryKey: [key] })
+    },
+  })
+}
+
 export function useMeetings(contactId?: string) {
   return useQuery({ queryKey: contactId ? ['meetings', 'contact', contactId] : ['meetings'], queryFn: () => fetchMeetings(contactId) })
 }
@@ -491,12 +505,16 @@ export function usePaymentsPage(filters: PaymentFilters) {
   return usePagedList({ queryKey: ['payments', 'paged', filters], fetchPage: (page) => fetchPaymentsPage({ page, ...filters }) })
 }
 
+/** Admin report screens that add up money received. */
+const MONEY_REPORT_KEYS = ['team-report', 'my-target', 'my-performance', 'pipeline-report-payments']
+
 export function useCreatePayment() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: CreatePaymentInput) => createPayment(input),
     // A payment changes the deal's balance, its collection task, and this month's target.
     onSuccess: () => {
+      for (const key of MONEY_REPORT_KEYS) queryClient.invalidateQueries({ queryKey: [key] })
       queryClient.invalidateQueries({ queryKey: ['payments'] })
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] })
       queryClient.invalidateQueries({ queryKey: ['deals'] })
@@ -511,9 +529,11 @@ export function useUpdatePayment() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: UpdatePaymentInput }) => updatePayment(id, patch),
+    // A correction moves balances, collection tasks and targets, just like a new payment.
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['payments'] })
-      queryClient.invalidateQueries({ queryKey: ['lead-activity'] })
+      for (const key of ['payments', 'subscriptions', 'deals', 'tasks', 'staff-targets', 'lead-activity', ...MONEY_REPORT_KEYS]) {
+        queryClient.invalidateQueries({ queryKey: [key] })
+      }
     },
   })
 }
@@ -576,7 +596,23 @@ export function useSetTaskStatus() {
 
 // ---- Subscriptions ----
 
-export function useSubscriptionsPage(filters: { search: string; status?: SubscriptionStatusFilter }) {
+export function useUpdateSubscription() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: UpdateSubscriptionInput }) => updateSubscription(id, patch),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['subscriptions'] }),
+  })
+}
+
+export function useCancelSubscription() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: string) => cancelSubscription(id),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['subscriptions'] }),
+  })
+}
+
+export function useSubscriptionsPage(filters: { search: string; status?: SubscriptionStatusFilter; salespersonId?: string }) {
   return usePagedList({
     queryKey: ['subscriptions', 'paged', filters],
     fetchPage: (page) => fetchSubscriptionsPage({ page, ...filters }),
