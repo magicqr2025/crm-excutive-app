@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { BellRing, CalendarClock, Check, Clock, Handshake, IndianRupee, MessageSquareText, Pencil, Phone, PhoneCall, Plus } from 'lucide-react'
+import { BellRing, CalendarClock, Check, Clock, Handshake, IndianRupee, MessageSquareText, Pencil, Phone, PhoneCall, Plus, Undo2 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { PageLoader } from '@/components/ui/Spinner'
 import type { CrmActivityEntry, CrmCallLog, CrmDeal, CrmFollowup, CrmMeeting, CrmPayment } from '@/api/crmApi'
@@ -368,10 +368,37 @@ export function DealsTab({ deals, loading, onAdd, onEdit, onPay }: { deals: CrmD
 
 /* ---------------- Payments ---------------- */
 
-export function PaymentsTab({ payments, loading, onAdd }: { payments: CrmPayment[]; loading: boolean; onAdd: () => void }) {
+export function PaymentsTab({
+  payments,
+  loading,
+  onAdd,
+  onRefund,
+  onCorrect,
+}: {
+  payments: CrmPayment[]
+  loading: boolean
+  onAdd: () => void
+  /** Admin only, and only when some deal has money to return. */
+  onRefund?: () => void
+  /** Admin only. */
+  onCorrect?: (payment: CrmPayment) => void
+}) {
   return (
     <>
-      <TabHead count={payments.length} noun={payments.length === 1 ? 'entry' : 'entries'} action={<AddButton onClick={onAdd}>Payment</AddButton>} />
+      <TabHead
+        count={payments.length}
+        noun={payments.length === 1 ? 'entry' : 'entries'}
+        action={
+          <div className="flex gap-2">
+            {onRefund && (
+              <button type="button" onClick={onRefund} className="inline-flex h-10 items-center gap-1.5 rounded-full border border-[var(--border)] px-3.5 text-[13px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
+                <Undo2 size={14} /> Refund
+              </button>
+            )}
+            <AddButton onClick={onAdd}>Payment</AddButton>
+          </div>
+        }
+      />
       {loading ? (
         <PageLoader />
       ) : payments.length === 0 ? (
@@ -380,10 +407,11 @@ export function PaymentsTab({ payments, loading, onAdd }: { payments: CrmPayment
         <ul className="space-y-2">
           {payments.map((p) => {
             const refund = p.kind === 'refund'
+            const voided = p.status === 0
             return (
               <li key={p.id} className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
                 <div className="min-w-0">
-                  <p className={cn('font-mono-num text-[16px] font-semibold', refund ? 'text-[var(--error)]' : 'text-[var(--text-h)]')}>
+                  <p className={cn('font-mono-num text-[16px] font-semibold', refund ? 'text-[var(--error)]' : 'text-[var(--text-h)]', voided && 'line-through opacity-60')}>
                     {refund ? '−' : ''}
                     {p.currency === 'INR' ? formatRupees(p.amount) : `${p.currency} ${p.amount.toLocaleString()}`}
                   </p>
@@ -394,7 +422,14 @@ export function PaymentsTab({ payments, loading, onAdd }: { payments: CrmPayment
                   </p>
                   {p.notes && <p className="mt-1 text-[12.5px] text-[var(--text)]">{p.notes}</p>}
                 </div>
-                {refund ? <Badge tone="error">Refund</Badge> : <Badge tone={p.status === 1 ? 'success' : 'warning'}>{p.status === 1 ? 'Paid' : 'Voided'}</Badge>}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {voided ? <Badge tone="warning">Voided</Badge> : refund ? <Badge tone="error">Refund</Badge> : <Badge tone="success">Paid</Badge>}
+                  {onCorrect && (
+                    <button type="button" onClick={() => onCorrect(p)} aria-label="Correct or void" title="Correct or void" className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                      <Pencil size={14} />
+                    </button>
+                  )}
+                </div>
               </li>
             )
           })}

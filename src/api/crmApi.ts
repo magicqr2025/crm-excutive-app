@@ -744,6 +744,8 @@ export interface CrmDeal {
   deal_details: string | null
   product_id?: string | null
   product_name?: string | null
+  /** Who closed the deal: the default for crediting its money. */
+  offer_by_user_id?: string | null
   status: DealStatus
   contact_id: string
   contact_name: string | null
@@ -843,6 +845,11 @@ export interface UpdateDealInput {
   status?: DealStatus
   /** null clears the product. */
   productId?: string | null
+}
+
+/** The server refuses (409) when the deal has any payment record, voided ones included. */
+export async function deleteDeal(id: string): Promise<void> {
+  await apiRequest<void>(`/deal/delete/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() })
 }
 
 export async function updateDeal(id: string, patch: UpdateDealInput): Promise<CrmDeal> {
@@ -1169,6 +1176,11 @@ export interface CrmPayment {
   currency: string
   mop: string
   assign_to_staff_id: string | null
+  /** Who earns this money (or, for a refund, loses it). */
+  credited_staff_id?: string | null
+  /** Sent by the list only. */
+  credited_staff_name?: string | null
+  deal_name?: string | null
   status: 0 | 1
   notes: string | null
   payment_date: string | null
@@ -1192,9 +1204,19 @@ export interface PaymentFilters {
   kind?: 'payment' | 'refund'
 }
 
-export async function fetchPaymentsPage(opts: PaymentFilters & { page: number }): Promise<PageResult<CrmPayment>> {
+/** Every payment matching the filters, for export. The server caps a page at 100. */
+export async function fetchAllPayments(filters: PaymentFilters): Promise<CrmPayment[]> {
+  const all: CrmPayment[] = []
+  for (let page = 1; ; page++) {
+    const result = await fetchPaymentsPage({ ...filters, page, perPage: 100 })
+    all.push(...result.items)
+    if (result.items.length < 100) return all
+  }
+}
+
+export async function fetchPaymentsPage(opts: PaymentFilters & { page: number; perPage?: number }): Promise<PageResult<CrmPayment>> {
   const businessId = getActiveBusinessId()
-  const params = new URLSearchParams({ business_id: businessId, page: String(opts.page), per_page: String(PAGE_SIZE) })
+  const params = new URLSearchParams({ business_id: businessId, page: String(opts.page), per_page: String(opts.perPage ?? PAGE_SIZE) })
   if (opts.search) params.set('search', opts.search)
   if (opts.month) params.set('month', String(opts.month))
   if (opts.year) params.set('year', String(opts.year))
@@ -1213,6 +1235,10 @@ export async function fetchPaymentsPage(opts: PaymentFilters & { page: number })
 
 export interface CreatePaymentInput {
   contactId: string
+  /** Admin only; a payment when left out. */
+  kind?: 'payment' | 'refund'
+  /** Admin only: who earns (or, for a refund, loses) this money. Without it the signed-in person is credited. */
+  creditedStaffId?: string
   /** Link the money to a deal so balance, reason and target credit are tracked. */
   dealId?: string
   /** Log the money against a subscription instead of a deal. */
@@ -1247,7 +1273,9 @@ export async function createPayment(input: CreatePaymentInput): Promise<CrmPayme
       ...(input.expectedBalanceDate ? { expected_balance_date: input.expectedBalanceDate } : {}),
       ...(input.clientRequestId ? { client_request_id: input.clientRequestId } : {}),
       ...(input.paymentDate ? { payment_date: input.paymentDate } : {}),
-      ...(staffId ? { assign_to_staff_id: staffId } : {}),
+      ...(input.kind ? { kind: input.kind } : {}),
+      // An admin names who is credited; they must not be recorded as the money's owner themselves.
+      ...(input.creditedStaffId ? { credited_staff_id: input.creditedStaffId } : staffId ? { assign_to_staff_id: staffId } : {}),
       ...(input.notes ? { notes: input.notes } : {}),
     }),
   })
@@ -1258,6 +1286,7 @@ export async function createPayment(input: CreatePaymentInput): Promise<CrmPayme
 export interface UpdatePaymentInput {
   amount?: number
   status?: 0 | 1
+  creditedStaffId?: string
 }
 
 export async function updatePayment(id: string, patch: UpdatePaymentInput): Promise<CrmPayment> {
@@ -1267,6 +1296,7 @@ export async function updatePayment(id: string, patch: UpdatePaymentInput): Prom
     body: JSON.stringify({
       ...(patch.amount !== undefined ? { amount: patch.amount } : {}),
       ...(patch.status !== undefined ? { status: patch.status } : {}),
+      ...(patch.creditedStaffId !== undefined ? { credited_staff_id: patch.creditedStaffId } : {}),
     }),
   })
 }
@@ -1759,6 +1789,8 @@ export async function fetchSubscriptionsPage(opts: {
   contactId?: string
   /** Only subscriptions that still owe money (the Pending view). */
   hasBalance?: boolean
+  /** Admin filter; staff only ever get their own. */
+  salespersonId?: string
   perPage?: number
 }): Promise<PageResult<CrmSubscription>> {
   const businessId = getActiveBusinessId()
@@ -1770,6 +1802,7 @@ export async function fetchSubscriptionsPage(opts: {
     ...(opts.status ? { status: opts.status } : {}),
     ...(opts.contactId ? { contact_id: opts.contactId } : {}),
     ...(opts.hasBalance ? { has_balance: '1' } : {}),
+    ...(opts.salespersonId ? { salesperson_id: opts.salespersonId } : {}),
   })
   const result = await apiRequestWithMeta<CrmSubscription[]>(`/crm/subscriptions/list?${params}`, {
     headers: authHeaders(),
@@ -1781,6 +1814,41 @@ export interface SubscriptionPaymentInput {
   amount: number
   mop: string
   notes?: string
+}
+
+/** Only the fields given are changed; null clears one. */
+export interface UpdateSubscriptionInput {
+  startDate?: string
+  endDate?: string
+  salespersonId?: string
+  productId?: string | null
+  dealId?: string | null
+  amount?: number | null
+  notes?: string | null
+}
+
+export async function updateSubscription(id: string, patch: UpdateSubscriptionInput): Promise<CrmSubscription> {
+  return apiRequest<CrmSubscription>(`/crm/subscriptions/update/${encodeURIComponent(id)}`, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify({
+      ...(patch.startDate !== undefined ? { start_date: patch.startDate } : {}),
+      ...(patch.endDate !== undefined ? { end_date: patch.endDate } : {}),
+      ...(patch.salespersonId !== undefined ? { salesperson_id: patch.salespersonId } : {}),
+      ...(patch.productId !== undefined ? { product_id: patch.productId } : {}),
+      ...(patch.dealId !== undefined ? { deal_id: patch.dealId } : {}),
+      ...(patch.amount !== undefined ? { amount: patch.amount } : {}),
+      ...(patch.notes !== undefined ? { notes: patch.notes } : {}),
+    }),
+  })
+}
+
+export async function cancelSubscription(id: string): Promise<CrmSubscription> {
+  return apiRequest<CrmSubscription>(`/crm/subscriptions/cancel/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({}),
+  })
 }
 
 export async function renewSubscription(

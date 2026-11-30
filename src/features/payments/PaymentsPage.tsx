@@ -1,7 +1,11 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Plus, X } from 'lucide-react'
+import { Download, Pencil, Plus, Undo2, X } from 'lucide-react'
+import { useAuthStore } from '@/store/useAuthStore'
+import { CorrectPaymentDialog } from './admin/CorrectPaymentDialog'
+import { RefundDialog } from './admin/RefundDialog'
+import { exportPayments, exportPending } from './admin/exportPayments'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -104,6 +108,10 @@ export function PaymentsPage() {
   const navigate = useNavigate()
   const now = new Date()
   const { show } = useToast()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [refunding, setRefunding] = useState(false)
+  const [correcting, setCorrecting] = useState<CrmPayment | null>(null)
+  const [exporting, setExporting] = useState(false)
 
   const [tab, setTab] = useState<'payments' | 'pending'>('payments')
   const [search, setSearch] = useState('')
@@ -191,6 +199,18 @@ export function PaymentsPage() {
   const pendingTotal = pending.reduce((sum, r) => sum + r.balance, 0)
   const today = todayInput()
 
+  async function exportCsv() {
+    setExporting(true)
+    try {
+      if (tab === 'pending') exportPending(pending)
+      else await exportPayments({ search: search || undefined, month, year, mop: mop || undefined, kind: kind || undefined })
+    } catch (err) {
+      show({ title: err instanceof Error ? err.message : "Couldn't export", tone: 'error' })
+    } finally {
+      setExporting(false)
+    }
+  }
+
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
       <PageHeader
@@ -227,6 +247,22 @@ export function PaymentsPage() {
             { value: 'pending', label: `Pending${pending.length ? ` (${pending.length})` : ''}` },
           ]}
         />
+
+        {isAdmin && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+            <Button variant="secondary" className="justify-center gap-1.5" onClick={() => setRefunding(true)}>
+              <Undo2 size={14} /> Record refund
+            </Button>
+            <Button
+              variant="secondary"
+              className="justify-center gap-1.5"
+              onClick={() => void exportCsv()}
+              disabled={exporting || (tab === 'pending' ? dealsLoading || subsLoading || pending.length === 0 : isLoading || total === 0)}
+            >
+              <Download size={14} /> {exporting ? 'Exporting…' : 'Export CSV'}
+            </Button>
+          </div>
+        )}
 
         <TargetStrip month={month} year={year} />
 
@@ -319,7 +355,7 @@ export function PaymentsPage() {
               <div className="space-y-2">
                 {payments.map((payment) => {
                   const isRefund = payment.kind === 'refund'
-                  const voided = payment.status !== 1 && !isRefund
+                  const voided = payment.status === 0
                   return (
                     <div
                       key={payment.id}
@@ -327,7 +363,7 @@ export function PaymentsPage() {
                       tabIndex={0}
                       onClick={() => openPayment(payment)}
                       onKeyDown={(e) => {
-                        if (e.key === 'Enter') openPayment(payment)
+                        if (e.key === 'Enter' && e.target === e.currentTarget) openPayment(payment)
                       }}
                       className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3"
                     >
@@ -337,16 +373,35 @@ export function PaymentsPage() {
                           {payment.subscription_name ? `Subscription: ${payment.subscription_name} · ` : ''}
                           {payment.mop} · {dateText(payment.payment_date ?? payment.created_at)}
                         </p>
+                        {isAdmin && payment.credited_staff_name && (
+                          <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                            {isRefund ? 'Deducted from' : 'Credited to'} {payment.credited_staff_name}
+                          </p>
+                        )}
                       </div>
-                      <div className="flex shrink-0 flex-col items-end gap-1">
+                      <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
                         <span
                           className={`font-mono-num text-[14px] font-semibold ${isRefund ? 'text-[var(--error)]' : 'text-[var(--text-h)]'} ${voided ? 'line-through opacity-60' : ''}`}
                         >
                           {isRefund ? '−' : ''}
                           {inr(payment.amount)}
                         </span>
-                        {isRefund ? <Badge tone="error">Refund</Badge> : <Badge tone={voided ? 'warning' : 'success'}>{voided ? 'Voided' : 'Paid'}</Badge>}
+                        {voided ? <Badge tone="warning">Voided</Badge> : isRefund ? <Badge tone="error">Refund</Badge> : <Badge tone="success">Paid</Badge>}
                       </div>
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setCorrecting(payment)
+                          }}
+                          aria-label={`Correct or void this ${isRefund ? 'refund' : 'payment'}`}
+                          title="Correct or void"
+                          className="-mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -356,6 +411,8 @@ export function PaymentsPage() {
           </>
         )}
       </div>
+      {isAdmin && refunding && <RefundDialog onClose={() => setRefunding(false)} />}
+      {isAdmin && correcting && <CorrectPaymentDialog key={correcting.id} payment={correcting} onClose={() => setCorrecting(null)} />}
     </div>
   )
 }

@@ -29,6 +29,9 @@ import { LeadInfoTiles, QuickAddRow } from './lead/LeadQuickBar'
 import { LeadTabBar } from './lead/LeadTabBar'
 import { LEAD_TABS, type LeadFormKind, type LeadTab } from './lead/leadConstants'
 import { CallsTab, DealsTab, FollowupsTab, MeetingsTab, OverviewTab, PaymentsTab } from './lead/LeadTabs'
+import { CorrectPaymentDialog } from '@/features/payments/admin/CorrectPaymentDialog'
+import { RefundDialog } from '@/features/payments/admin/RefundDialog'
+import type { CrmPayment } from '@/api/crmApi'
 import { AddFollowupDialog, AddMeetingDialog, AddPaymentDialog, DealFormDialog, EditLeadDialog } from './lead/LeadForms'
 import { formatRupees, leadTotals } from './lead/leadMath'
 import type { LeadField } from '@/features/followups/LeadUpdatePanel'
@@ -94,6 +97,8 @@ export function ContactDetailView({
   const canEditProducts = useCan('products', 'edit')
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [refunding, setRefunding] = useState(false)
+  const [correcting, setCorrecting] = useState<CrmPayment | null>(null)
   const { startCall, assignToMe, isClaiming } = useCallLead()
 
   const { data: fetchedLead } = useLead(leadProp ? '' : (leadId ?? ''))
@@ -333,7 +338,15 @@ export function ContactDetailView({
                 <MeetingsTab meetings={meetings} loading={loadingMeetings} userId={userId} isAdmin={isAdmin} onAdd={() => setForm('meeting')} onOpen={(id) => navigate(`/meetings/${id}`)} />
               )}
               {tab === 'deal' && <DealsTab deals={deals} loading={loadingDeals} onAdd={() => setForm('deal')} onEdit={setEditingDeal} onPay={() => setForm('payment')} />}
-              {tab === 'payment' && <PaymentsTab payments={payments} loading={loadingPayments} onAdd={() => setForm('payment')} />}
+              {tab === 'payment' && (
+                <PaymentsTab
+                  payments={payments}
+                  loading={loadingPayments}
+                  onAdd={() => setForm('payment')}
+                  onRefund={isAdmin && deals.some((d) => d.status !== 'canceled' && d.net_paid_amount > 0) ? () => setRefunding(true) : undefined}
+                  onCorrect={isAdmin ? setCorrecting : undefined}
+                />
+              )}
               {tab === 'tasks' && <TasksTab tasks={tasks} loading={loadingTasks} userId={userId} isAdmin={isAdmin} onAdd={addTask} />}
               {tab === 'automations' && <AutomationsTab contactId={contactId} />}
               {tab === 'ai-calls' && leadId && <AiCallsTab leadId={leadId} contactName={name} phone={phone} />}
@@ -377,7 +390,9 @@ export function ContactDetailView({
       {lead && contactSheet === 'alt' && <AltNumberSheet lead={lead} onClose={() => setContactSheet(null)} />}
       <AddFollowupDialog open={form === 'followup'} onClose={() => setForm(null)} contactId={contactId} />
       <AddMeetingDialog open={form === 'meeting'} onClose={() => setForm(null)} contactId={contactId} />
-      <AddPaymentDialog open={form === 'payment'} onClose={() => setForm(null)} contactId={contactId} />
+      <AddPaymentDialog open={form === 'payment'} onClose={() => setForm(null)} contactId={contactId} ownerStaffId={lead?.assign_to_staff_id} />
+      {isAdmin && refunding && <RefundDialog contactId={contactId} onClose={() => setRefunding(false)} />}
+      {isAdmin && correcting && <CorrectPaymentDialog key={correcting.id} payment={correcting} onClose={() => setCorrecting(null)} />}
       <PaymentLinkDialog open={form === 'paylink'} onClose={() => setForm(null)} contactId={contactId} contactName={name} phone={phone} countryCode={lead?.contact_country_code} />
       <DealFormDialog
         open={form === 'deal' || editingDeal !== null}

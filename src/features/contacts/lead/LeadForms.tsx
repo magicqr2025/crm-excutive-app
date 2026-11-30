@@ -244,7 +244,7 @@ export function AddMeetingDialog({ open, onClose, contactId }: { open: boolean; 
 
 /* ---------------- Payment ---------------- */
 
-export function AddPaymentDialog({ open, onClose, contactId }: { open: boolean; onClose: () => void; contactId: string }) {
+export function AddPaymentDialog({ open, onClose, contactId, ownerStaffId }: { open: boolean; onClose: () => void; contactId: string; ownerStaffId?: string | null }) {
   return (
     <Dialog open={open} onClose={onClose}>
       {open && (
@@ -254,7 +254,7 @@ export function AddPaymentDialog({ open, onClose, contactId }: { open: boolean; 
             <Dialog.CloseButton onClose={onClose} />
           </Dialog.Header>
           <Dialog.Body>
-            <RecordPaymentForm contactId={contactId} onDone={onClose} onCancel={onClose} />
+            <RecordPaymentForm contactId={contactId} ownerStaffId={ownerStaffId} onDone={onClose} onCancel={onClose} />
           </Dialog.Body>
         </>
       )}

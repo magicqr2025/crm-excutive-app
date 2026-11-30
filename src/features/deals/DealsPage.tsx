@@ -1,7 +1,9 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { Plus, X, Pencil } from 'lucide-react'
+import { Plus, X, Pencil, Trash2 } from 'lucide-react'
+import { useAuthStore } from '@/store/useAuthStore'
+import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -11,7 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { Input, Field, Textarea } from '@/components/ui/Input'
 import { ContactPicker } from '@/components/ui/ContactPicker'
 import { useToast } from '@/components/ui/useToast'
-import { useActiveProducts, useDealsPage, useCreateDeal, useUpdateDeal } from '@/api/queries'
+import { useActiveProducts, useDealsPage, useCreateDeal, useDeleteDeal, useUpdateDeal } from '@/api/queries'
 import type { CrmContact, CrmDeal, DealPaymentStatus, DealStatus } from '@/api/crmApi'
 import { DealPaymentBadge, DealPaymentSummary } from '@/features/payments/DealPaymentSummary'
 
@@ -38,6 +40,9 @@ export function DealsPage() {
   const { items: deals, total, summary, isLoading, hasNextPage, isFetchingNextPage, fetchNextPage } = useDealsPage(search, paymentFilter)
   const createDeal = useCreateDeal()
   const updateDeal = useUpdateDeal()
+  const deleteDeal = useDeleteDeal()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [deleting, setDeleting] = useState<CrmDeal | null>(null)
   const { show } = useToast()
   const [formOpen, setFormOpen] = useState(Boolean(prefillContact))
   const [contact, setContact] = useState<CrmContact | null>(prefillContact)
@@ -113,6 +118,21 @@ export function DealsPage() {
         onError: (err) => show({ title: err instanceof Error ? err.message : 'Failed to update deal', tone: 'error' }),
       },
     )
+  }
+
+  function confirmDelete() {
+    if (!deleting) return
+    deleteDeal.mutate(deleting.id, {
+      onSuccess: () => {
+        show({ title: 'Deal deleted', tone: 'success' })
+        setDeleting(null)
+        setEditingId(null)
+      },
+      onError: (err) => {
+        show({ title: err instanceof Error ? err.message : 'Could not delete the deal', tone: 'error' })
+        setDeleting(null)
+      },
+    })
   }
 
   const totalAmount = summary?.total_amount ?? 0
@@ -238,6 +258,11 @@ export function DealsPage() {
                           {updateDeal.isPending ? 'Saving…' : 'Save Changes'}
                         </Button>
                       </div>
+                      {isAdmin && (
+                        <Button variant="outline" size="sm" className="w-full justify-center gap-1.5 text-[var(--error)]" onClick={() => setDeleting(deal)}>
+                          <Trash2 size={13} /> Delete deal
+                        </Button>
+                      )}
                     </div>
                   </Card.Body>
                 </Card>
@@ -287,6 +312,14 @@ export function DealsPage() {
         )}
         <InfiniteScrollFooter hasNextPage={Boolean(hasNextPage)} isFetchingNextPage={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
       </div>
+      {deleting && (
+        <ConfirmDialog title="Delete this deal?" confirmLabel="Delete deal" busy={deleteDeal.isPending} onConfirm={confirmDelete} onClose={() => setDeleting(null)}>
+          <p>
+            “{deleting.deal_name}” for {deleting.contact_name ?? 'this contact'} will be removed for good. This can't be undone.
+          </p>
+          <p className="mt-2 text-[var(--text-muted)]">A deal with any payment record, even a voided one, can't be deleted.</p>
+        </ConfirmDialog>
+      )}
     </div>
   )
 }

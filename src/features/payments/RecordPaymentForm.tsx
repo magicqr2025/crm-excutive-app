@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Input, Field, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
+import { useAuthStore } from '@/store/useAuthStore'
+import { CreditSelect } from './admin/CreditSelect'
 import { useActiveProducts, useContactSubscriptions, useCreatePayment, useDeals, useSellSubscription } from '@/api/queries'
 import { SubscriptionSaleFields } from '@/features/subscriptions/SubscriptionSaleFields'
 import { isSaleDraftValid, newSaleDraft, type SaleDraft } from '@/features/subscriptions/subscriptionUi'
@@ -32,6 +34,8 @@ interface RecordPaymentFormProps {
   contactId: string
   /** Open for this subscription's balance (a pending subscription), with no deal. */
   defaultSubscriptionId?: string
+  /** The client's lead owner, when known: an admin's default for who is credited. */
+  ownerStaffId?: string | null
   onDone: () => void
   onCancel: () => void
 }
@@ -42,8 +46,11 @@ interface RecordPaymentFormProps {
  * lets the app show the balance. If the payment leaves a balance, a reason and an
  * expected date are required — the server turns those into a collection task.
  */
-export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, onCancel }: RecordPaymentFormProps) {
+export function RecordPaymentForm({ contactId, defaultSubscriptionId, ownerStaffId, onDone, onCancel }: RecordPaymentFormProps) {
   const { show } = useToast()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  // '' = keep the default (the deal's executive, else the client's owner).
+  const [creditChoice, setCreditChoice] = useState('')
   const createPayment = useCreatePayment()
   const sell = useSellSubscription()
   const { data: dealsData, isLoading: loadingDeals } = useDeals(contactId)
@@ -82,6 +89,11 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
   const subId = saleOn || deal ? '' : (subChoice ?? (openDeals.length === 0 && payableSubs.length === 1 ? payableSubs[0].id : ''))
   const subscription = payableSubs.find((s) => s.id === subId) ?? null
 
+  // An admin records money for someone else, so it must say whose it is.
+  const defaultCreditId = (deal ? deal.offer_by_user_id : ownerStaffId) ?? ''
+  const creditId = creditChoice || defaultCreditId
+  const creditOk = !isAdmin || creditId !== ''
+
   const amountNum = Number(amount)
   const amountValid = amountNum > 0
   const remaining = deal ? Math.round((deal.balance_amount - amountNum) * 100) / 100 : 0
@@ -93,7 +105,7 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
   const isShort = deal !== null && amountValid && remaining > 0
   const reasonOk = !isShort || reason.trim().length >= 3
   const expectedOk = !isShort || expectedDate > todayDateInput()
-  const canReview = amountValid && !overpays && reasonOk && expectedOk && Boolean(paymentDate) && (!saleOn || isSaleDraftValid(sale))
+  const canReview = creditOk && amountValid && !overpays && reasonOk && expectedOk && Boolean(paymentDate) && (!saleOn || isSaleDraftValid(sale))
 
   function save() {
     setSubmitError(null)
@@ -106,6 +118,8 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
           soldAmount: soldNum,
           startDate: sale.startDate,
           endDate: sale.endDate,
+          // The salesperson gets the credit and the renewal reminders.
+          salespersonId: isAdmin ? creditId : undefined,
           payment: {
             amount: amountNum,
             mop,
@@ -129,6 +143,7 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
     createPayment.mutate(
       {
         contactId,
+        creditedStaffId: isAdmin ? creditId : undefined,
         dealId: deal?.id,
         subscriptionId: subscription?.id,
         amount: amountNum,
@@ -174,7 +189,9 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
             Subscription {subscription.product_name ?? ''}: {subRemaining > 0 ? `${currency} ${formatMoney(subRemaining)} will still be due` : 'this settles the subscription in full'}.
           </p>
         )}
-        <p className="text-[12px] text-[var(--text-muted)]">You can't edit a payment after saving — ask an admin to correct it.</p>
+        <p className="text-[12px] text-[var(--text-muted)]">
+          {isAdmin ? 'To change it after saving, use Correct on the payment.' : "You can't edit a payment after saving — ask an admin to correct it."}
+        </p>
         {submitError && <p className="text-[12.5px] text-[var(--error)]">{submitError}</p>}
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" className="flex-1 justify-center" onClick={() => setConfirming(false)} disabled={createPayment.isPending || sell.isPending}>
@@ -296,7 +313,7 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
       )}
 
       <Field label="Payment date">
-        <Input type="date" value={paymentDate} min={monthStartInput()} max={todayDateInput()} onChange={(e) => setPaymentDate(e.target.value)} />
+        <Input type="date" value={paymentDate} min={isAdmin ? undefined : monthStartInput()} max={todayDateInput()} onChange={(e) => setPaymentDate(e.target.value)} />
       </Field>
       <Field label="Payment method">
         <select
@@ -311,6 +328,14 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, onDone, on
           ))}
         </select>
       </Field>
+      {isAdmin && (
+        <CreditSelect
+          label="Credit payment to *"
+          value={creditId}
+          hint={creditId && !creditChoice ? (deal ? 'Closed this deal' : 'Owns this client') : undefined}
+          onChange={setCreditChoice}
+        />
+      )}
       <Field label="Notes" hint="Optional">
         <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Reference / notes…" />
       </Field>
