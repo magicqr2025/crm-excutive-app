@@ -22,6 +22,7 @@ const LeadStatusPage = lazy(() => import('@/features/leadSetup/LeadStatusPage').
 const FlagsPage = lazy(() => import('@/features/leadSetup/FlagsPage').then((m) => ({ default: m.FlagsPage })))
 const LabelsPage = lazy(() => import('@/features/leadSetup/LabelsPage').then((m) => ({ default: m.LabelsPage })))
 const GroupsPage = lazy(() => import('@/features/leadSetup/GroupsPage').then((m) => ({ default: m.GroupsPage })))
+const CollectPaymentsPage = lazy(() => import('@/features/collect/CollectPaymentsPage').then((m) => ({ default: m.CollectPaymentsPage })))
 const ProductsPage = lazy(() => import('@/features/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
 const PipelineFormPage = lazy(() => import('@/features/campaigns/admin/PipelineFormPage').then((m) => ({ default: m.PipelineFormPage })))
 const PipelineSettingsPage = lazy(() => import('@/features/campaigns/admin/PipelineSettingsPage').then((m) => ({ default: m.PipelineSettingsPage })))
@@ -91,6 +92,7 @@ export default function App() {
               <Route path="/admin/labels" element={<LabelsPage />} />
               <Route path="/admin/groups" element={<GroupsPage />} />
               <Route path="/admin/products" element={<ProductsPage />} />
+              <Route path="/admin/collect" element={<CollectPaymentsPage />} />
               <Route path="/admin/staff" element={<StaffListPage />} />
               <Route path="/admin/staff/new" element={<StaffAddPage />} />
               <Route path="/admin/staff/:staffId" element={<StaffEditPage />} />

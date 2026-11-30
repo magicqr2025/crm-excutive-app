@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { useAuthStore } from '@/store/useAuthStore'
 import { ArrowRightLeft, Bell, CalendarClock, CalendarDays, LifeBuoy, ListChecks, MessageSquare, RefreshCw } from 'lucide-react'
 import { formatDate } from '@/lib/dateFormat'
 
@@ -34,6 +35,9 @@ export function notificationRoute(entityType: string, entityId?: string | null):
       return entityId ? `/tickets/${entityId}` : '/tickets'
     case 'subscription':
       return '/subscriptions'
+    case 'payment_link':
+      // "A customer says they paid": only admins have a screen to check it on here.
+      return useAuthStore.getState().isAdmin ? '/admin/collect?filter=submitted' : null
     case 'lead':
       return entityId ? `/contacts/${entityId}` : '/contacts'
     case 'chat':
