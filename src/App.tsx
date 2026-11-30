@@ -26,6 +26,7 @@ const ProjectsPage = lazy(() => import('@/features/tasks/admin/ProjectsPage').th
 const ProjectPage = lazy(() => import('@/features/tasks/admin/ProjectPage').then((m) => ({ default: m.ProjectPage })))
 const TaskBoardPage = lazy(() => import('@/features/tasks/board/TaskBoardPage').then((m) => ({ default: m.TaskBoardPage })))
 const ProjectNotesPage = lazy(() => import('@/features/tasks/notes/ProjectNotesPage').then((m) => ({ default: m.ProjectNotesPage })))
+const SchedulingPage = lazy(() => import('@/features/scheduling/admin/SchedulingPage').then((m) => ({ default: m.SchedulingPage })))
 const TicketSetupPage = lazy(() => import('@/features/tickets/admin/TicketSetupPage').then((m) => ({ default: m.TicketSetupPage })))
 const CollectPaymentsPage = lazy(() => import('@/features/collect/CollectPaymentsPage').then((m) => ({ default: m.CollectPaymentsPage })))
 const ProductsPage = lazy(() => import('@/features/products/ProductsPage').then((m) => ({ default: m.ProductsPage })))
@@ -99,6 +100,7 @@ export default function App() {
               <Route path="/admin/products" element={<ProductsPage />} />
               <Route path="/admin/collect" element={<CollectPaymentsPage />} />
               <Route path="/admin/ticket-setup" element={<TicketSetupPage />} />
+              <Route path="/admin/scheduling" element={<SchedulingPage />} />
               <Route path="/admin/projects" element={<ProjectsPage />} />
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
               <Route path="/admin/staff" element={<StaffListPage />} />
