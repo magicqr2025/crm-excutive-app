@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Trash2 } from 'lucide-react'
+import { NotebookPen, Trash2 } from 'lucide-react'
 import { deleteProject, updateProject, type Project } from '@/api/projectsApi'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
@@ -78,6 +78,10 @@ function ProjectDetail({ project }: { project: Project }) {
           <ToggleRow title="Active" text="An inactive project can't be picked for new tasks." checked={project.is_active} disabled={update.isPending} onChange={(isActive) => update.mutate({ isActive })} />
         </div>
       </Section>
+
+      <Button variant="secondary" className="h-11 w-full justify-center gap-1.5" onClick={() => navigate(`/tasks/projects/${project.id}/notes`, { state: { from: `/admin/projects/${project.id}` } })}>
+        <NotebookPen size={15} /> Project notes
+      </Button>
 
       <ProjectMembers project={project} />
       <ProjectStatuses project={project} />

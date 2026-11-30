@@ -1366,6 +1366,8 @@ export interface CrmTask {
   task_type: TaskType
   priority: TaskPriority
   status: TaskStatus
+  /** Which of its project's own statuses it sits in (null = none picked). */
+  stage_id?: string | null
   deadline: string | null
   assign_to_staff_id: string
   created_by: string | null
@@ -1446,6 +1448,11 @@ export async function fetchTasksPage(opts: {
   assigneeId?: string
   contactId?: string
   perPage?: number
+  /** Only tasks the caller created or holds, even for someone who can see everyone's. */
+  mine?: boolean
+  /** false leaves closed tasks out. */
+  closed?: boolean
+  createdAfter?: string
 }): Promise<PageResult<CrmTask>> {
   const businessId = getActiveBusinessId()
   const params = new URLSearchParams({
@@ -1458,6 +1465,9 @@ export async function fetchTasksPage(opts: {
     ...(opts.taskType ? { task_type: opts.taskType } : {}),
     ...(opts.excludeTaskType ? { exclude_task_type: opts.excludeTaskType } : {}),
     ...(opts.assigneeId ? { assign_to_staff_id: opts.assigneeId } : {}),
+    ...(opts.mine ? { mine: 'true' } : {}),
+    ...(opts.closed !== undefined ? { closed: String(opts.closed) } : {}),
+    ...(opts.createdAfter ? { created_after: opts.createdAfter } : {}),
   })
   const result = await apiRequestWithMeta<CrmTask[]>(`/crm/tasks/list?${params}`, { headers: authHeaders() })
   return toPageResult(result.data, result.meta)
@@ -1518,6 +1528,15 @@ export async function setTaskStatus(id: string, status: TaskStatus): Promise<Crm
     method: 'POST',
     headers: authHeaders(),
     body: JSON.stringify({ status }),
+  })
+}
+
+/** Moves a task on the board: to a plain status, or to one of its project's own statuses. */
+export async function moveTask(id: string, to: { status: TaskStatus } | { stageId: string }): Promise<CrmTask> {
+  return apiRequest<CrmTask>(`/crm/tasks/status/${encodeURIComponent(id)}`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify('stageId' in to ? { stage_id: to.stageId } : { status: to.status }),
   })
 }
 
@@ -2164,6 +2183,16 @@ export interface TaskTypeOption {
   is_active: boolean
   /** Staff assigned to this project. Non-empty = private to them (and admins); empty = everyone. */
   member_ids: string[]
+  /** The project's own statuses, in board order; empty = the default ones. */
+  stages?: TaskStageOption[]
+}
+
+export interface TaskStageOption {
+  id: string
+  name: string
+  color: string
+  status: Exclude<TaskStatus, 'cancelled'>
+  is_final: boolean
 }
 
 export async function fetchTaskTypes(): Promise<TaskTypeOption[]> {

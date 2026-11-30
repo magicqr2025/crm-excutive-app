@@ -1,7 +1,7 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Columns3, Plus } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -47,11 +47,16 @@ export function TasksView({ userId, isAdmin }: { userId: string; isAdmin: boolea
         title="Tasks"
         subtitle={`${total} task${total === 1 ? '' : 's'}`}
         action={
-          canAdd && (
-            <Button size="sm" onClick={() => navigate('/tasks/new')} className="gap-1.5">
-              <Plus size={14} /> New task
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => navigate('/tasks/board')} className="gap-1.5">
+              <Columns3 size={14} /> Board
             </Button>
-          )
+            {canAdd && (
+              <Button size="sm" onClick={() => navigate('/tasks/new')} className="gap-1.5">
+                <Plus size={14} /> New task
+              </Button>
+            )}
+          </div>
         }
       />
       <div className="space-y-2 px-4 pt-3">

@@ -60,7 +60,7 @@ export function TaskFormPage() {
   // Only an in-app path, never another site.
   const returnParam = params.get('return')
   const returnTo = returnParam && returnParam.startsWith('/') && !returnParam.startsWith('//') ? returnParam : null
-  return <TaskForm key={sourceId ?? 'new'} source={source ?? null} editing={editing} staff={staff} userId={userId} presetContact={presetContact} returnTo={returnTo} />
+  return <TaskForm key={sourceId ?? 'new'} source={source ?? null} editing={editing} staff={staff} userId={userId} presetContact={presetContact} returnTo={returnTo} startType={params.get('type')} />
 }
 
 // How urgent a task is: four choices side by side, each with its own colour once picked.
@@ -102,6 +102,7 @@ function TaskForm({
   userId,
   presetContact,
   returnTo,
+  startType,
 }: {
   source: CrmTask | null
   editing: boolean
@@ -109,6 +110,8 @@ function TaskForm({
   userId: string
   presetContact: CrmContact | null
   returnTo: string | null
+  /** The project a new task starts in, when the page it came from names one. */
+  startType: string | null
 }) {
   const navigate = useNavigate()
   const { show } = useToast()
@@ -117,7 +120,8 @@ function TaskForm({
   const updateTask = useUpdateTask()
 
   const [title, setTitle] = useState(source?.title ?? '')
-  const [taskType, setTaskType] = useState<TaskType>(source?.task_type && source.task_type !== 'ticket' ? source.task_type : DEFAULT_TASK_TYPE)
+  // A new task starts in the project it was started from (the board passes it).
+  const [taskType, setTaskType] = useState<TaskType>(source?.task_type && source.task_type !== 'ticket' ? source.task_type : (startType || DEFAULT_TASK_TYPE))
   const [priority, setPriority] = useState<TaskPriority>(source?.priority ?? 'medium')
   // A copy starts without a deadline: the old one is usually in the past.
   const [deadline, setDeadline] = useState(editing && source?.deadline ? toDatetimeLocalValue(source.deadline) : '')
