@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, CalendarClock, ExternalLink, Pencil, XCircle } from 'lucide-react'
+import { ArrowLeft, CalendarClock, ExternalLink, Pencil, Trash2, XCircle } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
@@ -12,6 +12,7 @@ import type { CrmMeeting } from '@/api/crmApi'
 import { useAuthStore } from '@/store/useAuthStore'
 import { telHref } from '@/lib/whatsapp'
 import { MeetingActions } from './MeetingActions'
+import { DeleteMeetingDialog } from './DeleteMeetingDialog'
 import { MeetingDetails } from './MeetingDetails'
 import { MeetingEditForm } from './MeetingEditForm'
 import { MEETING_STATUS_LABEL, MEETING_STATUS_TONE, canEditDetails, formatMeetingWhen, getMeetingPermissions, isOverdue, isRescheduled, staffName } from './meetingUi'
@@ -73,10 +74,14 @@ function Loaded({ meeting }: { meeting: CrmMeeting }) {
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const { data: staff = [] } = useStaffList()
   const [editing, setEditing] = useState(false)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [deleting, setDeleting] = useState(false)
+  // The server keeps a completed online booking; everything else an admin may delete.
+  const keptBooking = Boolean(meeting.booking_id) && meeting.meeting_status !== 'scheduled' && meeting.meeting_status !== 'cancelled'
 
   const overdue = isOverdue(meeting)
-  const can = getMeetingPermissions(meeting, userId, false)
-  const canEdit = canEditDetails(meeting) && (meeting.created_by === userId || meeting.assign_to_staff_id === userId)
+  const can = getMeetingPermissions(meeting, userId, isAdmin)
+  const canEdit = canEditDetails(meeting) && (isAdmin || meeting.created_by === userId || meeting.assign_to_staff_id === userId)
   const assignee = staffName(staff, meeting.assign_to_staff_id ?? meeting.created_by)
   const createdBy = meeting.source === 'booking' && !meeting.created_by ? 'Booked by the lead' : staffName(staff, meeting.created_by)
   const completed = meeting.meeting_status === 'completed'
@@ -276,6 +281,13 @@ function Loaded({ meeting }: { meeting: CrmMeeting }) {
               <MeetingActions meeting={meeting} can={can} />
             </Panel>
           )}
+
+          {!editing && isAdmin && !keptBooking && (
+            <Button variant="secondary" className="h-11 w-full justify-center gap-1.5 text-[var(--error)]" onClick={() => setDeleting(true)}>
+              <Trash2 size={15} /> Delete meeting
+            </Button>
+          )}
+          {deleting && <DeleteMeetingDialog meeting={meeting} onClose={() => setDeleting(false)} onDeleted={() => navigate('/meetings', { replace: true })} />}
         </div>
       </div>
     </div>

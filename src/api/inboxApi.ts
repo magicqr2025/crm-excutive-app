@@ -179,3 +179,37 @@ export async function sendMessageReaction(messageId: string, emoji: string): Pro
     body: JSON.stringify({ businessId: getActiveBusinessId(), emoji }),
   })
 }
+
+// ---- Admin actions on a chat ----
+
+/** Admin (or a role that may edit chats): mark a chat resolved, or reopen it. */
+export const setConversationStatus = (conversationId: string, status: 'open' | 'resolved') =>
+  apiRequest<Conversation>(`/inbox/conversations/${encodeURIComponent(conversationId)}/status`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ businessId: getActiveBusinessId(), status }),
+  })
+
+/** Admins and managers only. A blocked number's messages are ignored and nobody can send to it. */
+export const setConversationBlocked = (conversationId: string, blocked: boolean) =>
+  apiRequest<Conversation>(`/inbox/conversations/${encodeURIComponent(conversationId)}/block`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ blocked }),
+  })
+
+/** Admin only. Sets the chat's assigned name; it does not give that person access (owning the lead does). */
+export const assignConversationAgent = (conversationId: string, agentId: string | null) =>
+  apiRequest<Conversation>(`/inbox/conversations/${encodeURIComponent(conversationId)}/assign`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify({ businessId: getActiveBusinessId(), agentId }),
+  })
+
+/** Hands the lead, with its chat and open work, to another staff member. The server records the reason. */
+export const transferLead = (leadId: string, toStaffId: string, reason: string) =>
+  apiRequest<unknown>('/crm/cust-res/transfer', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ lead_id: leadId, to_staff_id: toStaffId, reason }),
+  })

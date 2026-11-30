@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BarChart3, Bot, ChevronRight, CircleDot, Filter, Flag, LayoutDashboard, LineChart, ListChecks, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, ChevronRight, CircleDot, Filter, Flag, LayoutDashboard, LifeBuoy, LineChart, ListChecks, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 // Pages that are built.
@@ -17,11 +17,12 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/groups', label: 'Contact Groups', hint: 'Lists of contacts', icon: Users },
   { to: '/admin/products', label: 'Products', hint: 'Prices, categories, taxes and AI notes', icon: Package },
   { to: '/admin/collect', label: 'Collect Payments', hint: 'Payment links, approvals and payment details', icon: Wallet },
+  { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
 ]
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Daily work tools', hint: 'Projects, booking setup, ticket masters, chat channels', icon: ListChecks },
+  { label: 'Daily work tools', hint: 'Projects, booking setup, chat channels', icon: ListChecks },
   { label: 'Marketing', hint: 'Broadcasts, templates and sequences', icon: Send },
   { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },

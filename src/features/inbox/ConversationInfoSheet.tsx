@@ -10,6 +10,8 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { useAddLeadNote, useContactActiveFollowups, useContactTasks, useDeals, useLeadForContact, useLeadNotes, useStaffList } from '@/api/queries'
 import type { Conversation } from '@/api/inboxApi'
+import { ChatAdminControls } from './admin/ChatAdminControls'
+import { useAuthStore } from '@/store/useAuthStore'
 import { formatDate as fmtDate } from '@/lib/dateFormat'
 import { STATUS_LABEL, STATUS_TONE, formatDate, formatTime } from '@/lib/followupFormat'
 import { cn } from '@/lib/utils'
@@ -80,7 +82,8 @@ function Notes({ leadId }: { leadId: string }) {
  */
 export function ConversationInfoSheet({ conversation, open, onClose }: { conversation: Conversation; open: boolean; onClose: () => void }) {
   const contactId = open ? conversation.contactId : null
-  const { data: lead, isLoading: loadingLead } = useLeadForContact(contactId, conversation.contactPhone)
+  const { data: lead, isLoading: loadingLead, isError: leadFailed } = useLeadForContact(contactId, conversation.contactPhone)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
   const { data: followups = [] } = useContactActiveFollowups(contactId ?? '')
   const { data: tasks = [] } = useContactTasks(contactId)
   const { data: dealData } = useDeals(contactId ?? undefined)
@@ -121,10 +124,13 @@ export function ConversationInfoSheet({ conversation, open, onClose }: { convers
 
         <Section title="Conversation" icon={MessagesSquare}>
           <dl className="space-y-2">
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-[var(--text-muted)]">Assigned staff</dt>
-              <dd className="font-medium text-[var(--text-h)]">{assignedName || '—'}</dd>
-            </div>
+            {/* An admin changes it with the control below instead. */}
+            {!isAdmin && (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-[var(--text-muted)]">Assigned staff</dt>
+                <dd className="font-medium text-[var(--text-h)]">{assignedName || '—'}</dd>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-3">
               <dt className="text-[var(--text-muted)]">Status</dt>
               <dd>
@@ -140,6 +146,7 @@ export function ConversationInfoSheet({ conversation, open, onClose }: { convers
               </div>
             )}
           </dl>
+          <ChatAdminControls conversation={conversation} lead={lead} leadUnknown={Boolean(contactId) && (loadingLead || leadFailed)} />
         </Section>
 
         <Section title="Pipelines" icon={Megaphone}>

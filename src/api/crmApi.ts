@@ -1105,6 +1105,20 @@ export function cancelMeeting(id: string, input: { reason: CancelReason; remark?
   })
 }
 
+/** Admin only. A still-scheduled online booking is cancelled first, so it needs the reason. */
+export async function deleteMeeting(id: string, cancel?: { reason: CancelReason; remark?: string }): Promise<void> {
+  await apiRequest<void>(`/crm/meetings/delete/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+    ...(cancel ? { body: JSON.stringify({ reason: cancel.reason, ...(cancel.remark ? { remark: cancel.remark } : {}) }) } : {}),
+  })
+}
+
+/** Admin only. Removes the task and its discussion. */
+export async function deleteTask(id: string): Promise<void> {
+  await apiRequest<void>(`/crm/tasks/${encodeURIComponent(id)}`, { method: 'DELETE', headers: authHeaders() })
+}
+
 export function rescheduleMeeting(id: string, meetingTime: string): Promise<CrmMeeting> {
   return postMeetingAction('reschedule', id, { meeting_time: new Date(meetingTime).toISOString() })
 }

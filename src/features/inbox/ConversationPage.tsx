@@ -159,6 +159,12 @@ export function ConversationPage() {
 
       <ConversationInfoSheet conversation={conversation} open={infoOpen} onClose={() => setInfoOpen(false)} />
 
+      {conversation.blocked ? (
+        // The server refuses every send to a blocked number, so there is nothing to type into.
+        <p className="shrink-0 border-t border-[var(--error)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--error)]">
+          This number is blocked. New messages from it are ignored and nobody can send to it. An admin or manager can unblock it from Chat info.
+        </p>
+      ) : (
       <Composer
         sessionOpen={sessionOpen}
         isSending={sendMessage.isPending || sendTemplate.isPending || sendQuickReply.isPending || sendMedia.isPending}
@@ -181,6 +187,7 @@ export function ConversationPage() {
           sendTemplate.mutate({ conversationId: conversation.id, templateId }, { onError: (err) => reportFailure('Failed to send template', err) })
         }
       />
+      )}
     </div>
   )
 }
