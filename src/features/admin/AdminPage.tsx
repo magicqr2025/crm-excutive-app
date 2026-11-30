@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BarChart3, Bot, CalendarClock, ChevronRight, CircleDot, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, ListChecks, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, CalendarClock, ChevronRight, CircleDot, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 // Pages that are built.
@@ -18,13 +18,13 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/products', label: 'Products', hint: 'Prices, categories, taxes and AI notes', icon: Package },
   { to: '/admin/collect', label: 'Collect Payments', hint: 'Payment links, approvals and payment details', icon: Wallet },
   { to: '/admin/scheduling', label: 'Scheduling', hint: 'Working hours and booking settings', icon: CalendarClock },
+  { to: '/meetings/links', label: 'Booking Links', hint: 'Create and edit links people book from', icon: Link2 },
   { to: '/admin/projects', label: 'Projects', hint: 'Task projects, members and statuses', icon: FolderKanban },
   { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
 ]
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Daily work tools', hint: 'Booking link editor', icon: ListChecks },
   { label: 'Marketing', hint: 'Broadcasts, templates and sequences', icon: Send },
   { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },

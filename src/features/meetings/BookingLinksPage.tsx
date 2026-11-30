@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Copy, ExternalLink, Share2 } from 'lucide-react'
+import { ArrowLeft, Copy, ExternalLink, Pencil, Plus, Share2, Trash2 } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -7,6 +8,8 @@ import { useToast } from '@/components/ui/useToast'
 import { useEventTypes, useSchedulingProfile, useSetEventTypeActive } from '@/api/queries'
 import type { EventType } from '@/api/schedulingApi'
 import { cn } from '@/lib/utils'
+import { DeleteLinkDialog } from '@/features/scheduling/admin/DeleteLinkDialog'
+import { useAuthStore } from '@/store/useAuthStore'
 import { formatDuration, locationLabel, publicBookingOrigin, publicBookingPath } from './schedulingUi'
 
 /** Your booking links: copy the address to share, open it, or switch a link on or off. */
@@ -16,6 +19,8 @@ export function BookingLinksPage() {
   const { data: links = [], isLoading, isError, error } = useEventTypes()
   const { data: profile } = useSchedulingProfile()
   const setActive = useSetEventTypeActive()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [deleting, setDeleting] = useState<EventType | null>(null)
   const slug = profile?.slug ?? null
 
   // The link's own address, which stays the same when its host changes (older servers: host name + slug).
@@ -49,12 +54,20 @@ export function BookingLinksPage() {
   return (
     <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
       <PageHeader
-        title="My booking links"
-        subtitle="Share a link so leads can book a free time with you"
+        // An admin sees everyone's links and manages them.
+        title={isAdmin ? 'Booking links' : 'My booking links'}
+        subtitle={isAdmin ? "Everyone's links. Leads book a free time from them." : 'Share a link so leads can book a free time with you'}
         action={
-          <Button size="sm" variant="secondary" onClick={() => navigate('/meetings')}>
-            <ArrowLeft size={14} /> Meetings
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button size="sm" variant="secondary" onClick={() => navigate('/meetings')} aria-label="Back to meetings">
+              <ArrowLeft size={14} /> <span className={isAdmin ? 'max-sm:hidden' : ''}>Meetings</span>
+            </Button>
+            {isAdmin && (
+              <Button size="sm" onClick={() => navigate('/meetings/links/new')} className="gap-1">
+                <Plus size={14} /> New
+              </Button>
+            )}
+          </div>
         }
       />
       <div className="mx-auto w-full max-w-2xl space-y-3 p-4">
@@ -69,7 +82,7 @@ export function BookingLinksPage() {
           <p className="py-8 text-center text-[13px] text-[var(--error)]">{error instanceof Error ? error.message : "Couldn't load your booking links."}</p>
         ) : links.length === 0 ? (
           <p className="rounded-xl border border-dashed border-[var(--border)] p-8 text-center text-[13px] text-[var(--text-muted)]">
-            You have no booking links yet. Ask your admin to set one up for you.
+            {isAdmin ? 'No booking links yet. Tap New to create one.' : 'You have no booking links yet. Ask your admin to set one up for you.'}
           </p>
         ) : (
           links.map((link) => {
@@ -78,6 +91,7 @@ export function BookingLinksPage() {
               <section key={link.id} className={cn('space-y-3 rounded-xl border border-[var(--border)] p-4', !link.is_active && 'opacity-60')}>
                 <div className="min-w-0">
                   <p className="truncate text-[14.5px] font-semibold text-[var(--text-h)]">{link.title}</p>
+                  {isAdmin && !link.team_mode && link.host_username && <p className="truncate text-[12px] text-[var(--text-muted)]">Host: {link.host_username}</p>}
                   <p className="mt-0.5 line-clamp-2 text-[12.5px] text-[var(--text-muted)]">{link.description || 'No description'}</p>
                 </div>
                 <div className="flex flex-wrap gap-1.5 text-[11.5px]">
@@ -124,6 +138,16 @@ export function BookingLinksPage() {
                       </a>
                     )}
                   </div>
+                  {isAdmin && (
+                    <div className="mr-auto flex items-center gap-1">
+                      <button type="button" onClick={() => navigate(`/meetings/links/${link.id}/edit`)} aria-label="Edit booking link" title="Edit booking link" className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                        <Pencil size={16} />
+                      </button>
+                      <button type="button" onClick={() => setDeleting(link)} aria-label="Delete booking link" title="Delete booking link" className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--error)] hover:bg-[var(--surface-hover)]">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  )}
                   <label className="flex cursor-pointer items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
                     <input
                       type="checkbox"
@@ -144,6 +168,7 @@ export function BookingLinksPage() {
           })
         )}
       </div>
+      {deleting && <DeleteLinkDialog link={deleting} onClose={() => setDeleting(null)} />}
     </div>
   )
 }

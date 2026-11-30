@@ -26,6 +26,7 @@ const ProjectsPage = lazy(() => import('@/features/tasks/admin/ProjectsPage').th
 const ProjectPage = lazy(() => import('@/features/tasks/admin/ProjectPage').then((m) => ({ default: m.ProjectPage })))
 const TaskBoardPage = lazy(() => import('@/features/tasks/board/TaskBoardPage').then((m) => ({ default: m.TaskBoardPage })))
 const ProjectNotesPage = lazy(() => import('@/features/tasks/notes/ProjectNotesPage').then((m) => ({ default: m.ProjectNotesPage })))
+const LinkEditorPage = lazy(() => import('@/features/scheduling/admin/LinkEditorPage').then((m) => ({ default: m.LinkEditorPage })))
 const SchedulingPage = lazy(() => import('@/features/scheduling/admin/SchedulingPage').then((m) => ({ default: m.SchedulingPage })))
 const TicketSetupPage = lazy(() => import('@/features/tickets/admin/TicketSetupPage').then((m) => ({ default: m.TicketSetupPage })))
 const CollectPaymentsPage = lazy(() => import('@/features/collect/CollectPaymentsPage').then((m) => ({ default: m.CollectPaymentsPage })))
@@ -101,6 +102,8 @@ export default function App() {
               <Route path="/admin/collect" element={<CollectPaymentsPage />} />
               <Route path="/admin/ticket-setup" element={<TicketSetupPage />} />
               <Route path="/admin/scheduling" element={<SchedulingPage />} />
+              <Route path="/meetings/links/new" element={<LinkEditorPage />} />
+              <Route path="/meetings/links/:linkId/edit" element={<LinkEditorPage />} />
               <Route path="/admin/projects" element={<ProjectsPage />} />
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
               <Route path="/admin/staff" element={<StaffListPage />} />
