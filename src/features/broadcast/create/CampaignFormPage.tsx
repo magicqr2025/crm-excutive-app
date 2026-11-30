@@ -158,7 +158,7 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
           updatedAt: '',
           body: config.messageText || (config.customMedia ? '' : 'Your message appears here.'),
           headerType: config.customMedia ? (config.customMedia.kind === 'image' ? 'Image' : 'Document') : undefined,
-          headerMediaUrl: picked,
+          headerMediaUrl: picked ?? config.customMedia?.url,
           variant: 'mixed',
           mixedButtons: (config.customLink ? [config.customLink.label] : (config.customButtons ?? [])).filter((t) => t.trim()).map((text, i) => ({ id: `b-${i}`, text })),
         }
@@ -195,7 +195,7 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
                   onChange={(e) => {
                     // A WhatsApp media id belongs to the number it was uploaded for; a stored link works for any.
                     upload.cancel()
-                    setConfig((c) => ({ ...c, headerMedia: c.headerMedia?.url ? c.headerMedia : null, customMedia: null }))
+                    setConfig((c) => ({ ...c, headerMedia: c.headerMedia?.url ? c.headerMedia : null, customMedia: c.customMedia?.url ? c.customMedia : null }))
                     setBotId(e.target.value)
                   }}
                   className={`${SELECT_CLASSES} h-11 w-full`}
@@ -211,7 +211,7 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
 
             <AudienceSection config={config} onChange={(patch) => setConfig((c) => ({ ...c, ...patch }))} audience={audience.data} counting={counting} failed={audience.isError} />
 
-            <MessageSection botId={bot.id} config={config} onChange={setConfig} kind={kind} onKind={setKind} templates={templates} template={template} upload={upload} error={problems.message} />
+            <MessageSection config={config} onChange={setConfig} kind={kind} onKind={setKind} templates={templates} template={template} upload={upload} error={problems.message} />
 
             <Section title="When to send" hint="Send it now, or pick a later time.">
               <div className="flex gap-1.5" role="group" aria-label="When to send">
