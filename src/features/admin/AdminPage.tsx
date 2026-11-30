@@ -19,6 +19,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/collect', label: 'Collect Payments', hint: 'Payment links, approvals and payment details', icon: Wallet },
   { to: '/admin/scheduling', label: 'Scheduling', hint: 'Working hours and booking settings', icon: CalendarClock },
   { to: '/meetings/links', label: 'Booking Links', hint: 'Create and edit links people book from', icon: Link2 },
+  { to: '/admin/bots', label: 'Bot Activity', hint: 'Bot replies, run history and failed messages', icon: Bot },
   { to: '/admin/projects', label: 'Projects', hint: 'Task projects, members and statuses', icon: FolderKanban },
   { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
 ]

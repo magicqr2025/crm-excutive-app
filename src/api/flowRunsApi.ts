@@ -27,6 +27,10 @@ export interface FlowRunStep {
 export interface FlowRun {
   id: string
   bot_id: string
+  /** The chat it ran in, when known. */
+  conversation_id?: string | null
+  contact_name?: string | null
+  contact_phone?: string | null
   flow_name: string
   trigger: RunTrigger
   trigger_detail: string | null
@@ -49,3 +53,55 @@ export interface FlowRun {
 export function fetchContactFlowRuns(contactId: string): Promise<FlowRun[]> {
   return apiRequest<FlowRun[]>(`/automation/flow-runs/contact/${encodeURIComponent(contactId)}`, { headers: crmSessionAuthHeaders() })
 }
+
+// ---- Admin: every run of a number's automations ----
+
+export interface FlowRunsPage {
+  items: FlowRun[]
+  total: number
+  page: number
+  per_page: number
+}
+
+export interface FlowRunSummary {
+  days: number
+  total: number
+  by_outcome: { completed: number; completed_with_errors: number; waiting: number; failed: number; running: number }
+  /** Only when one automation is asked for. */
+  steps: {
+    node_id: string
+    title: string
+    detail: string | null
+    reached: number
+    ok: number
+    failed: number
+    skipped: number
+    waiting: number
+    ended_here: number
+    stopped_failed: number
+    waiting_now: number
+  }[]
+}
+
+export interface RunFilters {
+  bot_id?: string
+  keyword_reply_id?: string
+  outcome?: 'completed' | 'completed_with_errors' | 'waiting' | 'failed'
+  days?: number
+  page?: number
+  per_page?: number
+}
+
+function query(params: object): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) if (value !== undefined && value !== '') search.set(key, String(value))
+  const text = search.toString()
+  return text ? `?${text}` : ''
+}
+
+const adminGet = <T>(path: string) => apiRequest<T>(path, { headers: crmSessionAuthHeaders() })
+
+export const fetchFlowRuns = (filters: RunFilters) => adminGet<FlowRunsPage>(`/automation/flow-runs/list${query(filters)}`)
+export const fetchFlowRun = (id: string) => adminGet<FlowRun>(`/automation/flow-runs/detail/${encodeURIComponent(id)}`)
+export const fetchFlowRunSummary = (filters: { bot_id?: string; keyword_reply_id?: string; days?: number }) =>
+  adminGet<FlowRunSummary>(`/automation/flow-runs/summary${query(filters)}`)
