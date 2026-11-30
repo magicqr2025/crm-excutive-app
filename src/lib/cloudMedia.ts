@@ -35,28 +35,28 @@ export async function uploadTemplateCopy(businessId: string, file: File): Promis
 }
 
 /**
- * A campaign's header file (image, MP4 or PDF), stored so WhatsApp can fetch it by link whenever the campaign
- * sends. The caller has already checked its type and size.
+ * A campaign's file (a template header, or a custom message's attachment), stored so WhatsApp can fetch it by
+ * link whenever the campaign sends. The caller has already checked its type and size.
  */
-export async function uploadCampaignHeader(businessId: string, file: File): Promise<string> {
-  const url = await upload(businessId, file)
+export async function uploadCampaignFile(businessId: string, file: File, mimeType: string = file.type): Promise<string> {
+  const url = await upload(businessId, file, mimeType)
   // The campaign is only saved with an https link.
   if (!url.startsWith('https://')) throw new Error("The storage didn't return a usable link. Please try again.")
   return url
 }
 
-async function upload(businessId: string, file: File): Promise<string> {
+async function upload(businessId: string, file: File, mimeType: string = file.type): Promise<string> {
   const res = await fetch(`${MEDIA_BASE_URL}/public/businesses/${encodeURIComponent(businessId)}/media/presign`, {
     method: 'POST',
     credentials: 'omit',
     cache: 'no-store',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ fileName: file.name, mimeType: file.type }),
+    body: JSON.stringify({ fileName: file.name, mimeType }),
   })
   const body = (await res.json().catch(() => null)) as { success?: boolean; data?: PresignedUpload; message?: string } | null
   if (!res.ok || !body?.success || !body.data) throw new ApiError(body?.message ?? `Could not start the upload (${res.status})`, res.status)
 
-  const put = await fetch(body.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': file.type }, body: file })
+  const put = await fetch(body.data.uploadUrl, { method: 'PUT', headers: { 'Content-Type': mimeType }, body: file })
   if (!put.ok) throw new Error(`The upload to storage failed (${put.status}). Please try again.`)
   return body.data.publicUrl
 }

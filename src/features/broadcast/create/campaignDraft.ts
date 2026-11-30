@@ -40,7 +40,9 @@ export interface CustomMedia {
   kind: 'image' | 'file'
   fileName: string
   mimeType: string
+  /** Older campaigns, and ones made in the admin web app, carry a WhatsApp media id instead of a link. */
   mediaId?: string
+  url?: string
 }
 
 export interface HeaderMedia {
@@ -145,6 +147,27 @@ export const CUSTOM_RULES: Record<'image' | 'file', { accept: string; maxMb: num
   image: { accept: 'image/jpeg,image/png', maxMb: 5, hint: 'JPG or PNG, up to 5 MB' },
   file: { accept: '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv', maxMb: 20, hint: 'PDF, Office, TXT or CSV, up to 20 MB' },
 }
+const DOCUMENT_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  csv: 'text/csv',
+}
+
+/**
+ * The type a custom message's file is stored as, or null if it isn't allowed. Documents go by their extension:
+ * some devices report no type, or a different one, and storage accepts only these.
+ */
+export function customFileType(kind: 'image' | 'file', file: { name: string; type: string }): string | null {
+  if (kind === 'image') return file.type === 'image/jpeg' || file.type === 'image/png' ? file.type : null
+  return DOCUMENT_TYPES[file.name.split('.').pop()?.toLowerCase() ?? ''] ?? null
+}
+
 export const tooLarge = (size: number, maxMb: number) => size > maxMb * MB
 
 const SAVED_MIME: Record<string, string> = { Image: 'image/jpeg', Video: 'video/mp4', Document: 'application/pdf' }
@@ -197,7 +220,7 @@ function customProblem(config: CampaignConfig, uploading: boolean): string | nul
   if (!text && !media) return 'Add text, an image or a file.'
   if ((config.messageText ?? '').length > textLimit(config)) return `Keep the text under ${textLimit(config)} characters.`
   if (media && uploading) return 'Wait for the upload to finish.'
-  if (media && !media.mediaId) return 'The upload failed. Choose the file again, or remove it.'
+  if (media && !media.mediaId && !media.url) return 'The upload failed. Choose the file again, or remove it.'
   if (link) {
     if (!text) return 'A link button needs message text.'
     if (!link.label.trim() || link.label.trim().length > MAX_LINK_LABEL) return `Give the link button a label of up to ${MAX_LINK_LABEL} characters.`

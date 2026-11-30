@@ -1,6 +1,5 @@
 import { useRef } from 'react'
 import { Link2, Paperclip, Plus, Upload, X } from 'lucide-react'
-import { uploadCampaignMedia } from '@/api/broadcastsApi'
 import type { MessageTemplate } from '@/api/templatesApi'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
@@ -8,13 +7,14 @@ import { useToast } from '@/components/ui/useToast'
 import { chipClass } from '@/features/reports/reportStyles'
 import { Section } from '@/features/team/teamParts'
 import { SELECT_CLASSES } from '@/features/team/teamUtils'
-import { uploadCampaignHeader } from '@/lib/cloudMedia'
+import { uploadCampaignFile } from '@/lib/cloudMedia'
 import { useAuthStore } from '@/store/useAuthStore'
 import {
   buttonInputs,
   buttonValueProblem,
   CUSTOM_RULES,
   customAllowed,
+  customFileType,
   HEADER_RULES,
   headerKindOf,
   MAX_LINK_LABEL,
@@ -33,7 +33,6 @@ import {
 import type { useCampaignUpload } from './useCampaignUpload'
 
 interface MessageSectionProps {
-  botId: string
   config: CampaignConfig
   onChange: (update: (config: CampaignConfig) => CampaignConfig) => void
   kind: MessageKind
@@ -89,7 +88,7 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
     void upload.upload(
       file,
       'header',
-      () => uploadCampaignHeader(businessId, file),
+      () => uploadCampaignFile(businessId, file),
       (url) => onChange((c) => ({ ...c, headerMedia: { url, fileName: file.name, mimeType: file.type } })),
     )
   }
@@ -176,8 +175,9 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
   )
 }
 
-function CustomFields({ botId, config, onChange, upload }: MessageSectionProps) {
+function CustomFields({ config, onChange, upload }: MessageSectionProps) {
   const { show } = useToast()
+  const businessId = useAuthStore((s) => s.activeBusinessId)
   const imageRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const buttons = config.customButtons ?? []
@@ -185,13 +185,15 @@ function CustomFields({ botId, config, onChange, upload }: MessageSectionProps) 
 
   function pick(kind: 'image' | 'file', file: File) {
     const rules = CUSTOM_RULES[kind]
-    if (tooLarge(file.size, rules.maxMb) || (kind === 'image' && !['image/jpeg', 'image/png'].includes(file.type))) return show({ title: `Choose a ${rules.hint} file`, tone: 'error' })
-    set({ customMedia: { kind, fileName: file.name, mimeType: file.type } })
+    const mimeType = customFileType(kind, file)
+    if (!mimeType || tooLarge(file.size, rules.maxMb)) return show({ title: `Choose a ${rules.hint} file`, tone: 'error' })
+    if (!businessId) return
+    set({ customMedia: { kind, fileName: file.name, mimeType } })
     void upload.upload(
       file,
       'custom',
-      () => uploadCampaignMedia(botId, file),
-      ({ mediaId }) => onChange((c) => (c.customMedia ? { ...c, customMedia: { ...c.customMedia, mediaId } } : c)),
+      () => uploadCampaignFile(businessId, file, mimeType),
+      (url) => onChange((c) => (c.customMedia ? { ...c, customMedia: { ...c.customMedia, url } } : c)),
     )
   }
 
@@ -221,7 +223,7 @@ function CustomFields({ botId, config, onChange, upload }: MessageSectionProps) 
           <Paperclip size={15} className="shrink-0 text-[var(--text-muted)]" />
           <span className="min-w-0 flex-1" aria-live="polite">
             <span className="block truncate text-[13px] text-[var(--text-h)]">{config.customMedia.fileName}</span>
-            <span className="block text-[12px] text-[var(--text-muted)]">{upload.uploading ? 'Uploading…' : config.customMedia.mediaId ? 'Uploaded' : 'Upload failed'}</span>
+            <span className="block text-[12px] text-[var(--text-muted)]">{upload.uploading ? 'Uploading…' : config.customMedia.url || config.customMedia.mediaId ? 'Uploaded' : 'Upload failed'}</span>
           </span>
           <Button
             type="button"

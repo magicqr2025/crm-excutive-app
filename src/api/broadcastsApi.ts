@@ -1,6 +1,5 @@
-import { apiRequest, apiRequestForm } from '@/lib/apiClient'
+import { apiRequest } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
-import { useAuthStore } from '@/store/useAuthStore'
 
 // Admin: WhatsApp broadcast campaigns. Same endpoints as orm-whatsapp's Broadcast page.
 
@@ -89,11 +88,3 @@ export const createCampaign = (botId: string, input: CampaignInput) => request<C
 
 /** Only a campaign that hasn't started. Switching it to "send now" starts sending. */
 export const updateCampaign = (campaignId: string, input: CampaignInput) => request<Campaign>(`/automation/broadcasts/update/${id(campaignId)}`, 'PUT', input)
-
-/** Gives WhatsApp a file for this number and returns its media id. */
-export function uploadCampaignMedia(botId: string, file: File) {
-  const form = new FormData()
-  form.append('file', file)
-  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', bot_id: botId })
-  return apiRequestForm<{ mediaId: string }>(`/automation/media/upload?${query}`, form, crmSessionAuthHeaders())
-}
