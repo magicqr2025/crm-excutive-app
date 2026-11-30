@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/apiClient'
+import { apiRequest, apiRequestForm } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -56,4 +56,41 @@ export const deleteTemplate = (id: string) =>
   apiRequest<unknown>(`/automation/templates/delete/${encodeURIComponent(id)}?business_id=${encodeURIComponent(businessId())}`, {
     method: 'DELETE',
     headers: crmSessionAuthHeaders(),
+  })
+
+// ---- Creating a template on WhatsApp ----
+
+export type HeaderFormat = 'NONE' | 'TEXT' | 'IMAGE' | 'VIDEO' | 'DOCUMENT'
+
+export type MetaTemplateButton =
+  | { type: 'QUICK_REPLY'; text: string }
+  /** `example` = the value for the {{1}} at the end of the link, when it has one. */
+  | { type: 'URL'; text: string; url: string; example?: string }
+  | { type: 'PHONE_NUMBER'; text: string; phoneNumber: string }
+  | { type: 'COPY_CODE'; example: string }
+
+export interface CreateTemplateInput {
+  name: string
+  category: 'MARKETING' | 'UTILITY'
+  language: string
+  bodyText: string
+  exampleValues?: string[]
+  /** TEXT takes `text`; the file kinds take the `handle` from uploadTemplateSample, and our own copy when there is one. */
+  header?: { format: HeaderFormat; text?: string; handle?: string; mediaUrl?: string }
+  footerText?: string
+  buttons?: MetaTemplateButton[]
+}
+
+/** Gives WhatsApp the header's sample file; the handle it returns goes with the template. */
+export function uploadTemplateSample(botId: string, file: File) {
+  const form = new FormData()
+  form.append('file', file)
+  return apiRequestForm<{ handle: string }>(`/meta/bots/${encodeURIComponent(botId)}/templates/header-sample`, form, crmSessionAuthHeaders())
+}
+
+export const createTemplate = (botId: string, input: CreateTemplateInput) =>
+  apiRequest<MessageTemplate>(`/meta/bots/${encodeURIComponent(botId)}/templates`, {
+    method: 'POST',
+    headers: crmSessionAuthHeaders(),
+    body: JSON.stringify({ businessId: businessId(), ...input }),
   })

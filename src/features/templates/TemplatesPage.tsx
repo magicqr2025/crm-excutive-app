@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, RefreshCw, Trash2 } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { FileText, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { botLabel, fetchBots } from '@/api/botsApi'
 import { deleteTemplate, fetchTemplates, syncTemplates, type MessageTemplate, type TemplateStatus } from '@/api/templatesApi'
 import { Badge } from '@/components/ui/Badge'
@@ -29,6 +30,7 @@ const rejectionText = (t: MessageTemplate) => t.rejectionReason || 'No reason is
 
 /** Admin: the WhatsApp message templates, their approval status, and syncing them from WhatsApp. */
 export function TemplatesPage() {
+  const navigate = useNavigate()
   const { show } = useToast()
   const queryClient = useQueryClient()
   const businessId = useAuthStore((s) => s.activeBusinessId)
@@ -77,9 +79,14 @@ export function TemplatesPage() {
         subtitle="WhatsApp message templates."
         backTo="/admin"
         action={
-          <Button className="h-10 gap-1.5" onClick={() => bot && sync.mutate(bot.id)} disabled={!bot || sync.isPending}>
-            <RefreshCw size={15} className={sync.isPending ? 'animate-spin motion-reduce:animate-none' : ''} /> {sync.isPending ? 'Syncing…' : 'Sync'}
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button variant="secondary" className="h-10 gap-1.5" onClick={() => bot && sync.mutate(bot.id)} disabled={!bot || sync.isPending}>
+              <RefreshCw size={15} className={sync.isPending ? 'animate-spin motion-reduce:animate-none' : ''} /> {sync.isPending ? 'Syncing…' : 'Sync'}
+            </Button>
+            <Button className="h-10 gap-1" onClick={() => navigate('/admin/templates/new')} disabled={!bot}>
+              <Plus size={15} /> New
+            </Button>
+          </div>
         }
       />
       <div className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-10 pt-3 md:px-6">
@@ -97,7 +104,7 @@ export function TemplatesPage() {
             ))}
           </select>
         )}
-        <p className="text-[12.5px] text-[var(--text-muted)]">A template on WhatsApp can't be edited. To change one, create a new template in the admin web app.</p>
+        <p className="text-[12.5px] text-[var(--text-muted)]">A template on WhatsApp can't be edited. To change one, create a new template.</p>
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or ID…" aria-label="Search templates" className="h-11" />
         <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1" aria-label="Filter by status">
           {(['', 'APPROVED', 'PENDING', 'REJECTED'] as const).map((value) => (
@@ -162,7 +169,7 @@ export function TemplatesPage() {
               <div className="rounded-lg bg-[var(--error-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">
                 <p className="font-semibold">Why WhatsApp rejected it</p>
                 <p className="break-words">{rejectionText(viewing)}</p>
-                <p className="mt-1 text-[var(--text-muted)]">A rejected template can't be changed. Create a new one with the fix.</p>
+                <p className="mt-1 text-[var(--text-muted)]">A rejected template can't be changed. Create a new one with the fix, under a different name.</p>
               </div>
             )}
             <TemplatePreview template={viewing} />

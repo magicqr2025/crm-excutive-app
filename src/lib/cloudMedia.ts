@@ -22,7 +22,19 @@ interface PresignedUpload {
 export async function uploadImage(businessId: string, file: File): Promise<string> {
   if (!IMAGE_RULES.types.includes(file.type)) throw new Error(`WhatsApp only accepts a PNG or JPG image here (${IMAGE_RULES.hint}).`)
   if (file.size > IMAGE_RULES.maxBytes) throw new Error(`That picture is too large — ${IMAGE_RULES.hint}.`)
+  return upload(businessId, file)
+}
 
+/** Stored files that aren't pictures are kept to this size, as in the admin web app. */
+const COPY_MAX_BYTES = 25 * 1024 * 1024
+
+/** Our own copy of a template's header sample (image, MP4 or PDF); the caller has already checked it for WhatsApp. */
+export async function uploadTemplateCopy(businessId: string, file: File): Promise<string> {
+  if (file.size > COPY_MAX_BYTES) throw new Error('Too large to keep a copy.')
+  return upload(businessId, file)
+}
+
+async function upload(businessId: string, file: File): Promise<string> {
   const res = await fetch(`${MEDIA_BASE_URL}/public/businesses/${encodeURIComponent(businessId)}/media/presign`, {
     method: 'POST',
     credentials: 'omit',
