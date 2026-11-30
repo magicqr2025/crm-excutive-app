@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Hash, Plus, X } from 'lucide-react'
+import { Archive, ChevronDown, Hash, Plus, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -8,6 +8,8 @@ import { useToast } from '@/components/ui/useToast'
 import { cn } from '@/lib/utils'
 import { formatListTime } from '@/features/inbox/inboxFormat'
 import type { ChatChannel } from '@/api/chatApi'
+import { useAuthStore } from '@/store/useAuthStore'
+import { ChannelDialog } from './admin/ChannelDialog'
 import { useChatChannels, useChatMe, useChatPeople, useOpenDirect } from './useTeamChat'
 import { messageSummary, speakerPrefix } from './chatPreview'
 
@@ -24,7 +26,7 @@ function ChannelRow({ channel, meId, onOpen }: { channel: ChatChannel; meId: str
         <Avatar name={channel.name} size={40} />
       ) : (
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-          <Hash size={18} />
+          {channel.is_archived ? <Archive size={17} /> : <Hash size={18} />}
         </span>
       )}
       <div className="min-w-0 flex-1">
@@ -54,11 +56,16 @@ export function TeamChatPage() {
   const { data: channels = [], isLoading, isError, error } = useChatChannels()
   const { data: people = [], isLoading: loadingPeople } = useChatPeople(pickerOpen)
   const openDirect = useOpenDirect()
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [creating, setCreating] = useState(false)
+  const [showArchived, setShowArchived] = useState(false)
 
   const term = search.trim().toLowerCase()
   const visible = channels.filter((c) => !c.is_archived && (!term || c.name.toLowerCase().includes(term)))
   const groups = visible.filter((c) => !c.is_direct)
   const directs = visible.filter((c) => c.is_direct)
+  // Only an admin sees these: it is how a channel is found again and restored.
+  const archived = isAdmin ? channels.filter((c) => c.is_archived && (!term || c.name.toLowerCase().includes(term))) : []
   const meId = me?.id ?? ''
 
   function startDirect(staffId: string) {
@@ -84,12 +91,22 @@ export function TeamChatPage() {
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col">
       <div className="shrink-0 space-y-3 p-4 pb-2">
-        <div className="flex items-center justify-between">
-          <h1 className="font-display text-[17px] font-semibold text-[var(--text-h)]">Team Chat</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto font-display text-[17px] font-semibold text-[var(--text-h)]">Team Chat</h1>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setCreating(true)}
+              disabled={!me}
+              className="flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-[12.5px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)] disabled:opacity-50"
+            >
+              <Hash size={14} /> New channel
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setPickerOpen((v) => !v)}
-            className="flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] font-medium text-[var(--ink)]"
+            className="flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] font-medium text-[var(--ink)]"
           >
             {pickerOpen ? <X size={14} /> : <Plus size={14} />}
             {pickerOpen ? 'Close' : 'New chat'}
@@ -126,7 +143,7 @@ export function TeamChatPage() {
           <PageLoader />
         ) : isError ? (
           <p className="py-8 text-center text-[13px] text-[var(--error)]">{error instanceof Error ? error.message : "Couldn't load chats."}</p>
-        ) : visible.length === 0 ? (
+        ) : visible.length === 0 && archived.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">
             {search ? `No chats match “${search}”.` : 'No chats yet. Tap New chat to message a colleague.'}
           </p>
@@ -134,9 +151,23 @@ export function TeamChatPage() {
           <>
             {section('Channels', groups)}
             {section('Direct messages', directs)}
+            {archived.length > 0 && (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  aria-expanded={showArchived}
+                  onClick={() => setShowArchived((v) => !v)}
+                  className="flex h-10 w-full items-center gap-1.5 px-1 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]"
+                >
+                  <ChevronDown size={14} className={cn('transition-transform', !showArchived && '-rotate-90')} /> Archived ({archived.length})
+                </button>
+                {showArchived && archived.map((c) => <ChannelRow key={c.id} channel={c} meId={meId} onOpen={() => navigate(`/team-chat/${c.id}`)} />)}
+              </div>
+            )}
           </>
         )}
       </div>
+      {creating && me && <ChannelDialog meId={me.id} onClose={() => setCreating(false)} onCreated={(id) => navigate(`/team-chat/${id}`)} />}
     </div>
   )
 }

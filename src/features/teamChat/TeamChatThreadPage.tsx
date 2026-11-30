@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, AtSign, FileText, Hash, ListChecks, Paperclip, Send, X } from 'lucide-react'
+import { Archive, ArrowLeft, AtSign, FileText, Hash, ListChecks, Paperclip, Send, Settings2, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { Textarea } from '@/components/ui/Input'
@@ -10,7 +10,8 @@ import { formatClock } from '@/features/inbox/inboxFormat'
 import { fetchChatAttachment, lookupTeammates, type ChatAttachment, type ChatLookupItem, type ChatMessage, type ChatTagInput } from '@/api/chatApi'
 import { taskTypeLabel } from '@/features/tasks/taskUi'
 import type { TaskType } from '@/api/crmApi'
-import { useCan } from '@/store/useAuthStore'
+import { useAuthStore, useCan } from '@/store/useAuthStore'
+import { ChannelDialog } from './admin/ChannelDialog'
 import { AssignTaskDialog } from './AssignTaskDialog'
 import { useChatChannels, useChatMe, useChatMessages, useMarkChatRead, useSendChatMessage } from './useTeamChat'
 
@@ -185,6 +186,8 @@ export function TeamChatThreadPage() {
   const [files, setFiles] = useState<File[]>([])
   const areaRef = useRef<HTMLTextAreaElement>(null)
   const canAddTask = useCan('tasks', 'add')
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [assigning, setAssigning] = useState<{ title: string } | null>(null)
   const [tags, setTags] = useState<{ token: string; ref: ChatTagInput }[]>([])
   const [trigger, setTrigger] = useState<{ query: string; start: number } | null>(null)
@@ -249,7 +252,8 @@ export function TeamChatThreadPage() {
   const messages = (data?.pages.flatMap((p) => p.data) ?? []).slice().reverse()
   const newest = messages[messages.length - 1]
   const unread = channel?.unread_count ?? 0
-  const canPost = channel?.is_member !== false && !channel?.is_archived
+  // An admin may post in any channel without being a member (the first post adds them). Never in others' direct messages.
+  const canPost = !channel?.is_archived && (channel?.is_member !== false || (isAdmin && !channel?.is_direct))
   const canAssign = canPost && canAddTask
 
   // Clear the unread badge when opened, and again whenever more arrive while it's open.
@@ -309,13 +313,29 @@ export function TeamChatThreadPage() {
           <Avatar name={channel.name} size={36} />
         ) : (
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-            <Hash size={17} />
+            {channel.is_archived ? <Archive size={16} /> : <Hash size={17} />}
           </span>
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-semibold text-[var(--text-h)]">{channel.name}</p>
-          {!channel.is_direct && <p className="truncate text-[12px] text-[var(--text-muted)]">{channel.member_count} members</p>}
+          {!channel.is_direct && (
+            <p className="truncate text-[12px] text-[var(--text-muted)]">
+              {[`${channel.member_count} member${channel.member_count === 1 ? '' : 's'}`, channel.is_archived && 'Archived', channel.description].filter(Boolean).join(' · ')}
+            </p>
+          )}
         </div>
+        {isAdmin && !channel.is_direct && (
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            disabled={!me}
+            aria-label="Channel settings"
+            title="Channel settings"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+          >
+            <Settings2 size={19} />
+          </button>
+        )}
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
@@ -437,6 +457,7 @@ export function TeamChatThreadPage() {
           {channel.is_archived ? 'This channel is archived.' : "You're not a member of this channel."}
         </p>
       )}
+      {settingsOpen && me && <ChannelDialog key={channel.id} channel={channel} meId={me.id} onClose={() => setSettingsOpen(false)} />}
       {me && channelId && <AssignTaskDialog open={assigning !== null} onClose={() => setAssigning(null)} channelId={channelId} meId={me.id} initialTitle={assigning?.title} />}
     </div>
   )

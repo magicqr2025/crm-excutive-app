@@ -178,3 +178,23 @@ export const assignExistingTask = (id: string, input: { taskId: string; assignTo
     headers: auth(),
     body: JSON.stringify({ task_id: input.taskId, assign_to_staff_id: input.assignToStaffId, client_message_id: input.clientMessageId }),
   })
+
+// ---- Admin: managing channels ----
+
+export const createChannel = (input: { name: string; description?: string; memberIds: string[] }) =>
+  apiRequest<ChatChannel>('/crm/chat/channels', {
+    method: 'POST',
+    headers: auth(),
+    body: JSON.stringify({ name: input.name, description: input.description, member_ids: input.memberIds }),
+  })
+
+export const updateChannel = (id: string, input: { name: string; description: string | null; isArchived: boolean }) =>
+  apiRequest<ChatChannel>(ch(id), {
+    method: 'PUT',
+    headers: auth(),
+    body: JSON.stringify({ name: input.name, description: input.description, is_archived: input.isArchived }),
+  })
+
+/** Replaces the whole member list. */
+export const setMembers = (id: string, staffIds: string[]) =>
+  apiRequest<ChatMember[]>(`${ch(id)}/members`, { method: 'PUT', headers: auth(), body: JSON.stringify({ staff_ids: staffIds }) })
