@@ -23,7 +23,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Daily work tools', hint: 'Project notes, task board and booking setup', icon: ListChecks },
+  { label: 'Daily work tools', hint: 'Booking setup', icon: ListChecks },
   { label: 'Marketing', hint: 'Broadcasts, templates and sequences', icon: Send },
   { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },
