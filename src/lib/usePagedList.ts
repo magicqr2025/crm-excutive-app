@@ -5,17 +5,20 @@ interface Options<T> {
   queryKey: QueryKey
   fetchPage: (page: number) => Promise<PageResult<T>>
   enabled?: boolean
+  /** Re-read the loaded pages this often (ms). */
+  refetchInterval?: number
 }
 
 // Infinite-scroll list: page 1 loads on mount, fetchNextPage appends the next
 // one. A new queryKey (search text, tab, scope) starts again from page 1.
-export function usePagedList<T>({ queryKey, fetchPage, enabled = true }: Options<T>) {
+export function usePagedList<T>({ queryKey, fetchPage, enabled = true, refetchInterval }: Options<T>) {
   const query = useInfiniteQuery({
     queryKey,
     queryFn: ({ pageParam }) => fetchPage(pageParam),
     initialPageParam: 1,
     getNextPageParam: (last) => (last.page < last.totalPages ? last.page + 1 : undefined),
     enabled,
+    refetchInterval,
   })
   return {
     items: query.data?.pages.flatMap((p) => p.items) ?? [],
