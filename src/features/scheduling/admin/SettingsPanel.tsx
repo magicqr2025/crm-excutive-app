@@ -11,16 +11,7 @@ import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { SaveBar, Section } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
 import { useAuthStore } from '@/store/useAuthStore'
-
-/** What the server accepts in a booking address: lowercase letters, numbers and single dashes, 2 to 60 of them. */
-const toAddress = (text: string) =>
-  text
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60)
-    .replace(/-+$/, '')
+import { toAddress } from './linkForm'
 
 export function SettingsPanel({ calendar }: { calendar: CalendarStatus | undefined }) {
   const query = useSchedulingProfile()
