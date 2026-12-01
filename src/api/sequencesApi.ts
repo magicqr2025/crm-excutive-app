@@ -1,5 +1,6 @@
 import { apiRequest } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
+import type { SequenceChanges, StepInput } from '@/features/sequences/form/sequenceDraft'
 
 // Admin: WhatsApp sequences (messages sent one after another). Same endpoints as orm-whatsapp's Sequences tab.
 
@@ -12,7 +13,12 @@ export interface SequenceStep {
   delayMinutes: number
   messageType: 'text' | 'image' | 'template'
   body: string | null
+  /** An image is either a stored link, or (older ones, and the admin web app's) a WhatsApp media id. */
+  mediaId: string | null
+  mediaUrl?: string | null
+  mediaMimeType: string | null
   caption: string | null
+  templateId: string | null
   templateName: string | null
 }
 
@@ -22,6 +28,8 @@ export interface Sequence {
   name: string
   status: SequenceStatus
   stopOnReply: boolean
+  /** Extra stop rules, edited in the admin web app (null = none). */
+  exitFilters: { rules: unknown[] } | null
   steps: SequenceStep[]
   /** Contacts by where they are. `active` ones are still due messages. */
   counts: { active: number; completed: number; unsubscribed: number; failed: number; replied: number; exited: number }
@@ -59,7 +67,8 @@ export interface SequenceMessage {
   failureReason: string | null
 }
 
-const request = <T>(path: string, method: 'GET' | 'POST' | 'DELETE' = 'GET') => apiRequest<T>(path, { method, headers: crmSessionAuthHeaders() })
+const request = <T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'GET', body?: unknown) =>
+  apiRequest<T>(path, { method, headers: crmSessionAuthHeaders(), ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
 const id = encodeURIComponent
 
 export const fetchSequences = (botId: string) => request<Sequence[]>(`/automation/sequences/list?bot_id=${id(botId)}`)
@@ -84,3 +93,9 @@ export const pauseSequence = (sequenceId: string) => request<Sequence>(`/automat
 export const resumeSequence = (sequenceId: string) => request<Sequence>(`/automation/sequences/resume/${id(sequenceId)}`, 'POST')
 /** Everyone still in it stops receiving its messages. */
 export const deleteSequence = (sequenceId: string) => request<unknown>(`/automation/sequences/delete/${id(sequenceId)}`, 'DELETE')
+
+/** A new sequence starts active; nothing is sent until contacts join it. */
+export const createSequence = (input: { botId: string; name: string; stopOnReply: boolean; steps: StepInput[] }) => request<Sequence>('/automation/sequences/add', 'POST', input)
+
+/** Only what is sent changes. New steps replace the old ones; contacts part-way keep their step number. */
+export const updateSequence = (sequenceId: string, changes: SequenceChanges) => request<Sequence>(`/automation/sequences/update/${id(sequenceId)}`, 'PUT', changes)

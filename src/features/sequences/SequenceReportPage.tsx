@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Pause, Play, Search, Trash2 } from 'lucide-react'
+import { Pause, Pencil, Play, Search, Trash2 } from 'lucide-react'
 import { fetchSequence, fetchSequenceMessages, fetchSequenceReport, type Sequence, type SequenceMessage, type SequenceReport } from '@/api/sequencesApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -71,6 +71,9 @@ function Report({ sequence, report }: { sequence: Sequence; report: SequenceRepo
             <Play size={15} /> Resume
           </Button>
         )}
+        <Button variant="secondary" className="h-11 gap-1.5" onClick={() => navigate(`/admin/sequences/${sequence.id}/edit`)}>
+          <Pencil size={15} /> Edit
+        </Button>
         <Button variant="secondary" className="h-11 gap-1.5 text-[var(--error)]" onClick={() => setDialog('delete')}>
           <Trash2 size={15} /> Delete
         </Button>

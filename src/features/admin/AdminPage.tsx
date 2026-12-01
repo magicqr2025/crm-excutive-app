@@ -22,7 +22,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/bots', label: 'Bot Activity', hint: 'Bot replies, run history and failed messages', icon: Bot },
   { to: '/admin/templates', label: 'Templates', hint: 'Create, sync and check WhatsApp templates', icon: FileText },
   { to: '/admin/broadcasts', label: 'Broadcasts', hint: 'Send and schedule WhatsApp campaigns', icon: Megaphone },
-  { to: '/admin/sequences', label: 'Sequences', hint: 'Follow-up message series and their reports', icon: ListOrdered },
+  { to: '/admin/sequences', label: 'Sequences', hint: 'Create follow-up message series and see reports', icon: ListOrdered },
   { to: '/admin/projects', label: 'Projects', hint: 'Task projects, members and statuses', icon: FolderKanban },
   { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
 ]
