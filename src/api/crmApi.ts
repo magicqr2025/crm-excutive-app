@@ -886,7 +886,11 @@ export interface CrmMeetingTask {
 
 export interface CrmMeetingLog {
   id: string
-  kind: 'rescheduled'
+  kind: 'rescheduled' | 'transferred'
+  /** Set on a transfer. */
+  from_staff_id?: string | null
+  to_staff_id?: string | null
+  remark?: string | null
   from_time: string | null
   to_time: string | null
   /** Null when the client moved it from their own booking link. */

@@ -259,14 +259,23 @@ function Loaded({ meeting }: { meeting: CrmMeeting }) {
           </Panel>
 
           {(meeting.logs ?? []).length > 0 && (
-            <Panel title="Meeting log">
+            <Panel title="Meeting history">
               <ul className="mt-3 space-y-3">
                 {[...(meeting.logs ?? [])].reverse().map((log) => (
                   <li key={log.id} className="text-[13px] text-[var(--text)]">
-                    <p>
-                      Rescheduled{log.from_time ? ` from ${formatMeetingWhen(log.from_time)}` : ''}
-                      {log.to_time ? ` to ${formatMeetingWhen(log.to_time)}` : ''}
-                    </p>
+                    {log.kind === 'transferred' ? (
+                      <>
+                        <p>
+                          Transferred from {staffName(staff, log.from_staff_id ?? null)} to {staffName(staff, log.to_staff_id ?? null)}
+                        </p>
+                        {log.remark && <p className="mt-0.5 whitespace-pre-wrap break-words text-[12px] text-[var(--text-muted)]">Reason: {log.remark}</p>}
+                      </>
+                    ) : (
+                      <p>
+                        Rescheduled{log.from_time ? ` from ${formatMeetingWhen(log.from_time)}` : ''}
+                        {log.to_time ? ` to ${formatMeetingWhen(log.to_time)}` : ''}
+                      </p>
+                    )}
                     <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
                       {log.actor_id ? `by ${staffName(staff, log.actor_id)}` : 'by the client'} · {formatMeetingWhen(log.created_at)}
                     </p>
