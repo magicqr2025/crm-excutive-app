@@ -66,7 +66,7 @@ export function PasswordInput({
 export function AccessChoice({ isAdmin, onChange, disabled }: { isAdmin: boolean; onChange: (isAdmin: boolean) => void; disabled?: boolean }) {
   const options = [
     { value: false, title: 'Role permissions', text: 'Sees and does only what the role allows.' },
-    { value: true, title: 'Admin', text: 'Full access, same as the owner. The role is ignored.' },
+    { value: true, title: 'Admin', text: 'Full access, same as the owner.' },
   ]
   return (
     <fieldset disabled={disabled} className="grid gap-2 disabled:opacity-60 sm:grid-cols-2">

@@ -125,16 +125,18 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
 
           <Section title="Access" hint="What this person can see and do.">
             <AccessChoice isAdmin={isAdmin} onChange={setIsAdmin} />
-            <Field label="Role *" hint={isAdmin ? 'Kept for reports and filters; admins are not limited by it.' : undefined} error={shown('role')}>
-              <select value={roleId} onChange={(e) => setPickedRoleId(e.target.value)} className={SELECT_CLASSES}>
-                {roles.length === 0 && <option value="">{loadingRoles ? 'Loading roles…' : 'No roles available'}</option>}
-                {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.role}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            {(!isAdmin || (triedSave && !roleId)) && (
+              <Field label="Role *" error={shown('role')}>
+                <select value={roleId} onChange={(e) => setPickedRoleId(e.target.value)} className={SELECT_CLASSES}>
+                  {roles.length === 0 && <option value="">{loadingRoles ? 'Loading roles…' : 'No roles available'}</option>}
+                  {roles.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.role}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
           </Section>
         </div>
       </div>
