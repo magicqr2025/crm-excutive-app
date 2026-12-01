@@ -8,8 +8,8 @@ import { fetchEmailTotals, fetchVoiceTotals } from '@/api/channelTotalsApi'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { useAuthStore } from '@/store/useAuthStore'
 
-// The three channel cards of the admin web app's Broadcast Center, with the same figures. Only the WhatsApp list is
-// in this app so far, so the cards don't switch between lists, and only WhatsApp campaigns can be started.
+// The three channel cards of the admin web app's Broadcast Center, with the same figures. Tapping WhatsApp or Email
+// shows that list; Voice isn't in this app yet. Only WhatsApp campaigns can be started here.
 
 interface ChannelView {
   /** The channel's own colour: top bar, icon tile and, for the list on screen, the outline. */
@@ -22,9 +22,13 @@ interface ChannelView {
   detail?: string
   stats: { label: string; value: string }[]
   viewing?: boolean
+  /** Shows this channel's list; left out while the list isn't in this app. */
+  select?: () => void
   /** Starts a new campaign; left out while that screen isn't in this app. */
   create?: () => void
 }
+
+export type BroadcastChannel = 'whatsapp' | 'email'
 
 const count = (n: number | undefined) => (n === undefined ? '—' : n.toLocaleString())
 
@@ -33,9 +37,11 @@ interface ChannelCardsProps {
   bot: Bot | undefined
   botsLoaded: boolean
   campaigns: Campaign[] | undefined
+  channel: BroadcastChannel
+  onChannel: (channel: BroadcastChannel) => void
 }
 
-export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) {
+export function ChannelCards({ bot, botsLoaded, campaigns, channel, onChannel }: ChannelCardsProps) {
   const navigate = useNavigate()
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const email = useQuery({ queryKey: ['channel-totals', 'email', businessId], queryFn: fetchEmailTotals })
@@ -53,12 +59,15 @@ export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) 
         { label: 'Campaigns', value: botsLoaded && !bot ? '0' : count(campaigns?.length) },
         { label: 'Messages sent', value: botsLoaded && !bot ? '0' : count(campaigns?.reduce((n, c) => n + c.processed, 0)) },
       ],
-      viewing: true,
+      viewing: channel === 'whatsapp',
+      select: () => onChannel('whatsapp'),
       create: bot?.meta ? () => navigate(`/admin/broadcasts/new?bot=${bot.id}`) : undefined,
     },
     {
       color: '#d97706',
       label: 'Email',
+      viewing: channel === 'email',
+      select: () => onChannel('email'),
       blurb: 'Template emails to many leads from your own verified domain.',
       icon: <Mail size={22} />,
       connected: email.data ? email.data.configured : email.isError ? 'unknown' : null,
@@ -91,7 +100,11 @@ export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) 
           style={{ borderColor: v.viewing ? v.color : 'var(--border)', boxShadow: v.viewing ? `0 0 0 1px ${v.color}` : undefined }}
         >
           <span aria-hidden className="absolute inset-x-0 top-0 h-1" style={{ background: v.color }} />
-          <div className="flex flex-1 flex-col gap-3 p-3.5 pt-4">
+          <div className="relative flex flex-1 flex-col gap-3 p-3.5 pt-4">
+            {/* The whole card body switches the list. */}
+            {v.select && !v.viewing && (
+              <button type="button" onClick={v.select} aria-label={`Show ${v.label} sends`} className="absolute inset-0 z-10 cursor-pointer rounded-t-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]" />
+            )}
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: v.color }}>
                 {v.icon}
@@ -143,7 +156,7 @@ export function ChannelCards({ bot, botsLoaded, campaigns }: ChannelCardsProps) 
               className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[12.5px] font-semibold text-white enabled:hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-55"
               style={{ background: v.color }}
             >
-              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign{v.viewing ? '' : ' · coming soon'}
+              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign{v.label === 'WhatsApp' ? '' : ' · coming soon'}
             </button>
           </div>
         </section>
