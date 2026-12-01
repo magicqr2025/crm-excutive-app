@@ -21,7 +21,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/meetings/links', label: 'Booking Links', hint: 'Create and edit links people book from', icon: Link2 },
   { to: '/admin/bots', label: 'Bot Activity', hint: 'Bot replies, run history and failed messages', icon: Bot },
   { to: '/admin/templates', label: 'Templates', hint: 'Create, sync and check WhatsApp templates', icon: FileText },
-  { to: '/admin/broadcasts', label: 'Broadcasts', hint: 'Send and schedule WhatsApp campaigns', icon: Megaphone },
+  { to: '/admin/broadcasts', label: 'Broadcasts', hint: 'WhatsApp campaigns and email reports', icon: Megaphone },
   { to: '/admin/sequences', label: 'Sequences', hint: 'Create follow-up message series and see reports', icon: ListOrdered },
   { to: '/admin/projects', label: 'Projects', hint: 'Task projects, members and statuses', icon: FolderKanban },
   { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
@@ -29,7 +29,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Marketing', hint: 'Email campaigns', icon: Send },
+  { label: 'Marketing', hint: 'New email campaigns', icon: Send },
   { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },
 ]
