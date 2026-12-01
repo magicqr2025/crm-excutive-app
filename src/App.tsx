@@ -30,6 +30,8 @@ const LinkEditorPage = lazy(() => import('@/features/scheduling/admin/LinkEditor
 const CreateTemplatePage = lazy(() => import('@/features/templates/create/CreateTemplatePage').then((m) => ({ default: m.CreateTemplatePage })))
 const CampaignFormPage = lazy(() => import('@/features/broadcast/create/CampaignFormPage').then((m) => ({ default: m.CampaignFormPage })))
 const SequenceFormPage = lazy(() => import('@/features/sequences/form/SequenceFormPage').then((m) => ({ default: m.SequenceFormPage })))
+const RulesPage = lazy(() => import('@/features/sequences/rules/RulesPage').then((m) => ({ default: m.RulesPage })))
+const RuleFormPage = lazy(() => import('@/features/sequences/rules/RuleFormPage').then((m) => ({ default: m.RuleFormPage })))
 const SequencesPage = lazy(() => import('@/features/sequences/SequencesPage').then((m) => ({ default: m.SequencesPage })))
 const SequenceReportPage = lazy(() => import('@/features/sequences/SequenceReportPage').then((m) => ({ default: m.SequenceReportPage })))
 const BroadcastsPage = lazy(() => import('@/features/broadcast/BroadcastsPage').then((m) => ({ default: m.BroadcastsPage })))
@@ -117,6 +119,9 @@ export default function App() {
               <Route path="/admin/sequences/:sequenceId" element={<SequenceReportPage />} />
               <Route path="/admin/sequences/new" element={<SequenceFormPage />} />
               <Route path="/admin/sequences/:sequenceId/edit" element={<SequenceFormPage />} />
+              <Route path="/admin/sequences/:sequenceId/rules" element={<RulesPage />} />
+              <Route path="/admin/sequences/:sequenceId/rules/new" element={<RuleFormPage />} />
+              <Route path="/admin/sequences/:sequenceId/rules/:ruleId" element={<RuleFormPage />} />
               <Route path="/admin/broadcasts" element={<BroadcastsPage />} />
               <Route path="/admin/broadcasts/:campaignId" element={<CampaignReportPage />} />
               <Route path="/admin/broadcasts/new" element={<CampaignFormPage />} />

@@ -267,7 +267,7 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
               )}
             </div>
           </Section>
-          {!sequence && <p className="text-[12.5px] text-[var(--text-muted)]">Nothing is sent until contacts join it, through automatic rules or bot flows set up in the admin web app.</p>}
+          {!sequence && <p className="text-[12.5px] text-[var(--text-muted)]">Nothing is sent until contacts join it, through automatic rules (add them from its report) or bot flows set up in the admin web app.</p>}
         </div>
       </div>
 
