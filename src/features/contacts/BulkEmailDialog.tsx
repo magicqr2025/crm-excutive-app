@@ -14,6 +14,8 @@ import {
   useZeptomailStatus,
 } from '@/api/queries'
 import type { CrmLead, EmailBatch } from '@/api/crmApi'
+import { dismissUnconfirmedWarning, hasUnconfirmedSend, openBulkSend, wasAlreadySent } from '@/lib/bulkSendKeys'
+import { useAuthStore } from '@/store/useAuthStore'
 
 const SELECT_CLASS =
   'h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-h)] outline-none focus:border-[var(--accent-border)]'
@@ -104,8 +106,8 @@ function ComposeForm({ selectedLeads, onClose, onQueued }: { selectedLeads: CrmL
   const send = useSendBulkEmail()
   const [mappingId, setMappingId] = useState('')
   const [typed, setTyped] = useState('')
-  // One key per intended send: a double-click returns the same batch. A failed send gets a new key.
-  const [batchKey, setBatchKey] = useState(() => crypto.randomUUID())
+  const owner = useAuthStore((s) => `${s.activeBusinessId}:${s.user?.id}`)
+  const [, setDismissed] = useState(0)
 
   const canType = status?.can_send_custom_emails ?? false
   const withEmail = selectedLeads.filter((l) => l.contact_email)
@@ -126,17 +128,24 @@ function ComposeForm({ selectedLeads, onClose, onQueued }: { selectedLeads: CrmL
       show({ title: `You can email at most ${MAX_RECIPIENTS} recipients at a time`, tone: 'error' })
       return
     }
-    send.mutate(
-      { mappingId, batchKey, leadIds: withEmail.map((l) => l.id), emails: typedEmails },
-      {
-        onSuccess: (batch) => {
-          show({ title: `Sending ${batch.total_count} email${batch.total_count === 1 ? '' : 's'} in the background`, tone: 'success' })
-          onQueued(batch.id)
-        },
-        onError: (err) => {
-          setBatchKey(crypto.randomUUID())
-          show({ title: err instanceof Error ? err.message : 'Failed to queue the emails', tone: 'error' })
-        },
+    const leadIds = withEmail.map((l) => l.id)
+    // The same template to the same people keeps its key until the server confirms it, so trying again can't send twice.
+    const attempt = openBulkSend({ owner, mappingId, leadIds, emails: typedEmails })
+    // Not mutate's callbacks: they are dropped if this popup is closed while waiting.
+    send.mutateAsync({ mappingId, batchKey: attempt.keys[0], leadIds, emails: typedEmails }).then(
+      (batch) => {
+        attempt.confirm()
+        show({
+          title: wasAlreadySent(batch)
+            ? 'This email had already gone through earlier. Nothing was sent twice.'
+            : `Sending ${batch.total_count} email${batch.total_count === 1 ? '' : 's'} in the background`,
+          tone: 'success',
+        })
+        onQueued(batch.id)
+      },
+      (err: unknown) => {
+        attempt.failed(err)
+        show({ title: err instanceof Error ? err.message : 'Failed to queue the emails', tone: 'error' })
       },
     )
   }
@@ -156,6 +165,24 @@ function ComposeForm({ selectedLeads, onClose, onQueued }: { selectedLeads: CrmL
     <>
       <Dialog.Body>
         <div className="flex flex-col gap-4">
+          {!send.isPending && hasUnconfirmedSend(owner) && (
+            <div role="alert" className="rounded-lg border border-[var(--warning)] px-3 py-2 text-[12.5px] text-[var(--text-h)]">
+              <p>
+                <span className="font-semibold">An earlier send got no clear answer, so it may have gone through.</span> Sending the same template to the same people again
+                is safe. Before changing either, check History.
+              </p>
+              <button
+                type="button"
+                className="mt-1 font-semibold underline"
+                onClick={() => {
+                  dismissUnconfirmedWarning(owner)
+                  setDismissed((n) => n + 1)
+                }}
+              >
+                I've checked, hide this
+              </button>
+            </div>
+          )}
           {mappings.length === 0 ? (
             <p className="text-[13px] text-[var(--text-muted)]">No email templates are enabled yet. Ask an admin to add one.</p>
           ) : (
