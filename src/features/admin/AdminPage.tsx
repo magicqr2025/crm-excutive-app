@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BarChart3, Bot, CalendarClock, ChevronRight, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, Megaphone, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, CalendarClock, ChevronRight, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Megaphone, Package, Send, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 // Pages that are built.
@@ -22,13 +22,14 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/bots', label: 'Bot Activity', hint: 'Bot replies, run history and failed messages', icon: Bot },
   { to: '/admin/templates', label: 'Templates', hint: 'Create, sync and check WhatsApp templates', icon: FileText },
   { to: '/admin/broadcasts', label: 'Broadcasts', hint: 'Send and schedule WhatsApp campaigns', icon: Megaphone },
+  { to: '/admin/sequences', label: 'Sequences', hint: 'Follow-up message series and their reports', icon: ListOrdered },
   { to: '/admin/projects', label: 'Projects', hint: 'Task projects, members and statuses', icon: FolderKanban },
   { to: '/admin/ticket-setup', label: 'Ticket Setup', hint: 'Ticket categories and products', icon: LifeBuoy },
 ]
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Marketing', hint: 'Sequences and email', icon: Send },
+  { label: 'Marketing', hint: 'Email campaigns', icon: Send },
   { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },
 ]
