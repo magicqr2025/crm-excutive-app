@@ -90,7 +90,7 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, ownerStaff
   const subscription = payableSubs.find((s) => s.id === subId) ?? null
 
   // An admin records money for someone else, so it must say whose it is.
-  const defaultCreditId = (deal ? deal.offer_by_user_id : ownerStaffId) ?? ''
+  const defaultCreditId = (deal ? (deal.collector_staff_id ?? deal.offer_by_user_id) : ownerStaffId) ?? ''
   const creditId = creditChoice || defaultCreditId
   const creditOk = !isAdmin || creditId !== ''
 
@@ -332,7 +332,7 @@ export function RecordPaymentForm({ contactId, defaultSubscriptionId, ownerStaff
         <CreditSelect
           label="Credit payment to *"
           value={creditId}
-          hint={creditId && !creditChoice ? (deal ? 'Closed this deal' : 'Owns this client') : undefined}
+          hint={creditId && !creditChoice ? (deal && creditId === deal.offer_by_user_id ? 'Closed this deal' : 'Owns this client') : undefined}
           onChange={setCreditChoice}
         />
       )}

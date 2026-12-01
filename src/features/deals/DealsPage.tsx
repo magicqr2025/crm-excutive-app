@@ -42,6 +42,7 @@ export function DealsPage() {
   const updateDeal = useUpdateDeal()
   const deleteDeal = useDeleteDeal()
   const isAdmin = useAuthStore((s) => s.isAdmin)
+  const userId = useAuthStore((s) => s.user?.id ?? '')
   const [deleting, setDeleting] = useState<CrmDeal | null>(null)
   const { show } = useToast()
   const [formOpen, setFormOpen] = useState(Boolean(prefillContact))
@@ -289,16 +290,19 @@ export function DealsPage() {
                       <div className="flex shrink-0 items-center gap-1.5">
                         <Badge tone={STATUS_TONE[deal.status]}>{deal.status}</Badge>
                         {deal.status !== 'canceled' && <DealPaymentBadge status={deal.payment_status} />}
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            startEdit(deal)
-                          }}
-                          title="Edit deal"
-                          className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-                        >
-                          <Pencil size={13} />
-                        </button>
+                        {/* Only an admin or the deal's creator can change it (the server enforces this). */}
+                        {(isAdmin || deal.offer_by_user_id === userId) && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              startEdit(deal)
+                            }}
+                            title="Edit deal"
+                            className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                          >
+                            <Pencil size={13} />
+                          </button>
+                        )}
                       </div>
                     </div>
                     <p className="mt-2.5 font-mono-num text-[17px] font-semibold text-[var(--accent-strong)]">{formatMoney(deal.deal_amount)}</p>
