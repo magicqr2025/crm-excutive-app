@@ -18,12 +18,17 @@ export function StaffEditPage() {
   const team = useTeam()
   const roles = useRoles()
   const member = team.data?.find((m) => m.user_id === staffId)
+  const userId = useAuthStore((s) => s.user?.id)
+  // Only the owner may change the owner's account.
+  const ownerLocked = !!member?.is_owner && member.user_id !== userId && team.data?.find((m) => m.user_id === userId)?.is_owner !== true
 
   return (
     <div className="flex h-full flex-col">
       <TeamHeader title={member ? `Edit ${staffName(member)}` : 'Edit staff'} subtitle="Details, role and access." backTo="/admin/staff" />
       {team.isLoading || roles.isLoading ? (
         <PageLoader label="Loading staff…" />
+      ) : ownerLocked ? (
+        <p className="px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">This is the business owner. Only the owner can change the owner’s account.</p>
       ) : member && roles.data ? (
         // Keyed so the form starts from this person's saved values.
         <EditForm key={member.user_id} member={member} team={team.data ?? []} roles={roles.data} colleagues={(team.data ?? []).filter((m) => m.status === '1' && m.user_id !== member.user_id)} />
@@ -45,7 +50,8 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
   const isSelf = member.user_id === userId
   const isOwner = member.is_owner === true
   const viewerIsOwner = team.find((m) => m.user_id === userId)?.is_owner === true
-  // Mirrors the server: only the owner may touch another admin's password or admin access.
+  // Mirrors the server: only the owner may touch another admin's password, email, account status or admin access.
+  const protectedAdmin = member.is_admin === true && !isSelf && !viewerIsOwner
   const canSetPassword = isSelf || (!isOwner && (!member.is_admin || viewerIsOwner))
 
   // What the form started from. Kept as it was, so a background refresh of the list doesn't mark fields as changed.
@@ -145,8 +151,12 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                   <Input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11" />
                 </Field>
               </div>
-              <Field label="Email *" hint="Also their sign-in email." error={changed.email ? emailError : undefined}>
-                <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
+              <Field
+                label="Email *"
+                hint={protectedAdmin ? 'Only the business owner can change another admin’s email.' : 'Also their sign-in email.'}
+                error={changed.email ? emailError : undefined}
+              >
+                <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} disabled={protectedAdmin} className="h-11" />
               </Field>
               {!canSetPassword ? (
                 <p className="rounded-lg bg-[var(--surface-hover)] px-3 py-2.5 text-[12.5px] text-[var(--text-muted)]">{isOwner ? 'The owner’s password can’t be changed here.' : 'Only the business owner can change another admin’s password.'}</p>
@@ -217,7 +227,9 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                 <ToggleRow
                   title="Active account"
                   text={
-                    isOwner || isSelf
+                    protectedAdmin
+                      ? 'Only the business owner can activate or deactivate another admin.'
+                      : isOwner || isSelf
                       ? isOwner
                         ? 'The owner’s account stays active.'
                         : 'You can’t deactivate your own account.'
@@ -228,7 +240,7 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                   checked={active}
                   onChange={setActive}
                   // Switching an account back on stays possible; only switching off is locked.
-                  disabled={(isOwner || isSelf) && saved.active}
+                  disabled={protectedAdmin || ((isOwner || isSelf) && saved.active)}
                 />
                 <ToggleRow title="Gets new leads" text="Off = no new leads in any pipeline. The person isn’t told." checked={receivesLeads} onChange={setReceivesLeads} />
               </div>
