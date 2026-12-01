@@ -35,6 +35,7 @@ const RuleFormPage = lazy(() => import('@/features/sequences/rules/RuleFormPage'
 const SequencesPage = lazy(() => import('@/features/sequences/SequencesPage').then((m) => ({ default: m.SequencesPage })))
 const SequenceReportPage = lazy(() => import('@/features/sequences/SequenceReportPage').then((m) => ({ default: m.SequenceReportPage })))
 const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchPage').then((m) => ({ default: m.EmailBatchPage })))
+const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
 const BroadcastsPage = lazy(() => import('@/features/broadcast/BroadcastsPage').then((m) => ({ default: m.BroadcastsPage })))
 const CampaignReportPage = lazy(() => import('@/features/broadcast/CampaignReportPage').then((m) => ({ default: m.CampaignReportPage })))
 const TemplatesPage = lazy(() => import('@/features/templates/TemplatesPage').then((m) => ({ default: m.TemplatesPage })))
@@ -126,6 +127,7 @@ export default function App() {
               <Route path="/admin/broadcasts" element={<BroadcastsPage />} />
               <Route path="/admin/broadcasts/:campaignId" element={<CampaignReportPage />} />
               <Route path="/admin/broadcasts/new" element={<CampaignFormPage />} />
+              <Route path="/admin/broadcasts/email/new" element={<EmailCampaignFormPage />} />
               <Route path="/admin/broadcasts/email/:batchId" element={<EmailBatchPage />} />
               <Route path="/admin/broadcasts/:campaignId/edit" element={<CampaignFormPage />} />
               <Route path="/admin/templates/new" element={<CreateTemplatePage />} />

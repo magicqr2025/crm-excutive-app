@@ -9,19 +9,12 @@ import { SearchBox } from '@/components/ui/SearchBox'
 import { SwipeRow } from '@/components/ui/SwipeRow'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { useAuthStore } from '@/store/useAuthStore'
-import { useActiveProducts, useContactGroups, useLabels, useLeadFlags, useLeadStageTypes, useLeadStatuses, useLeadsPage, useMyLeadCampaigns, useMyOpenFollowupsByContact, useStaffList } from '@/api/queries'
+import { useContactGroups, useLeadsPage, useMyLeadCampaigns, useMyOpenFollowupsByContact } from '@/api/queries'
 import { fetchLeadsPage, type CrmFollowup, type CrmLead } from '@/api/crmApi'
 import { formatDate, formatTime } from '@/lib/followupFormat'
 import { CampaignLeadFilterDialog } from '@/features/campaigns/CampaignLeadFilterDialog'
-import {
-  DATE_OPTIONS,
-  FOLLOWUP_OPTIONS,
-  MEETING_OPTIONS,
-  NO_LEAD_FILTERS,
-  UNASSIGNED,
-  activeFilterCount,
-  type CampaignLeadFilters,
-} from '@/features/campaigns/campaignLeadFilters'
+import { NO_LEAD_FILTERS, activeFilterCount, type CampaignLeadFilters } from '@/features/campaigns/campaignLeadFilters'
+import { useLeadFilterChips } from './useLeadFilterChips'
 import { CONTACT_TABS, contactsQuery, type ContactsTab } from './contactFilters'
 import { useToast } from '@/components/ui/useToast'
 import { BulkEmailDialog } from './BulkEmailDialog'
@@ -102,37 +95,10 @@ export function ContactsPage() {
     setSearch('')
   }
 
-  const { data: statuses = [] } = useLeadStatuses()
-  const { data: stageTypes = [] } = useLeadStageTypes()
   const { data: pipelines = [] } = useMyLeadCampaigns()
-  const { data: labels = [] } = useLabels()
+  const chips = useLeadFilterChips(panel, pipelines)
+  // For the admin bulk bar: the group being filtered by, if any.
   const { data: groups = [] } = useContactGroups()
-  const { data: products = [] } = useActiveProducts()
-  const { data: flags = [] } = useLeadFlags()
-  const { data: staff = [] } = useStaffList()
-  const nameOf = (list: { id: string }[], id: string, key: string) =>
-    id === 'none' ? 'None' : ((list.find((x) => x.id === id) as Record<string, string> | undefined)?.[key] ?? '…')
-  const dmy = (v: string) => v.split('-').reverse().join('/')
-  const addedText =
-    panel.datePreset === 'custom'
-      ? [panel.from && dmy(panel.from), panel.to && dmy(panel.to)].filter(Boolean).join(' – ')
-      : DATE_OPTIONS.find((o) => o.value === panel.datePreset)?.label
-  const staffMember = staff.find((x) => x.user_id === panel.staffId)
-  const userText = panel.staffId === UNASSIGNED ? 'Unassigned' : staffMember ? [staffMember.first_name, staffMember.last_name].filter(Boolean).join(' ') || 'Staff' : '…'
-  // One chip per filter that is on; its ✕ clears just that filter.
-  const chips: { key: string; label: string; clear: Partial<CampaignLeadFilters> }[] = [
-    ...(panel.datePreset ? [{ key: 'date', label: `Added: ${addedText}`, clear: { datePreset: '' as const, from: '', to: '' } }] : []),
-    ...(panel.staffId ? [{ key: 'user', label: `User: ${userText}`, clear: { staffId: '' } }] : []),
-    ...(panel.campaignId ? [{ key: 'pipeline', label: `Pipeline: ${nameOf(pipelines, panel.campaignId, 'name')}`, clear: { campaignId: '' } }] : []),
-    ...(panel.stageId ? [{ key: 'stage', label: `Stage: ${nameOf(stageTypes, panel.stageId, 'lead_stage')}`, clear: { stageId: '', statusId: '' } }] : []),
-    ...(panel.statusId ? [{ key: 'status', label: `Status: ${nameOf(statuses, panel.statusId, 'lead_status')}`, clear: { statusId: '' } }] : []),
-    ...(panel.labelId ? [{ key: 'label', label: `Label: ${nameOf(labels, panel.labelId, 'name')}`, clear: { labelId: '' } }] : []),
-    ...(panel.groupId ? [{ key: 'group', label: `Group: ${nameOf(groups, panel.groupId, 'name')}`, clear: { groupId: '' } }] : []),
-    ...(panel.productId ? [{ key: 'product', label: `Product: ${nameOf(products, panel.productId, 'name')}`, clear: { productId: '' } }] : []),
-    ...(panel.flagId ? [{ key: 'flag', label: `Call flag: ${nameOf(flags, panel.flagId, 'name')}`, clear: { flagId: '' } }] : []),
-    ...(panel.followup ? [{ key: 'followup', label: `Follow-up: ${FOLLOWUP_OPTIONS.find((o) => o.value === panel.followup)?.label}`, clear: { followup: '' as const } }] : []),
-    ...(panel.meeting ? [{ key: 'meeting', label: `Meeting: ${MEETING_OPTIONS.find((o) => o.value === panel.meeting)?.label}`, clear: { meeting: '' as const } }] : []),
-  ]
 
   // Selects every contact on the current tab/search, not just the ones scrolled into view, up to the bulk-email cap.
   async function selectAll() {
