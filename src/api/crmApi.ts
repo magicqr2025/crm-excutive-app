@@ -1601,6 +1601,8 @@ export interface ZeptomailStatus {
 export interface EmailTemplateOption {
   id: string
   label: string
+  /** Admins are also given switched-off templates, which the server refuses to send. */
+  is_active?: boolean
 }
 
 export interface EmailLogEntry {

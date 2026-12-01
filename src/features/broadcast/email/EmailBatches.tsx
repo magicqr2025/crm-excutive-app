@@ -71,7 +71,7 @@ export function EmailBatches() {
       </dl>
       <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by template or sender…" aria-label="Search email sends" className="h-11" />
       <p className="text-[12px] text-[var(--text-muted)]">
-        Showing the 30 most recent bulk sends, and the totals cover only these. To send a new one for now, use Contacts → bulk email.
+        Showing the 30 most recent bulk sends, and the totals cover only these.
       </p>
       {visible.length === 0 ? (
         <Empty>{batches.length === 0 ? 'No bulk emails yet.' : 'No sends match.'}</Empty>

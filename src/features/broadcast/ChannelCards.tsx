@@ -9,7 +9,7 @@ import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { useAuthStore } from '@/store/useAuthStore'
 
 // The three channel cards of the admin web app's Broadcast Center, with the same figures. Tapping WhatsApp or Email
-// shows that list; Voice isn't in this app yet. Only WhatsApp campaigns can be started here.
+// shows that list; Voice isn't in this app yet.
 
 interface ChannelView {
   /** The channel's own colour: top bar, icon tile and, for the list on screen, the outline. */
@@ -68,6 +68,7 @@ export function ChannelCards({ bot, botsLoaded, campaigns, channel, onChannel }:
       label: 'Email',
       viewing: channel === 'email',
       select: () => onChannel('email'),
+      create: email.data?.configured ? () => navigate('/admin/broadcasts/email/new') : undefined,
       blurb: 'Template emails to many leads from your own verified domain.',
       icon: <Mail size={22} />,
       connected: email.data ? email.data.configured : email.isError ? 'unknown' : null,
@@ -156,7 +157,7 @@ export function ChannelCards({ bot, botsLoaded, campaigns, channel, onChannel }:
               className="flex min-h-10 w-full items-center justify-center gap-1.5 rounded-lg px-2 text-center text-[12.5px] font-semibold text-white enabled:hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-55"
               style={{ background: v.color }}
             >
-              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign{v.label === 'WhatsApp' ? '' : ' · coming soon'}
+              <Plus size={14} className="shrink-0" aria-hidden /> New {v.label} campaign{v.label === 'Voice' ? ' · coming soon' : ''}
             </button>
           </div>
         </section>
