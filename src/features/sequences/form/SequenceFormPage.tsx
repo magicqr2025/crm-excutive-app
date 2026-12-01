@@ -10,12 +10,14 @@ import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
+import { ConditionBuilder } from '@/features/conditions/ConditionBuilder'
+import { isBroadRule, NO_CONDITIONS, specProblem } from '@/features/conditions/conditionCatalog'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { SaveBar, Section, ToggleRow } from '@/features/team/teamParts'
 import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
 import { uploadImage } from '@/lib/cloudMedia'
 import { useAuthStore } from '@/store/useAuthStore'
-import { SaveStepsDialog } from './SaveStepsDialog'
+import { SaveChangesDialog } from './SaveChangesDialog'
 import {
   changesBetween,
   draftFromStep,
@@ -96,10 +98,12 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
     name: sequence?.name ?? '',
     stopOnReply: sequence?.stopOnReply ?? true,
     steps: sequence ? sequence.steps.map(draftFromStep) : [newStep()],
+    stopRules: sequence?.exitFilters ?? NO_CONDITIONS,
   }))
   const [name, setName] = useState(start.name)
   const [stopOnReply, setStopOnReply] = useState(start.stopOnReply)
   const [steps, setSteps] = useState(start.steps)
+  const [stopRules, setStopRules] = useState(start.stopRules)
   const [botId, setBotId] = useState(() => bots.find((b) => b.id === params.get('bot'))?.id ?? bots[0].id)
   const [showProblems, setShowProblems] = useState(false)
   const [confirming, setConfirming] = useState<SequenceChanges | null>(null)
@@ -113,12 +117,13 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
   const bot = bots.find((b) => b.id === botId) ?? bots[0]
   const elapsed = elapsedMinutes(steps)
   const problems = steps.map((s, i) => stepProblem(s, elapsed[i], templates))
-  const values = { name, stopOnReply, steps }
+  const values = { name, stopOnReply, steps, stopRules }
   const changes = changesBetween(start, values)
   const dirty = Object.keys(changes).length > 0 || steps.some((s) => s.uploading)
   const listUrl = `${LIST}?bot=${sequence?.botId ?? bot.id}`
   const backUrl = sequence ? `${LIST}/${sequence.id}` : listUrl
-  const stopRules = sequence?.exitFilters?.rules.length ?? 0
+  // Saved rules are left alone unless changed, so only changed ones have to be complete.
+  const rulesProblem = !sequence || changes.exitFilters !== undefined ? specProblem(stopRules) : null
 
   const patchStep = (key: string, patch: Partial<StepDraft>) => setSteps((all) => all.map((s) => (s.key === key ? { ...s, ...patch } : s)))
 
@@ -143,7 +148,7 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
   }
 
   const save = useMutation({
-    mutationFn: (edit: SequenceChanges) => (sequence ? updateSequence(sequence.id, edit) : createSequence({ botId: bot.id, name: name.trim(), stopOnReply, steps: stepInputs(steps) })),
+    mutationFn: (edit: SequenceChanges) => (sequence ? updateSequence(sequence.id, edit) : createSequence({ botId: bot.id, name: name.trim(), stopOnReply, steps: stepInputs(steps), exitFilters: stopRules.rules.length ? stopRules : null })),
     onSuccess: async (saved) => {
       show({ title: sequence ? 'Sequence saved' : 'Sequence created', tone: 'success' })
       await Promise.all(['sequences', 'sequence'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
@@ -159,10 +164,10 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
 
   function submit() {
     setShowProblems(true)
-    if (!name.trim() || problems.some(Boolean)) return
+    if (!name.trim() || problems.some(Boolean) || rulesProblem) return
     if (!sequence) return save.mutate({})
     if (Object.keys(changes).length === 0) return navigate(backUrl)
-    if (changes.steps) return setConfirming(changes)
+    if (changes.steps || changes.exitFilters !== undefined) return setConfirming(changes)
     save.mutate(changes)
   }
 
@@ -175,7 +180,7 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
     })
   }
 
-  const note = showProblems && !name.trim() ? 'Give the sequence a name.' : showProblems && problems.some(Boolean) ? `Fix step ${problems.findIndex(Boolean) + 1}.` : null
+  const note = showProblems && !name.trim() ? 'Give the sequence a name.' : showProblems && problems.some(Boolean) ? `Fix step ${problems.findIndex(Boolean) + 1}.` : showProblems && rulesProblem ? 'Finish the stop rules.' : null
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -243,11 +248,24 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
             <div className="rounded-xl ring-1 ring-[var(--border)]">
               <ToggleRow title="Stop when the contact replies" text="Once they write back, your team takes over the conversation." checked={stopOnReply} onChange={setStopOnReply} />
             </div>
-            <p className="text-[12.5px] text-[var(--text-muted)]">
-              {stopRules > 0
-                ? `This sequence also has ${stopRules} extra stop rule${stopRules === 1 ? '' : 's'}. Saving here keeps ${stopRules === 1 ? 'it' : 'them'}; change ${stopRules === 1 ? 'it' : 'them'} in the admin web app.`
-                : 'Extra stop rules can be added in the admin web app.'}
-            </p>
+            <div className="space-y-2">
+              <div>
+                <h3 className="text-[13px] font-semibold text-[var(--text-h)]">Also stop when…</h3>
+                <p className="text-[12px] text-[var(--text-muted)]">Checked just before each message. A contact who matches is taken out and can't join this sequence again.</p>
+              </div>
+              <ConditionBuilder
+                value={stopRules}
+                onChange={setStopRules}
+                addLabel="Add stop rule"
+                emptyText="No extra stop rules. Example: stop when the contact has the label “Converted”."
+                showProblems={showProblems && rulesProblem !== null}
+              />
+              {stopRules.rules.some(isBroadRule) && (
+                <p role="status" className="rounded-lg bg-[var(--warning-bg)] px-3 py-2.5 text-[12.5px] leading-snug text-[var(--text)]">
+                  <span className="font-semibold text-[var(--text-h)]">Check this carefully.</span> A rule like “has none of”, “does not exist” or “has not written back” is true for most contacts, so it could take nearly everyone out.
+                </p>
+              )}
+            </div>
           </Section>
           {!sequence && <p className="text-[12.5px] text-[var(--text-muted)]">Nothing is sent until contacts join it, through automatic rules or bot flows set up in the admin web app.</p>}
         </div>
@@ -259,7 +277,16 @@ function SequenceForm({ sequence, bots, templates }: { sequence: Sequence | null
         </Button>
       </SaveBar>
 
-      {confirming && sequence && <SaveStepsDialog sequenceId={sequence.id} busy={save.isPending} onConfirm={() => save.mutate(confirming)} onClose={() => setConfirming(null)} />}
+      {confirming && sequence && (
+        <SaveChangesDialog
+          sequenceId={sequence.id}
+          stepsChanged={Boolean(confirming.steps)}
+          stopRulesChanged={confirming.exitFilters !== undefined}
+          busy={save.isPending}
+          onConfirm={() => save.mutate(confirming)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
       {leaving && (
         <ConfirmDialog title="Discard your changes?" confirmLabel="Discard" busy={false} onConfirm={() => navigate(backUrl)} onClose={() => setLeaving(false)}>
           <p>What you changed in this sequence will be lost.</p>
