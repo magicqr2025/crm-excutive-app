@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ListOrdered } from 'lucide-react'
+import { ListOrdered, Plus } from 'lucide-react'
 import { botLabel, fetchBots } from '@/api/botsApi'
 import { fetchSequences } from '@/api/sequencesApi'
 import { Badge } from '@/components/ui/Badge'
@@ -48,7 +48,11 @@ export function SequencesPage() {
             ))}
           </select>
         )}
-        <p className="text-[12.5px] text-[var(--text-muted)]">To create or change a sequence, use the admin web app.</p>
+        {bot?.meta && (
+          <Link to={`/admin/sequences/new?bot=${bot.id}`} className="flex h-11 items-center justify-center gap-1.5 rounded-lg bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-white hover:brightness-95">
+            <Plus size={15} aria-hidden /> New sequence
+          </Link>
+        )}
         <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or ID…" aria-label="Search sequences" className="h-11" />
 
         {failed ? (
