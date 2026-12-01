@@ -82,7 +82,7 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
     name: fullName.trim() !== saved.name,
     email: email.trim() !== saved.email,
     phone: phone.trim() !== saved.phone,
-    role: roleId !== saved.roleId,
+    role: !isAdmin && roleId !== saved.roleId,
     admin: isAdmin !== saved.isAdmin,
     active: active !== saved.active,
     leads: receivesLeads !== saved.leads,
@@ -198,16 +198,18 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                   )}
                 </>
               )}
-              <Field label="Role" hint={isAdmin ? 'Kept for reports and filters; admins are not limited by it.' : undefined}>
-                <select value={roleId} onChange={(e) => setRoleId(e.target.value)} className={SELECT_CLASSES}>
-                  {!saved.roleId && <option value="">No role</option>}
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.role}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              {!isAdmin && (
+                <Field label="Role">
+                  <select value={roleId} onChange={(e) => setRoleId(e.target.value)} className={SELECT_CLASSES}>
+                    {!saved.roleId && <option value="">No role</option>}
+                    {roles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.role}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+              )}
             </Section>
 
             <Section title="Account" hint="Sign-in and new leads.">
