@@ -11,6 +11,7 @@ import { useTeam } from '@/features/team/teamQueries'
 import { errorText, staffName } from '@/features/team/teamUtils'
 import { DISTRIBUTIONS, PRIORITIES, offReason, routingSentence } from './pipelineText'
 import { usePipeline, usePipelineAgents, useSetPipelineAgent } from './pipelineQueries'
+import { useAuthStore } from '@/store/useAuthStore'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -97,6 +98,11 @@ export function PipelineSettingsPage() {
 function Receiving({ pipelineId, mode, agents }: { pipelineId: string; mode: Parameters<typeof routingSentence>[0]; agents: PipelineAgent[] }) {
   const toast = useToast()
   const setEnabled = useSetPipelineAgent(pipelineId)
+  const userId = useAuthStore((s) => s.user?.id)
+  const { data: team = [] } = useTeam()
+  const viewerIsOwner = team.find((m) => m.user_id === userId)?.is_owner === true
+  // Only the owner may change the owner's lead settings.
+  const isLocked = (staffId: string) => !viewerIsOwner && staffId !== userId && team.some((m) => m.user_id === staffId && m.is_owner)
   const receiving = agents.filter((a) => a.takes_new_leads !== false).length
 
   if (agents.length === 0) return <p className="text-[13px] text-[var(--text-muted)]">This pipeline has no staff yet. Add some with Edit.</p>
@@ -128,7 +134,7 @@ function Receiving({ pipelineId, mode, agents }: { pipelineId: string; mode: Par
             // The switch is this pipeline only; leave and "leads off" are set per person and apply everywhere.
             text={offReason(agent) ?? 'Receiving new leads'}
             checked={agent.pipeline_enabled !== false}
-            disabled={setEnabled.isPending}
+            disabled={setEnabled.isPending || isLocked(agent.agent_id)}
             onChange={(enabled) => toggle(agent, enabled)}
           />
         ))}

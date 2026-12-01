@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import type { TeamMember } from '@/api/teamApi'
 import { TeamHeader } from './teamParts'
 import { useSetStaffAvailability, useTeam } from './teamQueries'
+import { useAuthStore } from '@/store/useAuthStore'
 import { SELECT_CLASSES, availabilityOf, errorText, staffName } from './teamUtils'
 
 type StatusFilter = 'all' | 'active' | 'not_working' | 'inactive'
@@ -20,6 +21,8 @@ export function StaffListPage() {
   const toast = useToast()
   const { data: staff = [], isLoading, isError, error, refetch } = useTeam()
   const setAvailability = useSetStaffAvailability()
+  const userId = useAuthStore((s) => s.user?.id)
+  const viewerIsOwner = staff.find((m) => m.user_id === userId)?.is_owner === true
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState<StatusFilter>('all')
   const [role, setRole] = useState('')
@@ -166,7 +169,8 @@ export function StaffListPage() {
                             key={o.label}
                             type="button"
                             aria-pressed={selected}
-                            disabled={setAvailability.isPending}
+                            // Only the owner may change the owner's account.
+                            disabled={setAvailability.isPending || (!!member.is_owner && !viewerIsOwner && member.user_id !== userId)}
                             onClick={() => !selected && changeWorking(member, o.notWorking)}
                             className={cn('h-9 rounded-lg text-[12.5px] font-medium transition-colors disabled:opacity-60', selected ? o.on : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]')}
                           >
