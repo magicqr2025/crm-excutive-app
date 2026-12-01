@@ -744,8 +744,10 @@ export interface CrmDeal {
   deal_details: string | null
   product_id?: string | null
   product_name?: string | null
-  /** Who closed the deal: the default for crediting its money. */
+  /** Who closed the deal: the default a refund is deducted from. */
   offer_by_user_id?: string | null
+  /** Who a new payment on this deal is credited to: whoever holds the lead now. */
+  collector_staff_id?: string | null
   status: DealStatus
   contact_id: string
   contact_name: string | null
@@ -886,7 +888,11 @@ export interface CrmMeetingTask {
 
 export interface CrmMeetingLog {
   id: string
-  kind: 'rescheduled'
+  kind: 'rescheduled' | 'transferred'
+  /** Set on a transfer. */
+  from_staff_id?: string | null
+  to_staff_id?: string | null
+  remark?: string | null
   from_time: string | null
   to_time: string | null
   /** Null when the client moved it from their own booking link. */
