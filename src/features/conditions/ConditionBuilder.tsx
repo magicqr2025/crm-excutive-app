@@ -18,10 +18,12 @@ interface ConditionBuilderProps {
   addLabel: string
   /** Point out unfinished conditions (once Save has been pressed). */
   showProblems: boolean
+  /** Fields that make no sense here. One already saved stays visible. */
+  hideFields?: string[]
 }
 
 /** A list of conditions, and whether all of them or any one of them has to hold. */
-export function ConditionBuilder({ value, onChange, emptyText, addLabel, showProblems }: ConditionBuilderProps) {
+export function ConditionBuilder({ value, onChange, emptyText, addLabel, showProblems, hideFields = [] }: ConditionBuilderProps) {
   const choices = useConditionChoices()
   const setRule = (index: number, rule: ConditionRule) => onChange({ ...value, rules: value.rules.map((r, i) => (i === index ? rule : r)) })
 
@@ -75,7 +77,7 @@ export function ConditionBuilder({ value, onChange, emptyText, addLabel, showPro
                   {!field && <option value={rule.field}>{rule.field}</option>}
                   {GROUPS.map((group) => (
                     <optgroup key={group} label={group}>
-                      {CONDITION_FIELDS.filter((f) => f.group === group).map((f) => (
+                      {CONDITION_FIELDS.filter((f) => f.group === group && (!hideFields.includes(f.key) || f.key === rule.field)).map((f) => (
                         <option key={f.key} value={f.key}>
                           {f.label}
                         </option>
@@ -139,7 +141,7 @@ function ValueField({ field, rule, choices, onChange }: { field: ConditionField;
   }
   if (chosen.kind === 'flag') return <FlagField value={typeof rule.value === 'string' ? rule.value : ''} onChange={onChange} />
   if (chosen.kind === 'free') return <TypedList noun={field.noun ?? 'value'} values={selected} onChange={onChange} />
-  return <Picker title={field.label} choices={choices ?? { options: [], loading: false, failed: false }} selected={selected} onChange={onChange} />
+  return <ConditionPicker title={field.label} choices={choices ?? { options: [], loading: false, failed: false }} selected={selected} onChange={onChange} />
 }
 
 function FlagField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -213,7 +215,8 @@ function TypedList({ noun, values, onChange }: { noun: string; values: string[];
   )
 }
 
-function Picker({ title, choices, selected, onChange }: { title: string; choices: ChoiceList; selected: string[]; onChange: (values: string[]) => void }) {
+/** Tick any number of items from a searchable list. */
+export function ConditionPicker({ title, choices, selected, onChange }: { title: string; choices: ChoiceList; selected: string[]; onChange: (values: string[]) => void }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState('')
   const nameOf = (value: string) => choices.options.find((o) => o.value === value)?.label ?? (choices.loading ? '…' : 'Not in the list')
