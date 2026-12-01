@@ -26,7 +26,7 @@ export function StaffEditPage() {
         <PageLoader label="Loading staff…" />
       ) : member && roles.data ? (
         // Keyed so the form starts from this person's saved values.
-        <EditForm key={member.user_id} member={member} roles={roles.data} colleagues={(team.data ?? []).filter((m) => m.status === '1' && m.user_id !== member.user_id)} />
+        <EditForm key={member.user_id} member={member} team={team.data ?? []} roles={roles.data} colleagues={(team.data ?? []).filter((m) => m.status === '1' && m.user_id !== member.user_id)} />
       ) : (
         <p className="px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">
           {team.isError || roles.isError ? errorText(team.error ?? roles.error) : 'Staff member not found.'}
@@ -36,7 +36,7 @@ export function StaffEditPage() {
   )
 }
 
-function EditForm({ member, roles, colleagues }: { member: TeamMember; roles: TeamRole[]; colleagues: TeamMember[] }) {
+function EditForm({ member, team, roles, colleagues }: { member: TeamMember; team: TeamMember[]; roles: TeamRole[]; colleagues: TeamMember[] }) {
   const navigate = useNavigate()
   const toast = useToast()
   const userId = useAuthStore((s) => s.user?.id)
@@ -44,8 +44,9 @@ function EditForm({ member, roles, colleagues }: { member: TeamMember; roles: Te
   const availability = useSetStaffAvailability()
   const isSelf = member.user_id === userId
   const isOwner = member.is_owner === true
-  // The server only lets an admin set their own password, or a non-admin's.
-  const canSetPassword = isSelf || !member.is_admin
+  const viewerIsOwner = team.find((m) => m.user_id === userId)?.is_owner === true
+  // Mirrors the server: only the owner may touch another admin's password or admin access.
+  const canSetPassword = isSelf || (!isOwner && (!member.is_admin || viewerIsOwner))
 
   // What the form started from. Kept as it was, so a background refresh of the list doesn't mark fields as changed.
   const [saved] = useState(() => ({
@@ -148,7 +149,7 @@ function EditForm({ member, roles, colleagues }: { member: TeamMember; roles: Te
                 <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} className="h-11" />
               </Field>
               {!canSetPassword ? (
-                <p className="rounded-lg bg-[var(--surface-hover)] px-3 py-2.5 text-[12.5px] text-[var(--text-muted)]">Another admin’s password can’t be changed here.</p>
+                <p className="rounded-lg bg-[var(--surface-hover)] px-3 py-2.5 text-[12.5px] text-[var(--text-muted)]">{isOwner ? 'The owner’s password can’t be changed here.' : 'Only the business owner can change another admin’s password.'}</p>
               ) : changingPassword ? (
                 <Field label="New password" hint={`At least ${MIN_PASSWORD} characters. Share it with them yourself.`} error={passwordError}>
                   <div className="flex gap-2">
@@ -189,8 +190,12 @@ function EditForm({ member, roles, colleagues }: { member: TeamMember; roles: Te
                 <p className="rounded-lg bg-[var(--surface-hover)] px-3 py-2.5 text-[12.5px] text-[var(--text-muted)]">Business owner: always has full access.</p>
               ) : (
                 <>
-                  <AccessChoice isAdmin={isAdmin} onChange={setIsAdmin} disabled={isSelf && saved.isAdmin} />
-                  {isSelf && saved.isAdmin && <p className="text-[12px] text-[var(--text-muted)]">You can’t remove your own admin access.</p>}
+                  <AccessChoice isAdmin={isAdmin} onChange={setIsAdmin} disabled={saved.isAdmin && !viewerIsOwner} />
+                  {saved.isAdmin && !viewerIsOwner && (
+                    <p className="text-[12px] text-[var(--text-muted)]">
+                      {isSelf ? 'You can’t remove your own admin access.' : 'Only the business owner can remove another admin’s access.'}
+                    </p>
+                  )}
                 </>
               )}
               <Field label="Role" hint={isAdmin ? 'Kept for reports and filters; admins are not limited by it.' : undefined}>
