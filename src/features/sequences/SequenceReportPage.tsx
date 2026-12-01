@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
+import { ruleText } from '@/features/conditions/conditionCatalog'
 import { chipClass } from '@/features/reports/reportStyles'
 import { TeamHeader } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
@@ -59,6 +60,11 @@ function Report({ sequence, report }: { sequence: Sequence; report: SequenceRepo
         </div>
         <p className="text-[13px] text-[var(--text-muted)]">{contactGroups(sequence.counts).map((g) => `${g.label}: ${g.value.toLocaleString()}`).join(' · ')}</p>
         <p className="text-[12.5px] text-[var(--text-muted)]">{sequence.stopOnReply ? 'Stops for a contact who replies.' : 'Carries on even if the contact replies.'}</p>
+        {sequence.exitFilters && sequence.exitFilters.rules.length > 0 && (
+          <p className="break-words text-[12.5px] text-[var(--text-muted)]">
+            Also stops when{sequence.exitFilters.rules.length > 1 ? (sequence.exitFilters.match === 'any' ? ' any of these is true' : ' all of these are true') : ''}: {sequence.exitFilters.rules.map(ruleText).join('; ')}.
+          </p>
+        )}
       </section>
 
       <div className="flex flex-wrap gap-2">

@@ -1,6 +1,8 @@
 // The sequence form's rules: what must be fixed before saving, what is sent, and what an edit actually changes.
 // The same rules as orm-whatsapp's form; the server checks them again.
 
+import { specSignature, type ConditionSpec } from '../../conditions/conditionCatalog.ts'
+
 export const MAX_STEPS = 20
 /** The longest wait before a step: 90 days. */
 export const MAX_DELAY_MINUTES = 90 * 24 * 60
@@ -154,22 +156,26 @@ export interface FormValues {
   name: string
   stopOnReply: boolean
   steps: StepDraft[]
+  stopRules: ConditionSpec
 }
 
 export interface SequenceChanges {
   name?: string
   stopOnReply?: boolean
   steps?: StepInput[]
+  /** null removes every stop rule. */
+  exitFilters?: ConditionSpec | null
 }
 
 /**
- * Only what differs from the saved sequence. Untouched steps are left out, so renaming doesn't rewrite them. The
- * extra stop rules are never sent, which leaves them as they are.
+ * Only what differs from the saved sequence. Untouched steps and stop rules are left out, so renaming doesn't
+ * rewrite them.
  */
 export function changesBetween(start: FormValues, now: FormValues): SequenceChanges {
   return {
     ...(now.name.trim() !== start.name.trim() ? { name: now.name.trim() } : {}),
     ...(now.stopOnReply !== start.stopOnReply ? { stopOnReply: now.stopOnReply } : {}),
     ...(stepsSignature(now.steps) !== stepsSignature(start.steps) ? { steps: stepInputs(now.steps) } : {}),
+    ...(specSignature(now.stopRules) !== specSignature(start.stopRules) ? { exitFilters: now.stopRules.rules.length ? now.stopRules : null } : {}),
   }
 }

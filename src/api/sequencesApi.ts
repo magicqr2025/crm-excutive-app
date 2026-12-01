@@ -1,3 +1,4 @@
+import type { ConditionSpec } from '@/features/conditions/conditionCatalog'
 import { apiRequest } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
 import type { SequenceChanges, StepInput } from '@/features/sequences/form/sequenceDraft'
@@ -28,8 +29,8 @@ export interface Sequence {
   name: string
   status: SequenceStatus
   stopOnReply: boolean
-  /** Extra stop rules, edited in the admin web app (null = none). */
-  exitFilters: { rules: unknown[] } | null
+  /** Extra stop rules: a contact who matches them is taken out before their next message (null = none). */
+  exitFilters: ConditionSpec | null
   steps: SequenceStep[]
   /** Contacts by where they are. `active` ones are still due messages. */
   counts: { active: number; completed: number; unsubscribed: number; failed: number; replied: number; exited: number }
@@ -95,7 +96,7 @@ export const resumeSequence = (sequenceId: string) => request<Sequence>(`/automa
 export const deleteSequence = (sequenceId: string) => request<unknown>(`/automation/sequences/delete/${id(sequenceId)}`, 'DELETE')
 
 /** A new sequence starts active; nothing is sent until contacts join it. */
-export const createSequence = (input: { botId: string; name: string; stopOnReply: boolean; steps: StepInput[] }) => request<Sequence>('/automation/sequences/add', 'POST', input)
+export const createSequence = (input: { botId: string; name: string; stopOnReply: boolean; steps: StepInput[]; exitFilters: ConditionSpec | null }) => request<Sequence>('/automation/sequences/add', 'POST', input)
 
 /** Only what is sent changes. New steps replace the old ones; contacts part-way keep their step number. */
 export const updateSequence = (sequenceId: string, changes: SequenceChanges) => request<Sequence>(`/automation/sequences/update/${id(sequenceId)}`, 'PUT', changes)
