@@ -37,6 +37,7 @@ const SequenceReportPage = lazy(() => import('@/features/sequences/SequenceRepor
 const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchPage').then((m) => ({ default: m.EmailBatchPage })))
 const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
 const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
+const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFormPage').then((m) => ({ default: m.AutomationFormPage })))
 const EmailSetupPage = lazy(() => import('@/features/emailSetup/EmailSetupPage').then((m) => ({ default: m.EmailSetupPage })))
 const ApiKeysPage = lazy(() => import('@/features/apiKeys/ApiKeysPage').then((m) => ({ default: m.ApiKeysPage })))
 const ApiKeyFormPage = lazy(() => import('@/features/apiKeys/ApiKeyFormPage').then((m) => ({ default: m.ApiKeyFormPage })))
@@ -143,6 +144,8 @@ export default function App() {
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
               <Route path="/admin/account" element={<AccountPage />} />
               <Route path="/admin/email" element={<EmailSetupPage />} />
+              <Route path="/admin/email/automations/new" element={<AutomationFormPage />} />
+              <Route path="/admin/email/automations/:automationId/edit" element={<AutomationFormPage />} />
               <Route path="/admin/api-keys" element={<ApiKeysPage />} />
               <Route path="/admin/api-keys/new" element={<ApiKeyFormPage />} />
               <Route path="/admin/api-keys/:keyId/edit" element={<ApiKeyFormPage />} />
