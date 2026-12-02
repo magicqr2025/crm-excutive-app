@@ -18,6 +18,21 @@ function getActiveBusinessId(): string {
 
 export type MessageStatus = 'sent' | 'delivered' | 'read' | 'failed'
 
+export type ConversationAiStatus = 'active' | 'stopped' | 'handed_over'
+
+/** The AI agent working a chat. */
+export interface ConversationAi {
+  agentId: string
+  agentName: string
+  /** false when an admin switched the agent off: the chat stays assigned but nothing is answered. */
+  agentActive: boolean
+  status: ConversationAiStatus
+  /** Why it is stopped or handed over, in words for the team. */
+  reason: string | null
+  /** AI replies since it was assigned or resumed. */
+  replies: number
+}
+
 export interface Conversation {
   id: string
   contactId: string | null
@@ -36,6 +51,8 @@ export interface Conversation {
   lastMessageAt: string
   sessionExpiresAt: string | null
   lastMessage: { body: string | null; direction: 'in' | 'out'; status: MessageStatus; kind?: MessageKind } | null
+  /** The AI agent working this chat, or null when none was ever given it. */
+  ai?: ConversationAi | null
 }
 
 // 'location' / 'contact': body holds the text crmbackend builds (inbox/inboundContent.js), which
@@ -56,6 +73,8 @@ export interface ConversationMessage {
   reaction?: string | null
   /** Our own (staff) emoji reaction on this message. */
   staffReaction?: string | null
+  /** True when an AI agent wrote this message. */
+  sentByAi?: boolean
 }
 
 export interface SendableTemplate {
@@ -213,3 +232,22 @@ export const transferLead = (leadId: string, toStaffId: string, reason: string) 
     headers: authHeaders(),
     body: JSON.stringify({ lead_id: leadId, to_staff_id: toStaffId, reason }),
   })
+
+// ---- An AI agent on a chat (anyone who may edit chats; creating agents is for admins) ----
+
+export interface AiAgentChoice {
+  id: string
+  name: string
+  description: string | null
+}
+
+/** The AI agents that are switched on: names only. */
+export const fetchAiAgentChoices = () => apiRequest<AiAgentChoice[]>(`/inbox/ai-agents?business_id=${encodeURIComponent(getActiveBusinessId())}`, { headers: authHeaders() })
+
+/** Gives the chat to an agent. The agent also answers a customer message that is waiting. */
+export const assignAiAgent = (conversationId: string, agentId: string) =>
+  apiRequest<ConversationAi | null>(`/inbox/conversations/${encodeURIComponent(conversationId)}/ai`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ businessId: getActiveBusinessId(), agentId }) })
+
+/** Stop: the chat is yours. Resume: the agent writes replies again. Remove: no agent on the chat. */
+export const changeAiAgentState = (conversationId: string, action: 'stop' | 'resume' | 'remove') =>
+  apiRequest<ConversationAi | null>(`/inbox/conversations/${encodeURIComponent(conversationId)}/ai/${action}`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ businessId: getActiveBusinessId() }) })

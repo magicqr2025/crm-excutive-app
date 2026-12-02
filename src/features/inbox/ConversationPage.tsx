@@ -4,6 +4,10 @@ import { ArrowLeft, Info } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
+import { AiChatBar } from './AiChatBar'
+import { AiSendPrompt } from './AiSendPrompt'
+import { AssignAiAgentButton } from './AssignAiAgent'
+import { isAiAnswering } from './aiChat'
 import { Composer } from './Composer'
 import { ConversationInfoSheet } from './ConversationInfoSheet'
 import { formatDayLabel, isSessionOpen } from './inboxFormat'
@@ -20,6 +24,7 @@ import {
   useSendQuickReply,
   useSendTemplateMessage,
 } from './useInbox'
+import { useChangeAiAgent } from './useInboxAi'
 
 export function ConversationPage() {
   const { conversationId } = useParams<{ conversationId: string }>()
@@ -32,6 +37,9 @@ export function ConversationPage() {
   const backLabel = backTo ? 'Back' : 'Back to Inbox'
   const scrollRef = useRef<HTMLDivElement>(null)
   const [infoOpen, setInfoOpen] = useState(false)
+  // A send that is waiting for the answer to "the AI agent is still replying".
+  const [pendingSend, setPendingSend] = useState<(() => void) | null>(null)
+  const changeAi = useChangeAiAgent()
 
   const { data: conversations, isLoading: isLoadingConversations } = useConversations()
   const { data: messages = [], isLoading: isLoadingMessages } = useMessages(conversationId)
@@ -45,6 +53,9 @@ export function ConversationPage() {
   const markRead = useMarkConversationRead()
 
   const conversation = conversations?.find((c) => c.id === conversationId)
+  const aiAnswering = isAiAnswering(conversation?.ai)
+  /** Sends straight away, unless an AI agent is still answering this chat: then asks first. */
+  const guardSend = (run: () => void) => (aiAnswering ? setPendingSend(() => run) : run())
   const unreadCount = conversation?.unreadCount ?? 0
 
   // Clear the unread badge when the chat is opened, and again if more arrive while it's open.
@@ -83,6 +94,23 @@ export function ConversationPage() {
 
   const sessionOpen = isSessionOpen(conversation.sessionExpiresAt)
 
+  async function confirmSend(stopAi: boolean) {
+    const run = pendingSend
+    if (!run) return
+    if (stopAi) {
+      try {
+        await changeAi.mutateAsync({ conversationId: conversation!.id, action: 'stop' })
+        show({ title: 'AI agent stopped. The chat is yours.', tone: 'success' })
+      } catch (err) {
+        // If the agent could not be stopped, nothing is sent: the customer could otherwise get two answers.
+        setPendingSend(null)
+        return show({ title: err instanceof Error ? err.message : 'Could not stop the AI agent, so nothing was sent.', tone: 'error' })
+      }
+    }
+    setPendingSend(null)
+    run()
+  }
+
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[var(--bg)]">
       {/* Header: back, who, whether the 24-hour window is open, chat info. */}
@@ -112,6 +140,7 @@ export function ConversationPage() {
             <span className="truncate font-mono-num text-[var(--text-muted)]">{conversation.contactPhone}</span>
           </p>
         </div>
+        <AssignAiAgentButton conversation={conversation} sessionOpen={sessionOpen} />
         <button
           type="button"
           onClick={() => setInfoOpen(true)}
@@ -122,6 +151,8 @@ export function ConversationPage() {
           <Info size={18} />
         </button>
       </div>
+
+      <AiChatBar conversation={conversation} />
 
       <div ref={scrollRef} className="chat-wall min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
         {isLoadingMessages ? (
@@ -169,24 +200,28 @@ export function ConversationPage() {
         sessionOpen={sessionOpen}
         isSending={sendMessage.isPending || sendTemplate.isPending || sendQuickReply.isPending || sendMedia.isPending}
         onSendMedia={(file, caption) =>
-          sendMedia.mutate({ conversationId: conversation.id, file, caption }, { onError: (err) => reportFailure('Failed to send the file', err) })
+          guardSend(() => sendMedia.mutate({ conversationId: conversation.id, file, caption }, { onError: (err) => reportFailure('Failed to send the file', err) }))
         }
         onSendLocation={(input) =>
-          sendLocation.mutate({ conversationId: conversation.id, input }, { onError: (err) => reportFailure('Failed to send location', err) })
+          guardSend(() => sendLocation.mutate({ conversationId: conversation.id, input }, { onError: (err) => reportFailure('Failed to send location', err) }))
         }
         onSendContact={(input) =>
-          sendContact.mutate({ conversationId: conversation.id, input }, { onError: (err) => reportFailure('Failed to send contact card', err) })
+          guardSend(() => sendContact.mutate({ conversationId: conversation.id, input }, { onError: (err) => reportFailure('Failed to send contact card', err) }))
         }
         onSend={(text) =>
-          sendMessage.mutate({ conversationId: conversation.id, text }, { onError: (err) => reportFailure('Failed to send message', err) })
+          guardSend(() => sendMessage.mutate({ conversationId: conversation.id, text }, { onError: (err) => reportFailure('Failed to send message', err) }))
         }
         onSendQuickReply={(quickReplyId) =>
-          sendQuickReply.mutate({ conversationId: conversation.id, quickReplyId }, { onError: (err) => reportFailure('Failed to send quick reply', err) })
+          guardSend(() => sendQuickReply.mutate({ conversationId: conversation.id, quickReplyId }, { onError: (err) => reportFailure('Failed to send quick reply', err) }))
         }
         onSendTemplate={(templateId) =>
-          sendTemplate.mutate({ conversationId: conversation.id, templateId }, { onError: (err) => reportFailure('Failed to send template', err) })
+          guardSend(() => sendTemplate.mutate({ conversationId: conversation.id, templateId }, { onError: (err) => reportFailure('Failed to send template', err) }))
         }
       />
+      )}
+
+      {pendingSend && (
+        <AiSendPrompt agentName={conversation.ai?.agentName ?? null} busy={changeAi.isPending} onStopAndSend={() => void confirmSend(true)} onSendKeep={() => void confirmSend(false)} onCancel={() => setPendingSend(null)} />
       )}
     </div>
   )

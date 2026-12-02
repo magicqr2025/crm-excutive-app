@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Ban, Check, CheckCheck, ChevronDown, CornerDownLeft, Inbox as InboxIcon, Megaphone, MessageCirclePlus, MessagesSquare, Search } from 'lucide-react'
+import { AlertCircle, Ban, Bot, Check, CheckCheck, ChevronDown, CornerDownLeft, Inbox as InboxIcon, Megaphone, MessageCirclePlus, MessagesSquare, Search } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Dialog } from '@/components/ui/Dialog'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useCampaignLeadsPage, useMyLeadCampaigns, useStaffList } from '@/api/queries'
 import type { CrmLead, CrmMyLeadCampaign } from '@/api/crmApi'
 import type { Conversation } from '@/api/inboxApi'
+import { aiBadge } from './aiChat'
 import { formatListTime } from './inboxFormat'
 import { useConversations, useStartConversation } from './useInbox'
 
@@ -112,11 +113,23 @@ function ConversationRow({ conversation: c, agentName, onOpen }: { conversation:
             </span>
           )}
         </div>
-        {(c.blocked || (awaiting && !unread) || agentName || tags.length > 0) && (
+        {(c.blocked || (awaiting && !unread) || agentName || tags.length > 0 || aiBadge(c.ai)) && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px]">
             {c.blocked && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error-bg)] px-2 py-0.5 font-semibold text-[var(--error)]">
                 <Ban size={11} /> Blocked
+              </span>
+            )}
+            {aiBadge(c.ai) && (
+              <span
+                className={cn(
+                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold',
+                  aiBadge(c.ai)!.tone === 'accent' && 'bg-[var(--accent-bg)] text-[var(--accent-strong)]',
+                  aiBadge(c.ai)!.tone === 'warning' && 'bg-[var(--warning-bg)] text-[var(--warning)]',
+                  aiBadge(c.ai)!.tone === 'neutral' && 'bg-[var(--surface-hover)] text-[var(--text-muted)]',
+                )}
+              >
+                <Bot size={11} /> {aiBadge(c.ai)!.label}
               </span>
             )}
             {awaiting && !unread && (
