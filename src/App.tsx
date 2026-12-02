@@ -39,6 +39,9 @@ const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/crea
 const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
 const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFormPage').then((m) => ({ default: m.AutomationFormPage })))
 const VoiceSettingsPage = lazy(() => import('@/features/voiceSettings/VoiceSettingsPage').then((m) => ({ default: m.VoiceSettingsPage })))
+const VoiceCallsPage = lazy(() => import('@/features/voiceCalls/VoiceCallsPage').then((m) => ({ default: m.VoiceCallsPage })))
+const VoiceCallPage = lazy(() => import('@/features/voiceCalls/VoiceCallPage').then((m) => ({ default: m.VoiceCallPage })))
+const VoiceReportsPage = lazy(() => import('@/features/voiceCalls/VoiceReportsPage').then((m) => ({ default: m.VoiceReportsPage })))
 const PurposeFormPage = lazy(() => import('@/features/voiceSettings/PurposeFormPage').then((m) => ({ default: m.PurposeFormPage })))
 const AiSettingsPage = lazy(() => import('@/features/aiSettings/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 const WhatsAppConnectionPage = lazy(() => import('@/features/whatsappConnection/WhatsAppConnectionPage').then((m) => ({ default: m.WhatsAppConnectionPage })))
@@ -154,6 +157,9 @@ export default function App() {
               <Route path="/admin/whatsapp" element={<WhatsAppConnectionPage />} />
               <Route path="/admin/ai" element={<AiSettingsPage />} />
               <Route path="/admin/voice" element={<VoiceSettingsPage />} />
+              <Route path="/admin/voice/calls" element={<VoiceCallsPage />} />
+              <Route path="/admin/voice/calls/:callId" element={<VoiceCallPage />} />
+              <Route path="/admin/voice/reports" element={<VoiceReportsPage />} />
               <Route path="/admin/voice/purposes/new" element={<PurposeFormPage />} />
               <Route path="/admin/voice/purposes/:purposeId/edit" element={<PurposeFormPage />} />
               <Route path="/admin/integrations" element={<IntegrationsPage />} />
