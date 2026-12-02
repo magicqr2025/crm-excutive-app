@@ -1,17 +1,16 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Copy, Eye, History, MessageSquareReply, Trash2 } from 'lucide-react'
 import { deleteBotReply, duplicateBotReply, type BotReply } from '@/api/botsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { errorText } from '@/features/team/teamUtils'
 import { formatDate } from '@/lib/dateFormat'
-import { blockLabel } from './blockLabels'
 import { useBotReplies } from './useBotReplies'
 
 const MAX_CHIPS = 4
@@ -36,10 +35,10 @@ function Keywords({ words, max }: { words: string[]; max?: number }) {
 /** The keyword automations on a number: look, copy, delete. Their flows are drawn in the admin web app. */
 export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRuns: (id: string) => void }) {
   const { show } = useToast()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const query = useBotReplies(botId)
   const [search, setSearch] = useState('')
-  const [viewing, setViewing] = useState<BotReply | null>(null)
   const [copying, setCopying] = useState<BotReply | null>(null)
   const [deleting, setDeleting] = useState<BotReply | null>(null)
 
@@ -102,7 +101,7 @@ export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRu
               </p>
               <div className="mt-auto grid grid-cols-4 gap-1.5 pt-1">
                 {[
-                  { label: 'View', icon: Eye, run: () => setViewing(reply), tone: '' },
+                  { label: 'View', icon: Eye, run: () => navigate(`/admin/bots/replies/${reply.id}`), tone: '' },
                   { label: 'Runs', icon: History, run: () => onViewRuns(reply.id), tone: '' },
                   { label: 'Copy', icon: Copy, run: () => setCopying(reply), tone: '' },
                   { label: 'Delete', icon: Trash2, run: () => setDeleting(reply), tone: 'text-[var(--error)]' },
@@ -117,7 +116,6 @@ export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRu
         </ul>
       )}
 
-      {viewing && <ReplyDialog reply={viewing} onClose={() => setViewing(null)} />}
       {copying && (
         <ConfirmDialog title="Duplicate this bot reply?" confirmLabel="Duplicate" busy={duplicate.isPending} onConfirm={() => duplicate.mutate(copying.id)} onClose={() => setCopying(null)}>
           <p>
@@ -131,41 +129,5 @@ export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRu
         </ConfirmDialog>
       )}
     </div>
-  )
-}
-
-function ReplyDialog({ reply, onClose }: { reply: BotReply; onClose: () => void }) {
-  const steps = (reply.flow?.nodes ?? []).filter((n) => n.type === 'message' && n.data.blockType)
-  return (
-    <Dialog open onClose={onClose}>
-      <Dialog.Header className="gap-2">
-        <Dialog.Title className="min-w-0 break-words">{reply.referenceName}</Dialog.Title>
-        <Dialog.CloseButton onClose={onClose} />
-      </Dialog.Header>
-      <Dialog.Body className="space-y-3">
-        <Keywords words={reply.keywords} />
-        <p className="text-[12.5px] text-[var(--text-muted)]">
-          {matchText(reply)} · Folder: {reply.folder} · ID: <span className="font-mono">{reply.uniqueId}</span>
-        </p>
-        <h3 className="text-[13px] font-semibold text-[var(--text-h)]">Steps ({steps.length})</h3>
-        {steps.length === 0 ? (
-          <p className="text-[13px] text-[var(--text-muted)]">No steps in this flow yet.</p>
-        ) : (
-          <ul className="space-y-2">
-            {steps.map((node) => (
-              <li key={node.id} className="rounded-xl px-3 py-2 ring-1 ring-[var(--border)]">
-                <p className="text-[13px] font-medium text-[var(--text-h)]">{blockLabel(node.data.blockType!)}</p>
-                {node.data.text && <p className="mt-0.5 line-clamp-4 whitespace-pre-line break-words text-[12.5px] text-[var(--text-muted)]">{node.data.text}</p>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Dialog.Body>
-      <Dialog.Footer>
-        <Button variant="secondary" onClick={onClose}>
-          Close
-        </Button>
-      </Dialog.Footer>
-    </Dialog>
   )
 }

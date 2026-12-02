@@ -23,6 +23,7 @@
     "@tiptap/pm": "^2.27.3",
     "@tiptap/react": "^2.27.3",
     "@tiptap/starter-kit": "^2.27.3",
+    "@xyflow/react": "^12.12.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "flag-icons": "^7.6.0",

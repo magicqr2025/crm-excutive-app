@@ -1,6 +1,8 @@
 import { apiRequest } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
 import { useAuthStore } from '@/store/useAuthStore'
+import type { FlowLike } from '@/features/automation/viewer/flowOutline'
+import type { ReplyConfig } from '@/features/automation/viewer/settingsLines'
 
 // Admin: the connected number's bot replies and failed messages. Same endpoints as orm-whatsapp's Automation page.
 
@@ -30,6 +32,12 @@ export interface BotReply {
   config?: { matchType?: string }
 }
 
+/** One automation in full, for the read-only flow viewer. */
+export interface BotReplyDetail extends Omit<BotReply, 'flow' | 'config'> {
+  flow?: FlowLike
+  config?: ReplyConfig
+}
+
 export interface BotErrorLog {
   id: string
   conversationId: string
@@ -55,6 +63,9 @@ export const fetchBots = () => request<Bot[]>(`/automation/bots?business_id=${en
 
 export const fetchBotReplies = (botId: string) =>
   request<BotReply[]>(`/automation/keyword-replies/list?${new URLSearchParams({ bot_id: botId, business_id: businessId() })}`)
+
+/** One automation with its whole flow. Read only. */
+export const fetchBotReply = (id: string) => request<BotReplyDetail>(`/automation/keyword-replies/detail/${encodeURIComponent(id)}`)
 
 /** The copy keeps the same keywords and is live at once. */
 export const duplicateBotReply = (id: string) => request<BotReply>(`/automation/keyword-replies/duplicate/${encodeURIComponent(id)}`, 'POST')

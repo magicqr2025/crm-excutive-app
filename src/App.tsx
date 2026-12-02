@@ -60,6 +60,7 @@ const AddBusinessPage = lazy(() => import('@/features/account/AddBusinessPage').
 const BroadcastsPage = lazy(() => import('@/features/broadcast/BroadcastsPage').then((m) => ({ default: m.BroadcastsPage })))
 const CampaignReportPage = lazy(() => import('@/features/broadcast/CampaignReportPage').then((m) => ({ default: m.CampaignReportPage })))
 const TemplatesPage = lazy(() => import('@/features/templates/TemplatesPage').then((m) => ({ default: m.TemplatesPage })))
+const FlowViewerPage = lazy(() => import('@/features/automation/viewer/FlowViewerPage').then((m) => ({ default: m.FlowViewerPage })))
 const BotActivityPage = lazy(() => import('@/features/automation/admin/BotActivityPage').then((m) => ({ default: m.BotActivityPage })))
 const SchedulingPage = lazy(() => import('@/features/scheduling/admin/SchedulingPage').then((m) => ({ default: m.SchedulingPage })))
 const TicketSetupPage = lazy(() => import('@/features/tickets/admin/TicketSetupPage').then((m) => ({ default: m.TicketSetupPage })))
@@ -139,6 +140,7 @@ export default function App() {
               <Route path="/admin/ticket-setup" element={<TicketSetupPage />} />
               <Route path="/admin/scheduling" element={<SchedulingPage />} />
               <Route path="/admin/bots" element={<BotActivityPage />} />
+              <Route path="/admin/bots/replies/:replyId" element={<FlowViewerPage />} />
               <Route path="/admin/templates" element={<TemplatesPage />} />
               <Route path="/admin/sequences" element={<SequencesPage />} />
               <Route path="/admin/sequences/:sequenceId" element={<SequenceReportPage />} />
