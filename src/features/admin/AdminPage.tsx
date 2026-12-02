@@ -38,7 +38,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Advanced', hint: 'Voice campaigns and the flow builder', icon: Bot },
+  { label: 'Advanced', hint: 'The flow builder', icon: Bot },
 ]
 
 export function AdminPage() {

@@ -41,6 +41,9 @@ const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFo
 const VoiceSettingsPage = lazy(() => import('@/features/voiceSettings/VoiceSettingsPage').then((m) => ({ default: m.VoiceSettingsPage })))
 const VoiceCallsPage = lazy(() => import('@/features/voiceCalls/VoiceCallsPage').then((m) => ({ default: m.VoiceCallsPage })))
 const VoiceCallPage = lazy(() => import('@/features/voiceCalls/VoiceCallPage').then((m) => ({ default: m.VoiceCallPage })))
+const VoiceCampaignsPage = lazy(() => import('@/features/voiceCampaigns/VoiceCampaignsPage').then((m) => ({ default: m.VoiceCampaignsPage })))
+const NewCampaignPage = lazy(() => import('@/features/voiceCampaigns/NewCampaignPage').then((m) => ({ default: m.NewCampaignPage })))
+const VoiceCampaignPage = lazy(() => import('@/features/voiceCampaigns/VoiceCampaignPage').then((m) => ({ default: m.VoiceCampaignPage })))
 const VoiceReportsPage = lazy(() => import('@/features/voiceCalls/VoiceReportsPage').then((m) => ({ default: m.VoiceReportsPage })))
 const PurposeFormPage = lazy(() => import('@/features/voiceSettings/PurposeFormPage').then((m) => ({ default: m.PurposeFormPage })))
 const AiAgentsPage = lazy(() => import('@/features/aiAgents/AiAgentsPage').then((m) => ({ default: m.AiAgentsPage })))
@@ -165,6 +168,9 @@ export default function App() {
               <Route path="/admin/voice/calls" element={<VoiceCallsPage />} />
               <Route path="/admin/voice/calls/:callId" element={<VoiceCallPage />} />
               <Route path="/admin/voice/reports" element={<VoiceReportsPage />} />
+              <Route path="/admin/voice/campaigns" element={<VoiceCampaignsPage />} />
+              <Route path="/admin/voice/campaigns/new" element={<NewCampaignPage />} />
+              <Route path="/admin/voice/campaigns/:campaignId" element={<VoiceCampaignPage />} />
               <Route path="/admin/voice/purposes/new" element={<PurposeFormPage />} />
               <Route path="/admin/voice/purposes/:purposeId/edit" element={<PurposeFormPage />} />
               <Route path="/admin/integrations" element={<IntegrationsPage />} />

@@ -18,6 +18,7 @@ export interface VoiceCallFilters {
   per_page?: number
   status?: VoiceCallStatus
   search?: string
+  campaign_id?: string
   /** ISO time: calls from then on. */
   from?: string
   to?: string
