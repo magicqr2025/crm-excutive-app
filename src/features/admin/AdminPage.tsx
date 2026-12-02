@@ -8,6 +8,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/performance', label: 'Team Performance', hint: 'Activity, targets and salary', icon: BarChart3 },
   { to: '/admin/account', label: 'My Account', hint: 'Your details, password and plan', icon: UserCircle },
   { to: '/admin/voice', label: 'Voice calls', hint: 'Connect Sarvam and manage call purposes', icon: PhoneCall },
+  { to: '/admin/ai/agents', label: 'AI agents', hint: 'Assistants that answer customers on WhatsApp', icon: Bot },
   { to: '/admin/ai', label: 'AI models', hint: 'Connect your own AI key', icon: Sparkles },
   { to: '/admin/whatsapp', label: 'WhatsApp connection', hint: 'Your number and unsubscribe settings', icon: MessageCircle },
   { to: '/admin/integrations', label: 'Integrations', hint: 'Google Calendar and AI assistants', icon: Plug },
@@ -37,7 +38,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Advanced', hint: 'AI voice calls and AI agents', icon: Bot },
+  { label: 'Advanced', hint: 'Voice campaigns and the flow builder', icon: Bot },
 ]
 
 export function AdminPage() {

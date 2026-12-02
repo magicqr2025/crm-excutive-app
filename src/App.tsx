@@ -43,6 +43,8 @@ const VoiceCallsPage = lazy(() => import('@/features/voiceCalls/VoiceCallsPage')
 const VoiceCallPage = lazy(() => import('@/features/voiceCalls/VoiceCallPage').then((m) => ({ default: m.VoiceCallPage })))
 const VoiceReportsPage = lazy(() => import('@/features/voiceCalls/VoiceReportsPage').then((m) => ({ default: m.VoiceReportsPage })))
 const PurposeFormPage = lazy(() => import('@/features/voiceSettings/PurposeFormPage').then((m) => ({ default: m.PurposeFormPage })))
+const AiAgentsPage = lazy(() => import('@/features/aiAgents/AiAgentsPage').then((m) => ({ default: m.AiAgentsPage })))
+const AgentFormPage = lazy(() => import('@/features/aiAgents/AgentFormPage').then((m) => ({ default: m.AgentFormPage })))
 const AiSettingsPage = lazy(() => import('@/features/aiSettings/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 const WhatsAppConnectionPage = lazy(() => import('@/features/whatsappConnection/WhatsAppConnectionPage').then((m) => ({ default: m.WhatsAppConnectionPage })))
 const IntegrationsPage = lazy(() => import('@/features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
@@ -156,6 +158,9 @@ export default function App() {
               <Route path="/admin/account" element={<AccountPage />} />
               <Route path="/admin/whatsapp" element={<WhatsAppConnectionPage />} />
               <Route path="/admin/ai" element={<AiSettingsPage />} />
+              <Route path="/admin/ai/agents" element={<AiAgentsPage />} />
+              <Route path="/admin/ai/agents/new" element={<AgentFormPage />} />
+              <Route path="/admin/ai/agents/:agentId" element={<AgentFormPage />} />
               <Route path="/admin/voice" element={<VoiceSettingsPage />} />
               <Route path="/admin/voice/calls" element={<VoiceCallsPage />} />
               <Route path="/admin/voice/calls/:callId" element={<VoiceCallPage />} />
