@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, CheckCheck, Copy, Download, ExternalLink, EyeOff, FileText, ImageOff, LayoutTemplate, MapPin, Music, Phone, SmilePlus, UserRound, Video } from 'lucide-react'
+import { Bot, Check, CheckCheck, Copy, Download, ExternalLink, EyeOff, FileText, ImageOff, LayoutTemplate, MapPin, Music, Phone, SmilePlus, UserRound, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useToast } from '@/components/ui/useToast'
 import type { ConversationMessage } from '@/api/inboxApi'
@@ -205,6 +205,13 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
               : 'rounded-bl-md bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]',
         )}
       >
+        {out && message.sentByAi && (
+          <div className={cn('mb-1 flex items-center gap-1 text-[11px] font-semibold', filled ? 'text-white/80' : 'text-[var(--accent-strong)]')}>
+            <Bot size={12} />
+            AI agent
+          </div>
+        )}
+
         {message.kind === 'template' && (
           <div className={cn('mb-1 flex items-center gap-1 text-[11px] font-semibold', filled ? 'text-white/80' : 'text-[var(--accent-strong)]')}>
             <LayoutTemplate size={12} />
