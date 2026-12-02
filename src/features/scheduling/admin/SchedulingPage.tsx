@@ -31,7 +31,7 @@ export function SchedulingPage() {
           <div role="alert" className="mx-auto flex w-full max-w-3xl items-start gap-2 rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">
             <AlertTriangle size={15} className="mt-0.5 shrink-0 text-[var(--warning)]" aria-hidden />
             <p>
-              <span className="font-semibold">{calendar.data?.connected ? 'Google Calendar needs to be reconnected.' : 'Google Calendar is not connected.'}</span> New bookings won't get a Google Meet link. Connect it in the admin web app: Control Panel → Integrations.
+              <span className="font-semibold">{calendar.data?.connected ? 'Google Calendar needs to be reconnected.' : 'Google Calendar is not connected.'}</span> New bookings won't get a Google Meet link. Connect it in Admin → Integrations.
             </p>
           </div>
         )}

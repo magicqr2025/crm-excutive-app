@@ -210,7 +210,7 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
                 <option value="in_person">In person</option>
               </select>
             </Field>
-            {noMeet && <p className="rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">Google Calendar isn't connected, so bookings won't get a Meet link. Connect it in the admin web app: Control Panel → Integrations.</p>}
+            {noMeet && <p className="rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">Google Calendar isn't connected, so bookings won't get a Meet link. Connect it in Admin → Integrations.</p>}
             {draft.locationKind !== 'meet' && (
               <Field label={draft.locationKind === 'link' ? 'Meeting link *' : draft.locationKind === 'phone' ? 'Phone number' : 'Address'} hint={draft.locationKind === 'link' ? 'Every booking uses this same link.' : undefined}>
                 <Input value={draft.locationValue} onChange={(e) => set({ locationValue: e.target.value })} maxLength={500} placeholder={draft.locationKind === 'link' ? 'https://…' : ''} className="h-11" />

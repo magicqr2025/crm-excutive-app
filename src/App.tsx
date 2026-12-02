@@ -38,6 +38,8 @@ const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchP
 const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
 const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
 const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFormPage').then((m) => ({ default: m.AutomationFormPage })))
+const IntegrationsPage = lazy(() => import('@/features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
+const GoogleReturnPage = lazy(() => import('@/features/integrations/GoogleReturnPage').then((m) => ({ default: m.GoogleReturnPage })))
 const EmailSetupPage = lazy(() => import('@/features/emailSetup/EmailSetupPage').then((m) => ({ default: m.EmailSetupPage })))
 const ApiKeysPage = lazy(() => import('@/features/apiKeys/ApiKeysPage').then((m) => ({ default: m.ApiKeysPage })))
 const ApiKeyFormPage = lazy(() => import('@/features/apiKeys/ApiKeyFormPage').then((m) => ({ default: m.ApiKeyFormPage })))
@@ -98,6 +100,8 @@ export default function App() {
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<RequireAuth />}>
+          {/* Where Google's window ends up after signing in; it closes itself. */}
+          <Route path="/control-panel/integrations" element={<GoogleReturnPage />} />
           <Route element={<AppShell />}>
             <Route path="/home" element={<HomePage />} />
             {/* Admin pages go inside this guard. */}
@@ -143,6 +147,7 @@ export default function App() {
               <Route path="/admin/projects" element={<ProjectsPage />} />
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
               <Route path="/admin/account" element={<AccountPage />} />
+              <Route path="/admin/integrations" element={<IntegrationsPage />} />
               <Route path="/admin/email" element={<EmailSetupPage />} />
               <Route path="/admin/email/automations/new" element={<AutomationFormPage />} />
               <Route path="/admin/email/automations/:automationId/edit" element={<AutomationFormPage />} />

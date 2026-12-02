@@ -107,7 +107,7 @@ function SettingsForm({ profile, calendar }: { profile: SchedulingProfile; calen
                     ? 'Needs to be reconnected.'
                     : `Connected${calendar.google_email ? ` as ${calendar.google_email}` : ''}.`}
             </p>
-            <p className="text-[12.5px] text-[var(--text-muted)]">Connect or disconnect it in the admin web app: Control Panel → Integrations.</p>
+            <p className="text-[12.5px] text-[var(--text-muted)]">Connect or disconnect it in Admin → Integrations.</p>
           </Section>
         </div>
       </div>
