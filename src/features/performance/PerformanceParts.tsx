@@ -12,6 +12,7 @@ export function Kpi({
   onClick,
   to,
   active,
+  color,
 }: {
   icon: LucideIcon
   label: string
@@ -22,15 +23,19 @@ export function Kpi({
   /** Makes the tile a link to another page. */
   to?: string
   active?: boolean
+  /** Tint for the icon; defaults to the tone's colour, else the accent. */
+  color?: string
 }) {
+  const tint = color ?? (tone === 'success' ? 'var(--success)' : tone === 'warning' ? 'var(--warning)' : tone === 'error' ? 'var(--error)' : 'var(--accent)')
   const body = (
     <>
-      <p className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
-        <Icon size={13} className="shrink-0" /> <span className="truncate">{label}</span>
-      </p>
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `color-mix(in srgb, ${tint} 13%, transparent)`, color: tint }}>
+        <Icon size={16} aria-hidden />
+      </span>
+      <p className="mt-2.5 truncate text-[12px] font-medium text-[var(--text-muted)]">{label}</p>
       <p
         className={cn(
-          'mt-1.5 font-display text-[20px] font-semibold leading-none tabular-nums',
+          'mt-1 font-display text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums',
           tone === 'success' ? 'text-[var(--success)]' : tone === 'warning' ? 'text-[var(--warning)]' : tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]',
         )}
       >
@@ -40,8 +45,8 @@ export function Kpi({
     </>
   )
   const box = cn(
-    'min-w-0 rounded-xl border bg-[var(--surface)] p-3 text-left shadow-[var(--shadow-sm)]',
-    active ? 'border-[var(--accent)]' : 'border-[var(--border)]',
+    'min-w-0 rounded-2xl bg-[var(--surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]',
+    active ? 'bg-[var(--accent-bg)] ring-[var(--accent)]' : 'ring-[var(--border)]',
   )
   if (to) {
     return (

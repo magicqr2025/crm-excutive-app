@@ -33,7 +33,6 @@ function CallPreview() {
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-gradient-to-br from-[#f9a8d4] to-[#c4b5fd] text-[14px] font-bold text-[#1d1638]">MB</span>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-semibold text-[#1d1638] dark:text-white">MagicBolt AI</p>
-            <p className="font-mono-num text-[12px] text-[#6b6590] dark:text-white/60">95595 69393</p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#22c55e]/12 px-2 py-1 text-[11px] font-semibold text-[#15803d] dark:text-[#4ade80]">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#22c55e] motion-reduce:animate-none" />

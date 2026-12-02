@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { Input } from '@/components/ui/Input'
 import { useMyActivity } from '@/api/queries'
 import type { CrmStaffActivity } from '@/api/crmApi'
@@ -36,9 +37,10 @@ const groups = (s: CrmStaffActivity): { title: string; items: [string, string | 
 function PersonCard({ person, top }: { person: CrmStaffActivity; top: number }) {
   const [open, setOpen] = useState(false)
   return (
-    <li className="self-start rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+    <li className="self-start rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
       <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="block w-full px-3.5 py-3 text-left">
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2.5">
+          <Avatar name={person.name} size={32} />
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-h)]">{person.name}</span>
           <span className="shrink-0 text-[12px] text-[var(--text-muted)]">
             <span className="font-mono-num text-[15px] font-semibold text-[var(--text-h)]">{person.total_actions}</span> actions
@@ -90,8 +92,8 @@ export function TeamActivitySection() {
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-[15px] font-semibold text-[var(--text-h)]">Team activity</h2>
-        <p className="text-[12px] text-[var(--text-muted)]">What each person created and completed. Tap a name for the details.</p>
+        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Team activity</h2>
+        <p className="mt-1 text-[12px] text-[var(--text-muted)]">What each person created and completed. Tap a name for the details.</p>
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1">
         {CHOICES.map((c) => (

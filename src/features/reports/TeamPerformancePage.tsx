@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Bell, CalendarCheck, ChevronRight, Handshake, IndianRupee, MessageCircle, Pencil, PhoneCall, Target, UserPlus } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { cn } from '@/lib/utils'
 import type { CrmMyPerformance } from '@/api/crmApi'
@@ -36,8 +37,8 @@ function Figures({ items }: { items: { label: string; value: string | number; to
   return (
     <dl className="grid grid-cols-3 gap-2">
       {items.map((i) => (
-        <div key={i.label} className="min-w-0 rounded-lg bg-[var(--surface-hover)] px-2 py-1.5">
-          <dd className={cn('truncate font-mono-num text-[14px] font-semibold', i.tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]')}>{i.value}</dd>
+        <div key={i.label} className="min-w-0 rounded-xl bg-[var(--surface-hover)] px-2.5 py-2">
+          <dd className={cn('truncate font-mono-num text-[14.5px] font-semibold', i.tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]')}>{i.value}</dd>
           <dt className="truncate text-[11px] text-[var(--text-muted)]">{i.label}</dt>
         </div>
       ))}
@@ -70,21 +71,23 @@ export function TeamPerformancePage() {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <TeamHeader title="Team Performance" subtitle="How your team is doing this month." backTo="/admin" />
-      <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-10 pt-4 md:px-6">
-        <div className="flex justify-center sm:justify-end">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-5 px-4 pb-10 pt-5 md:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Month at a glance</p>
           <MonthSwitcher month={month} year={year} onChange={(m, y) => setQuery({ month: String(m), year: String(y) })} />
         </div>
 
         <QueryState query={query} empty={query.data && staff.length === 0 ? 'No active staff yet. Add staff to see their performance.' : null}>
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            <Kpi icon={UserPlus} label="New leads" value={sum((s) => s.leads.new_this_month).toLocaleString()} />
-            <Kpi icon={PhoneCall} label="Calls" value={calls.toLocaleString()} sub={`${pct(sum((s) => s.calls.connected), calls)}% connected`} />
-            <Kpi icon={CalendarCheck} label="Meetings attended" value={sum((s) => s.meetings.attended).toLocaleString()} sub={`${sum((s) => s.meetings.upcoming)} upcoming`} />
-            <Kpi icon={Bell} label="Follow-ups overdue" value={overdue.toLocaleString()} tone={overdue > 0 ? 'error' : undefined} sub="right now" />
-            <Kpi icon={Handshake} label="Deals booked" value={rupees(sum((s) => s.deals.booked_amount))} sub={`${deals} deal${deals === 1 ? '' : 's'}`} />
-            <Kpi icon={IndianRupee} label="Sales collected" value={rupees(collected)} tone="success" sub={target > 0 ? `${pct(collected, target)}% of ${rupees(target)} target` : 'No targets set'} />
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Kpi color="#db2777" icon={UserPlus} label="New leads" value={sum((s) => s.leads.new_this_month).toLocaleString()} />
+            <Kpi color="#16a36a" icon={PhoneCall} label="Calls" value={calls.toLocaleString()} sub={`${pct(sum((s) => s.calls.connected), calls)}% connected`} />
+            <Kpi color="#2563eb" icon={CalendarCheck} label="Meetings attended" value={sum((s) => s.meetings.attended).toLocaleString()} sub={`${sum((s) => s.meetings.upcoming)} upcoming`} />
+            <Kpi color="#d97706" icon={Bell} label="Follow-ups overdue" value={overdue.toLocaleString()} tone={overdue > 0 ? 'error' : undefined} sub="right now" />
+            <Kpi color="#9333ea" icon={Handshake} label="Deals booked" value={rupees(sum((s) => s.deals.booked_amount))} sub={`${deals} deal${deals === 1 ? '' : 's'}`} />
+            <Kpi color="#16a36a" icon={IndianRupee} label="Sales collected" value={rupees(collected)} tone="success" sub={target > 0 ? `${pct(collected, target)}% of ${rupees(target)} target` : 'No targets set'} />
             <Kpi
               icon={MessageCircle}
+              color="#16a34a"
               label="WhatsApp chats open"
               value={(chats.data?.total ?? 0).toLocaleString()}
               sub={chats.data?.waiting_on_us ? `${chats.data.waiting_on_us} waiting on us` : 'Tap to view'}
@@ -94,7 +97,7 @@ export function TeamPerformancePage() {
             />
           </div>
 
-          <div role="tablist" className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1">
+          <div role="tablist" className="scrollbar-thin flex gap-1.5 overflow-x-auto rounded-2xl bg-[var(--surface)] p-1.5 ring-1 ring-[var(--border)]">
             {VIEWS.map((v) => (
               <button key={v.value} type="button" role="tab" aria-selected={view === v.value} onClick={() => setQuery({ view: v.value })} className={chipClass(view === v.value)}>
                 {v.label}
@@ -106,7 +109,9 @@ export function TeamPerformancePage() {
             <TeamChatsList />
           ) : (
             <>
-              <label className="flex items-center justify-end gap-2 text-[12.5px] text-[var(--text-muted)]">
+              <label className="flex items-center justify-between gap-2 text-[12.5px] text-[var(--text-muted)]">
+                <span className="text-[12px] font-semibold uppercase tracking-[0.1em]">Staff</span>
+                <span className="flex items-center gap-2">
                 Sort by
                 <select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} className="h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 text-[13px] text-[var(--text-h)]">
                   {Object.entries(SORTS).map(([key, s]) => (
@@ -115,20 +120,22 @@ export function TeamPerformancePage() {
                     </option>
                   ))}
                 </select>
+                </span>
               </label>
 
-              <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2">
                 {staff.map((s) => {
                   const figures = s.target ? targetFigures(s.target.base_salary, s.target.target_amount, s.collected, s.target.incentive_slab ?? []) : null
                   return (
-                    <li key={s.staff_id} className="flex flex-col gap-3 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+                    <li key={s.staff_id} className="flex flex-col gap-3.5 rounded-2xl bg-[var(--surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
                       <Link
                         to={`/admin/performance/${s.staff_id}?month=${month}&year=${year}${view === 'salary' ? '&tab=achievements' : ''}`}
-                        className="flex min-h-9 items-center gap-2 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+                        className="group flex min-h-10 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
                       >
+                        <Avatar name={s.name} size={36} />
                         <span className="min-w-0 flex-1 truncate text-[14.5px] font-semibold text-[var(--text-h)]">{s.name}</span>
                         <span className="text-[12px] font-medium text-[var(--accent-strong)]">Details</span>
-                        <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
+                        <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--accent-strong)] transition-transform group-hover:translate-x-0.5" />
                       </Link>
 
                       {view === 'activity' ? (
@@ -172,7 +179,7 @@ export function TeamPerformancePage() {
               <p className="text-[12px] text-[var(--text-muted)]">
                 Sales collected is money received that month, after refunds. Targets and incentives use it.
               </p>
-              <div className="border-t border-[var(--border)] pt-5">
+              <div className="border-t border-[var(--border)] pt-6">
                 <TeamActivitySection />
               </div>
             </>
