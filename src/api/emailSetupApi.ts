@@ -93,5 +93,64 @@ export const deleteEmailMapping = (id: string) => apiRequest<unknown>(`/zeptomai
 export const sendTestEmail = (to: string, mappingId: string) =>
   apiRequest<unknown>('/zeptomail/test-email', { method: 'POST', headers: headers(), body: JSON.stringify({ to, mapping_id: mappingId }) })
 
-/** Only used to say how many automatic emails depend on the connection. */
-export const fetchEmailAutomations = () => apiRequest<{ id: string; is_active: boolean }[]>('/zeptomail/automations', { headers: headers() })
+// ---- Automatic emails: "when this happens, send this template" ----
+
+export interface EmailEventVariable {
+  key: string
+  label: string
+  example: string
+}
+
+export interface EmailEvent {
+  key: string
+  group: string
+  label: string
+  description: string
+  recipients: { key: string; label: string }[]
+  variables: EmailEventVariable[]
+  /** A ready-made ZeptoMail template an admin can paste into ZeptoMail. */
+  sample_template: { subject: string; html: string } | null
+}
+
+export type AutomationRecipient = { type: 'customer' | 'assignee' | 'creator' | 'admins' } | { type: 'staff'; staff_id: string } | { type: 'email'; email: string }
+
+export interface EmailAutomation {
+  id: string
+  event_key: string
+  recipients: AutomationRecipient[]
+  template_key: string
+  template_name: string | null
+  /** { templateField: eventValue } or { templateField: "=fixed text" } */
+  field_map: Record<string, string>
+  is_active: boolean
+}
+
+export interface SaveAutomation {
+  /** Set to replace an existing automation; left out to add a new one. */
+  id?: string
+  event_key: string
+  recipients: AutomationRecipient[]
+  template_key: string
+  template_name?: string
+  field_map: Record<string, string>
+  is_active: boolean
+}
+
+export const EMAIL_EVENTS_KEY = ['email-events'] as const
+export const EMAIL_AUTOMATIONS_KEY = ['email-automations'] as const
+
+export const fetchEmailEvents = () => apiRequest<EmailEvent[]>('/zeptomail/automation-events', { headers: headers() })
+
+export const fetchEmailAutomations = () => apiRequest<EmailAutomation[]>('/zeptomail/automations', { headers: headers() })
+
+export const saveEmailAutomation = (input: SaveAutomation) =>
+  apiRequest<EmailAutomation>('/zeptomail/automations', { method: 'PUT', headers: headers(), body: JSON.stringify(input) })
+
+export const setEmailAutomationActive = (id: string, isActive: boolean) =>
+  apiRequest<EmailAutomation>(`/zeptomail/automations/${idPath(id)}`, { method: 'PATCH', headers: headers(), body: JSON.stringify({ is_active: isActive }) })
+
+export const deleteEmailAutomation = (id: string) => apiRequest<unknown>(`/zeptomail/automations/${idPath(id)}`, { method: 'DELETE', headers: headers() })
+
+/** Sends one real email, with the event's example values, to this address. */
+export const testEmailAutomation = (id: string, to: string) =>
+  apiRequest<unknown>(`/zeptomail/automations/${idPath(id)}/test`, { method: 'POST', headers: headers(), body: JSON.stringify({ to }) })

@@ -7,14 +7,16 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { chipClass } from '@/features/reports/reportStyles'
 import { TeamHeader } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
+import { AutomationsTab } from './AutomationsTab'
 import { ConnectionTab } from './ConnectionTab'
 import { TemplatesTab } from './TemplatesTab'
 import { TestTab } from './TestTab'
 
 const TABS = [
-  { value: 'connection', label: 'Connection' },
+  { value: 'automations', label: 'Automations' },
   { value: 'templates', label: 'Templates' },
   { value: 'test', label: 'Send a test' },
+  { value: 'connection', label: 'Connection' },
 ] as const
 type Tab = (typeof TABS)[number]['value']
 
@@ -24,8 +26,8 @@ export function EmailSetupPage() {
   const status = useQuery({ queryKey: EMAIL_CONNECTION_KEY, queryFn: fetchEmailConnection })
   const connection = status.data
   const asked = params.get('tab')
-  // Until it is connected, setup starts on Connection; after that, on Templates.
-  const tab: Tab = TABS.some((t) => t.value === asked) ? (asked as Tab) : connection?.configured ? 'templates' : 'connection'
+  // Until it is connected, setup starts on Connection; after that, on Automations.
+  const tab: Tab = TABS.some((t) => t.value === asked) ? (asked as Tab) : connection?.configured ? 'automations' : 'connection'
 
   return (
     <div className="flex h-full flex-col">
@@ -62,6 +64,8 @@ export function EmailSetupPage() {
                 <ConnectionTab key={JSON.stringify([connection.configured, connection.from_email, connection.from_name, connection.region, connection.mail_agent_alias, connection.oauth_client_id])} connection={connection} />
               ) : !connection.configured ? (
                 <p className="rounded-2xl bg-[var(--surface)] px-4 py-8 text-center text-[13px] text-[var(--text-muted)] ring-1 ring-[var(--border)]">Connect ZeptoMail on the Connection tab first.</p>
+              ) : tab === 'automations' ? (
+                <AutomationsTab />
               ) : tab === 'templates' ? (
                 <TemplatesTab connection={connection} />
               ) : (
