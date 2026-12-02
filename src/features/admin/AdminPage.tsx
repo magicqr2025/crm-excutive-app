@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BarChart3, Bot, Building2, CalendarClock, ChevronRight, KeyRound, Mail, MessageCircle, Plug, Sparkles, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Megaphone, Package, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, UserCircle, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, Building2, CalendarClock, ChevronRight, KeyRound, Mail, MessageCircle, PhoneCall, Plug, Sparkles, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Megaphone, Package, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, UserCircle, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 // Pages that are built.
@@ -7,6 +7,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/overview', label: 'Business Overview', hint: 'Today’s work, targets and growth', icon: LayoutDashboard },
   { to: '/admin/performance', label: 'Team Performance', hint: 'Activity, targets and salary', icon: BarChart3 },
   { to: '/admin/account', label: 'My Account', hint: 'Your details, password and plan', icon: UserCircle },
+  { to: '/admin/voice', label: 'Voice calls', hint: 'Connect Sarvam and manage call purposes', icon: PhoneCall },
   { to: '/admin/ai', label: 'AI models', hint: 'Connect your own AI key', icon: Sparkles },
   { to: '/admin/whatsapp', label: 'WhatsApp connection', hint: 'Your number and unsubscribe settings', icon: MessageCircle },
   { to: '/admin/integrations', label: 'Integrations', hint: 'Google Calendar and AI assistants', icon: Plug },

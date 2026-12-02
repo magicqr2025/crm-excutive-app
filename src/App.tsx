@@ -38,6 +38,8 @@ const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchP
 const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
 const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
 const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFormPage').then((m) => ({ default: m.AutomationFormPage })))
+const VoiceSettingsPage = lazy(() => import('@/features/voiceSettings/VoiceSettingsPage').then((m) => ({ default: m.VoiceSettingsPage })))
+const PurposeFormPage = lazy(() => import('@/features/voiceSettings/PurposeFormPage').then((m) => ({ default: m.PurposeFormPage })))
 const AiSettingsPage = lazy(() => import('@/features/aiSettings/AiSettingsPage').then((m) => ({ default: m.AiSettingsPage })))
 const WhatsAppConnectionPage = lazy(() => import('@/features/whatsappConnection/WhatsAppConnectionPage').then((m) => ({ default: m.WhatsAppConnectionPage })))
 const IntegrationsPage = lazy(() => import('@/features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
@@ -151,6 +153,9 @@ export default function App() {
               <Route path="/admin/account" element={<AccountPage />} />
               <Route path="/admin/whatsapp" element={<WhatsAppConnectionPage />} />
               <Route path="/admin/ai" element={<AiSettingsPage />} />
+              <Route path="/admin/voice" element={<VoiceSettingsPage />} />
+              <Route path="/admin/voice/purposes/new" element={<PurposeFormPage />} />
+              <Route path="/admin/voice/purposes/:purposeId/edit" element={<PurposeFormPage />} />
               <Route path="/admin/integrations" element={<IntegrationsPage />} />
               <Route path="/admin/email" element={<EmailSetupPage />} />
               <Route path="/admin/email/automations/new" element={<AutomationFormPage />} />
