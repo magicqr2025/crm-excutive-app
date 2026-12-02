@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronRight, Headphones, Phone, PhoneOff } from 'lucide-react'
 import type { VoiceCall, VoiceCallStatus } from '@/api/voiceApi'
 import { fetchVoiceCallsPage } from '@/api/voiceReportsApi'
@@ -24,16 +24,19 @@ const RANGE_OPTIONS = [...RANGES.map((r) => ({ value: r.days, label: r.label }))
 /** Admin: every AI voice call, newest first. */
 export function VoiceCallsPage() {
   const businessId = useAuthStore((s) => s.activeBusinessId)
+  const [params, setParams] = useSearchParams()
+  // Opened from a campaign: only that campaign's calls.
+  const campaignId = params.get('campaign') ?? ''
   const [status, setStatus] = useState<'' | VoiceCallStatus>('')
   const [search, setSearch] = useState('')
-  const [days, setDays] = useState(30)
+  const [days, setDays] = useState(campaignId ? 0 : 30)
   // The start time is worked out when a period is chosen, so the list isn't asked again on every redraw.
-  const [from, setFrom] = useState(() => fromFor(30))
+  const [from, setFrom] = useState(() => fromFor(campaignId ? 0 : 30))
 
   const list = usePagedList<VoiceCall>({
-    queryKey: ['voice', 'admin-calls', businessId, status, search, from],
+    queryKey: ['voice', 'admin-calls', businessId, status, search, from, campaignId],
     fetchPage: async (page) => {
-      const r = await fetchVoiceCallsPage({ page, per_page: PER_PAGE, status: status || undefined, search: search || undefined, from })
+      const r = await fetchVoiceCallsPage({ page, per_page: PER_PAGE, status: status || undefined, search: search || undefined, campaign_id: campaignId || undefined, from })
       return { items: r.items, page: r.page, totalPages: Math.max(1, Math.ceil(r.total / r.per_page)), total: r.total }
     },
     // Calls still in progress report back on their own.
@@ -45,6 +48,14 @@ export function VoiceCallsPage() {
       <TeamHeader title="AI calls" subtitle={list.isLoading ? 'Every call your AI agents made.' : `${list.total.toLocaleString()} call${list.total === 1 ? '' : 's'}`} backTo="/admin/voice" />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-4 md:px-6">
+          {campaignId && (
+            <p className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--accent-bg)] px-4 py-2.5 text-[12.5px] text-[var(--text-h)]">
+              <span>Showing the calls of one campaign.</span>
+              <button type="button" onClick={() => setParams({}, { replace: true })} className="h-8 shrink-0 font-semibold text-[var(--accent-strong)] underline">
+                Show all calls
+              </button>
+            </p>
+          )}
           <SearchBox value={search} placeholder="Name or number" onSubmit={setSearch} />
           <Chips label="Result" value={status} options={STATUS_CHIPS} onChange={setStatus} />
           <Chips

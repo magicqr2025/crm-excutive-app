@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { BarChart3, PhoneCall } from 'lucide-react'
+import { BarChart3, Megaphone, PhoneCall } from 'lucide-react'
 import { fetchVoiceStatus, fetchVoiceUsage, VOICE_STATUS_KEY, VOICE_USAGE_KEY } from '@/api/voiceSettingsApi'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -38,9 +38,10 @@ export function VoiceSettingsPage() {
             <>
               {/* Keyed by the business and what is saved, so the form starts from the saved values. */}
               <ConnectionCard key={JSON.stringify([businessId, data.configured, data.org_id, data.workspace_id, data.webhook_url])} status={data} />
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3 sm:grid-cols-3">
                 {[
                   { to: '/admin/voice/calls', label: 'AI calls', hint: 'Every call, with summary and recording', icon: PhoneCall },
+                  { to: '/admin/voice/campaigns', label: 'Campaigns', hint: 'Phone a list of contacts', icon: Megaphone },
                   { to: '/admin/voice/reports', label: 'Reports', hint: 'Answer rate, spend and best times', icon: BarChart3 },
                 ].map(({ to, label, hint, icon: Icon }) => (
                   <Link key={to} to={to} className="flex items-start gap-2.5 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--accent-border)] hover:bg-[var(--surface-hover)]">
