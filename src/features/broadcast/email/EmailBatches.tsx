@@ -53,7 +53,7 @@ export function EmailBatches() {
   }
   if (status.isLoading || (configured && query.isLoading)) return <PageLoader />
   if (!configured) {
-    return <Empty>Email sending isn't set up yet. Connect ZeptoMail in the admin web app: Control Panel → Integrations.</Empty>
+    return <Empty>Email sending isn't set up yet. Connect it in Admin → Email (ZeptoMail).</Empty>
   }
 
   return (
