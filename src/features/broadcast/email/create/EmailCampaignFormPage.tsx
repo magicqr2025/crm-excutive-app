@@ -46,9 +46,9 @@ export function EmailCampaignFormPage() {
   const unavailable = failed
     ? errorText(failed.error)
     : ready && !status.data!.configured
-      ? "Email sending isn't set up yet. Connect ZeptoMail in the admin web app: Control Panel → Integrations."
+      ? "Email sending isn't set up yet. Connect it in Admin → Email (ZeptoMail)."
       : ready && active.length === 0
-        ? 'No email template is switched on. Add or switch one on in the admin web app: Control Panel → Integrations → ZeptoMail → Templates.'
+        ? 'No email template is switched on. Add or switch one on in Admin → Email (ZeptoMail) → Templates.'
         : null
 
   const header = (
