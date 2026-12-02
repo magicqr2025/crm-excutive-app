@@ -1,11 +1,13 @@
 import { Link } from 'react-router-dom'
-import { BarChart3, Bot, CalendarClock, ChevronRight, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Megaphone, Package, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, Building2, CalendarClock, ChevronRight, CircleDot, FileText, Filter, Flag, FolderKanban, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Megaphone, Package, Settings2, ShieldCheck, Tag, TrendingUp, UserCog, Users, Wallet, UserCircle, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 // Pages that are built.
 const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
   { to: '/admin/overview', label: 'Business Overview', hint: 'Today’s work, targets and growth', icon: LayoutDashboard },
   { to: '/admin/performance', label: 'Team Performance', hint: 'Activity, targets and salary', icon: BarChart3 },
+  { to: '/admin/account', label: 'My Account', hint: 'Your details, password and plan', icon: UserCircle },
+  { to: '/admin/businesses', label: 'Businesses', hint: 'Your businesses; owners can add one', icon: Building2 },
   { to: '/admin/staff', label: 'Staff', hint: 'Logins, access and new leads', icon: UserCog },
   { to: '/campaigns', label: 'Sales Pipelines', hint: 'Create, edit and choose who gets leads', icon: Filter },
   { to: '/campaigns/dashboard', label: 'Sales Dashboard', hint: 'Key numbers, trends and what needs attention', icon: LineChart },
@@ -29,7 +31,7 @@ const READY: { to: string; label: string; hint: string; icon: LucideIcon }[] = [
 
 // The admin areas still to be built. Each one moves up to READY when its page exists.
 const UPCOMING: { label: string; hint: string; icon: LucideIcon }[] = [
-  { label: 'Settings & account', hint: 'WhatsApp, integrations, businesses and plans', icon: Settings2 },
+  { label: 'Settings & account', hint: 'WhatsApp, integrations and API keys', icon: Settings2 },
   { label: 'Advanced', hint: 'AI calls, AI agents and workflows', icon: Bot },
 ]
 

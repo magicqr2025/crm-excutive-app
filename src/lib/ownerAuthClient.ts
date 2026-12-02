@@ -24,7 +24,8 @@ function setBossToken(token: string | null) {
   else localStorage.removeItem(BOSS_TOKEN_STORAGE_KEY)
 }
 
-async function bossRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
+/** A call to the Business Admin (boss) service, signed in as the owner. */
+export async function bossRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getBossToken()
   let res: Response
   try {
@@ -83,12 +84,17 @@ async function ensureSelf(businessId: string) {
   return me
 }
 
-// Loads the owner's businesses and opens a session for the one last chosen here, otherwise the first-created one.
-async function openCrmSession(): Promise<OwnerSession> {
+/** The owner's businesses, oldest first. */
+export async function fetchOwnerBusinesses(): Promise<OwnerSession['businesses']> {
   const list = await bossRequest<BossBusiness[]>('/businesses')
-  const businesses = [...list]
+  return [...list]
     .sort((a, b) => (Date.parse(a.createdAt ?? '') || 0) - (Date.parse(b.createdAt ?? '') || 0))
     .map((b) => ({ id: String(b.id), name: b.name, role: 'Business Admin' }))
+}
+
+// Loads the owner's businesses and opens a session for the one last chosen here, otherwise the first-created one.
+async function openCrmSession(): Promise<OwnerSession> {
+  const businesses = await fetchOwnerBusinesses()
   if (businesses.length === 0) throw new Error('This account has no business yet. Add one in the web CRM first.')
 
   const saved = localStorage.getItem(BUSINESS_STORAGE_KEY)

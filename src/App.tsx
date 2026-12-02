@@ -36,6 +36,9 @@ const SequencesPage = lazy(() => import('@/features/sequences/SequencesPage').th
 const SequenceReportPage = lazy(() => import('@/features/sequences/SequenceReportPage').then((m) => ({ default: m.SequenceReportPage })))
 const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchPage').then((m) => ({ default: m.EmailBatchPage })))
 const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
+const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
+const BusinessesPage = lazy(() => import('@/features/account/BusinessesPage').then((m) => ({ default: m.BusinessesPage })))
+const AddBusinessPage = lazy(() => import('@/features/account/AddBusinessPage').then((m) => ({ default: m.AddBusinessPage })))
 const BroadcastsPage = lazy(() => import('@/features/broadcast/BroadcastsPage').then((m) => ({ default: m.BroadcastsPage })))
 const CampaignReportPage = lazy(() => import('@/features/broadcast/CampaignReportPage').then((m) => ({ default: m.CampaignReportPage })))
 const TemplatesPage = lazy(() => import('@/features/templates/TemplatesPage').then((m) => ({ default: m.TemplatesPage })))
@@ -135,6 +138,9 @@ export default function App() {
               <Route path="/meetings/links/:linkId/edit" element={<LinkEditorPage />} />
               <Route path="/admin/projects" element={<ProjectsPage />} />
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
+              <Route path="/admin/account" element={<AccountPage />} />
+              <Route path="/admin/businesses" element={<BusinessesPage />} />
+              <Route path="/admin/businesses/new" element={<AddBusinessPage />} />
               <Route path="/admin/staff" element={<StaffListPage />} />
               <Route path="/admin/staff/new" element={<StaffAddPage />} />
               <Route path="/admin/staff/:staffId" element={<StaffEditPage />} />

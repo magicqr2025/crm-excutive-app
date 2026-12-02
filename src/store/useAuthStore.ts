@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { staffLogin, staffMe, staffLogout, type FeaturePermission } from '@/lib/staffAuthClient'
 import { getCrmSessionToken } from '@/lib/crmSessionClient'
-import { ownerLogin, ownerLogout, restoreOwnerSession, getBossToken, clearOwnerSession, ownerSwitchBusiness, type OwnerSession } from '@/lib/ownerAuthClient'
+import { ownerLogin, ownerLogout, restoreOwnerSession, getBossToken, clearOwnerSession, ownerSwitchBusiness, fetchOwnerBusinesses, type OwnerSession } from '@/lib/ownerAuthClient'
 import type { PlanAccess } from '@/lib/planAccess'
 import { ApiError } from '@/lib/apiClient'
 import { queryClient } from '@/lib/queryClient'
@@ -47,6 +47,10 @@ interface AuthState {
   loginAsOwner: (payload: LoginPayload) => Promise<void>
   /** Owner only. Reloads the app on the chosen business; throws, changing nothing, if it can't be opened. */
   switchBusiness: (businessId: string) => Promise<void>
+  /** Owner only. Reads the list of businesses again, e.g. after adding one. Returns it. */
+  refreshBusinesses: () => Promise<AuthBusiness[]>
+  /** The name or email the signed-in person just saved, so the app shows it without a new sign-in. */
+  updateProfile: (patch: { name?: string; email?: string }) => void
   hydrate: () => Promise<void>
   logout: () => Promise<void>
 }
@@ -118,6 +122,22 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     await ownerSwitchBusiness(businessId)
     // A full reload drops every cached list, page state and listener of the previous business.
     window.location.replace('/home')
+  },
+
+  refreshBusinesses: async () => {
+    const businesses = await fetchOwnerBusinesses()
+    const user = get().user
+    if (user) persistSession(user, businesses)
+    set({ businesses })
+    return businesses
+  },
+
+  updateProfile: (patch) => {
+    const user = get().user
+    if (!user) return
+    const next = { ...user, ...(patch.name !== undefined && { name: patch.name }), ...(patch.email !== undefined && { email: patch.email }) }
+    persistSession(next, get().businesses)
+    set({ user: next })
   },
 
   login: async (payload) => {
