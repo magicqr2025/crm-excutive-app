@@ -38,6 +38,7 @@ const EmailBatchPage = lazy(() => import('@/features/broadcast/email/EmailBatchP
 const EmailCampaignFormPage = lazy(() => import('@/features/broadcast/email/create/EmailCampaignFormPage').then((m) => ({ default: m.EmailCampaignFormPage })))
 const AccountPage = lazy(() => import('@/features/account/AccountPage').then((m) => ({ default: m.AccountPage })))
 const AutomationFormPage = lazy(() => import('@/features/emailSetup/AutomationFormPage').then((m) => ({ default: m.AutomationFormPage })))
+const WhatsAppConnectionPage = lazy(() => import('@/features/whatsappConnection/WhatsAppConnectionPage').then((m) => ({ default: m.WhatsAppConnectionPage })))
 const IntegrationsPage = lazy(() => import('@/features/integrations/IntegrationsPage').then((m) => ({ default: m.IntegrationsPage })))
 const GoogleReturnPage = lazy(() => import('@/features/integrations/GoogleReturnPage').then((m) => ({ default: m.GoogleReturnPage })))
 const EmailSetupPage = lazy(() => import('@/features/emailSetup/EmailSetupPage').then((m) => ({ default: m.EmailSetupPage })))
@@ -147,6 +148,7 @@ export default function App() {
               <Route path="/admin/projects" element={<ProjectsPage />} />
               <Route path="/admin/projects/:projectId" element={<ProjectPage />} />
               <Route path="/admin/account" element={<AccountPage />} />
+              <Route path="/admin/whatsapp" element={<WhatsAppConnectionPage />} />
               <Route path="/admin/integrations" element={<IntegrationsPage />} />
               <Route path="/admin/email" element={<EmailSetupPage />} />
               <Route path="/admin/email/automations/new" element={<AutomationFormPage />} />

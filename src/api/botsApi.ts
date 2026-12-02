@@ -11,7 +11,7 @@ export interface Bot {
   number: string | null
   status: 'active' | 'inactive'
   /** Null until a WhatsApp number is connected. */
-  meta: { verifiedName: string | null; displayPhoneNumber: string | null } | null
+  meta: { verifiedName: string | null; displayPhoneNumber: string | null; subscribedToWebhooks?: boolean } | null
 }
 
 /** "Name · number" as the admin web app shows it, leaving out what is missing. */

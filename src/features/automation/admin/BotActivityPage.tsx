@@ -69,7 +69,7 @@ export function BotActivityPage() {
         <div className="mx-auto w-full max-w-4xl px-4 pb-10 pt-2 md:px-6">
           {bot && !bot.meta && tab !== 'variables' && (
             <p className="mb-3 rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">
-              No WhatsApp number is connected to this bot. Connect one in the admin web app: Control Panel → Integrations → WhatsApp.
+              No WhatsApp number is connected to this bot. Connect one in Admin → WhatsApp connection.
             </p>
           )}
           {tab === 'variables' ? (
@@ -86,7 +86,7 @@ export function BotActivityPage() {
               </Button>
             </div>
           ) : !bot ? (
-            <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">No WhatsApp number is connected yet. Connect one in the admin web app: Control Panel → Integrations → WhatsApp.</p>
+            <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">No WhatsApp number is connected yet. Connect one in Admin → WhatsApp connection.</p>
           ) : tab === 'replies' ? (
             <BotRepliesPanel key={bot.id} botId={bot.id} onViewRuns={(id) => go({ tab: 'runs', flow: id })} />
           ) : tab === 'runs' ? (
