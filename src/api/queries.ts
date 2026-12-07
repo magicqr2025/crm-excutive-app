@@ -66,6 +66,7 @@ import {
   fetchMyTargets,
   fetchMeetingsPage,
   fetchMeetingById,
+  fetchMeetingBackground,
   fetchMeetingFreeTimes,
   type MeetingsPageOpts,
   fetchPaymentsPage,
@@ -454,6 +455,10 @@ export function useMeetings(contactId?: string) {
 
 export function useMeetingsPage(filters: Omit<MeetingsPageOpts, 'page'>) {
   return usePagedList({ queryKey: ['meetings', 'paged', filters], fetchPage: (page) => fetchMeetingsPage({ page, ...filters }) })
+}
+
+export function useMeetingBackground(id: string) {
+  return useQuery({ queryKey: ['meetings', 'background', id], queryFn: () => fetchMeetingBackground(id), retry: false })
 }
 
 export function useMeeting(id: string | undefined) {

@@ -15,6 +15,7 @@ import { MeetingActions } from './MeetingActions'
 import { DeleteMeetingDialog } from './DeleteMeetingDialog'
 import { MeetingDetails } from './MeetingDetails'
 import { MeetingEditForm } from './MeetingEditForm'
+import { PreviousDiscussion } from './PreviousDiscussion'
 import { MEETING_STATUS_LABEL, MEETING_STATUS_TONE, canEditDetails, formatMeetingWhen, getMeetingPermissions, isOverdue, isRescheduled, staffName } from './meetingUi'
 
 const capitalize = (s: string | null) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : '—')
@@ -216,6 +217,8 @@ function Loaded({ meeting }: { meeting: CrmMeeting }) {
               )}
             </Panel>
           )}
+
+          {!editing && meeting.meeting_status === 'scheduled' && <PreviousDiscussion meetingId={meeting.id} />}
 
           {!editing && hasMore && (
             <Panel title="Outcome & follow-ups">
