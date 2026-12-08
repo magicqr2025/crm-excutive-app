@@ -1012,6 +1012,16 @@ export async function fetchMeetingFreeTimes(params: {
   return apiRequest<MeetingFreeTimes>(`/crm/meetings/free-times?${query}`, { headers: authHeaders() })
 }
 
+export interface MeetingBackground {
+  meetings: { id: string; meeting_time: string; meeting_summary: string | null; attendees: string[] }[]
+  notes: { id: string; content: string; created_at: string }[]
+}
+
+/** Earlier meetings and notes of an open meeting's customer (read-only). */
+export async function fetchMeetingBackground(id: string): Promise<MeetingBackground> {
+  return apiRequest<MeetingBackground>(`/crm/meetings/background/${encodeURIComponent(id)}`, { headers: authHeaders() })
+}
+
 export async function fetchMeetingById(id: string): Promise<CrmMeeting> {
   return apiRequest<CrmMeeting>(`/crm/meetings/get/${encodeURIComponent(id)}`, { headers: authHeaders() })
 }
