@@ -131,6 +131,7 @@ import {
   updateTaskSubtask,
   deleteTaskSubtask,
   type CreateTaskInput,
+  type CrmLead,
   type UpdateTaskInput,
   type TaskStatus,
   type TaskStatusFilter,
@@ -219,15 +220,29 @@ export function useUpdateLead() {
   })
 }
 
-export function useClaimLead() {
+// waitForRefresh: keep the mutation pending until the lead lists have reloaded, so a screen
+// showing the lead updates before it reports done. Leave it off for Call, which must dial
+// right after the claim without waiting on lists.
+export function useClaimLead({ waitForRefresh = false }: { waitForRefresh?: boolean } = {}) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (leadId: string) => claimLead(leadId),
+    onSuccess: (claimed, leadId) => {
+      // The lead page reads ['my-leads', 'one', id], which nobody is watching while the list is
+      // open, so the invalidation below only marks it stale: opening the lead would first show
+      // the old "Unassigned" copy until a background reload finished. Write the new owner in now.
+      queryClient.setQueryData<CrmLead>(['my-leads', 'one', leadId], (old) =>
+        old ? { ...old, assign_to_staff_id: claimed.assign_to_staff_id, assign_staff_name: claimed.assign_staff_name } : old,
+      )
+    },
     onSettled: (_data, _err, leadId) => {
-      queryClient.invalidateQueries({ queryKey: ['my-leads'] })
-      queryClient.invalidateQueries({ queryKey: ['campaign-leads'] })
-      queryClient.invalidateQueries({ queryKey: ['my-lead-campaigns'] })
-      queryClient.invalidateQueries({ queryKey: ['lead-activity', leadId] })
+      const refreshed = Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-leads'] }),
+        queryClient.invalidateQueries({ queryKey: ['campaign-leads'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-lead-campaigns'] }),
+        queryClient.invalidateQueries({ queryKey: ['lead-activity', leadId] }),
+      ])
+      return waitForRefresh ? refreshed : undefined
     },
   })
 }

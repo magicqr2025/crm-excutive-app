@@ -1,4 +1,4 @@
-import { BellOff, CalendarPlus, Copy, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
+import { BellOff, Hand, CalendarPlus, Copy, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -157,19 +157,7 @@ export function LeadHero({
               </span>
             )}
             {unassigned && (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">
-                Unassigned. Calling assigns this lead to you.{' '}
-                {onAssignToMe && (
-                  <button
-                    type="button"
-                    onClick={onAssignToMe}
-                    disabled={isClaiming}
-                    className="font-semibold text-[var(--accent-strong)] hover:underline disabled:opacity-60"
-                  >
-                    Assign to me
-                  </button>
-                )}
-              </p>
+              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">Unassigned. Claim it to make it yours; calling it also assigns it to you.</p>
             )}
             {children && <div className="mt-2 flex flex-wrap gap-1.5">{children}</div>}
           </div>
@@ -177,6 +165,19 @@ export function LeadHero({
 
         <div className="flex items-center gap-2">
           <LeadWhatsAppButtons contactId={contactId} phone={phone} countryCode={countryCode} ownerStaffId={ownerStaffId} />
+          {/* Unassigned: Claim is the big button and Call shrinks to a small one. Assigned: no Claim, Call is the big one. */}
+          {unassigned && onAssignToMe && (
+            <button
+              type="button"
+              onClick={onAssignToMe}
+              disabled={isClaiming}
+              aria-label="Claim this lead"
+              className="ml-auto inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-white shadow-[var(--shadow-sm)] transition-colors hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60 md:ml-0 md:flex-none"
+            >
+              {isClaiming ? <Spinner size={16} /> : <Hand size={17} />}
+              {isClaiming ? 'Claiming…' : 'Claim'}
+            </button>
+          )}
           {phone && onCall && (
             <button
               type="button"
@@ -184,11 +185,14 @@ export function LeadHero({
               disabled={isClaiming}
               aria-label={`Call ${phone}`}
               className={cn(
-                'ml-auto inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-white shadow-[var(--shadow-sm)] transition-colors hover:bg-[var(--accent-strong)] disabled:opacity-60 md:ml-0 md:flex-none',
+                'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-60',
+                unassigned && onAssignToMe
+                  ? 'h-11 w-11 shrink-0 border border-[var(--border)] bg-[var(--surface)] text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]'
+                  : 'ml-auto h-11 flex-1 bg-[var(--accent)] px-6 text-[15px] text-white shadow-[var(--shadow-sm)] hover:bg-[var(--accent-strong)] md:ml-0 md:flex-none',
               )}
             >
-              {isClaiming ? <Spinner size={16} /> : <Phone size={17} />}
-              {isClaiming ? 'Assigning…' : 'Call'}
+              <Phone size={17} />
+              {!(unassigned && onAssignToMe) && 'Call'}
             </button>
           )}
         </div>
