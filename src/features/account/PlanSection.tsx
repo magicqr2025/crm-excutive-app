@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Crown, Lock } from 'lucide-react'
+import { Crown, Layers, Lock } from 'lucide-react'
 import { fetchMySubscription, SUBSCRIPTION_KEY } from '@/api/accountApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -24,7 +24,7 @@ export function PlanSection() {
 
   return (
     <div className="space-y-4">
-      <h2 className="px-1 pt-2 text-[13px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">Plan</h2>
+      <h2 className="px-1 pt-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Plan</h2>
       {access?.limited && (
         <p role="status" className="flex items-start gap-2 rounded-2xl bg-[var(--warning-bg)] px-4 py-3 text-[13px] text-[var(--text-h)]">
           <Lock size={15} aria-hidden className="mt-0.5 shrink-0 text-[var(--warning)]" />
@@ -49,7 +49,7 @@ export function PlanSection() {
           <CurrentPlan />
         )
       ) : (
-        <Section title="Your plan" hint="Details and billing are with the business owner.">
+        <Section icon={<Crown size={18} />} title="Your plan" hint="Details and billing are with the business owner.">
           <p className="text-[13px] text-[var(--text)]">
             {access?.limited ? 'The plan is limited right now.' : 'The business plan is active.'} The plan name, price and renewal date are shown when the business owner signs in with Business Admin.
           </p>
@@ -67,7 +67,7 @@ function CurrentPlan() {
 
   if (!sub || !sub.plan) {
     return (
-      <Section title="Your plan" hint="Nothing found.">
+      <Section icon={<Crown size={18} />} title="Your plan" hint="Nothing found.">
         <p className="text-[13px] text-[var(--text-muted)]">This account has no subscription yet. Choose one in the admin web app.</p>
       </Section>
     )
@@ -85,7 +85,7 @@ function CurrentPlan() {
 
   return (
     <>
-      <section className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+      <section className="rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--accent-border)]">
         <div className="flex items-start gap-3">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-white">
             <Crown size={22} aria-hidden />
@@ -108,7 +108,7 @@ function CurrentPlan() {
         {plan.description && <p className="mt-3 text-[13px] text-[var(--text)]">{plan.description}</p>}
       </section>
 
-      <Section title="What it includes" hint="Set by the plan.">
+      <Section icon={<Layers size={18} />} title="What it includes" hint="Set by the plan.">
         <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
           <dt className="text-[var(--text-muted)]">Businesses</dt>
           <dd className="text-[var(--text-h)]">

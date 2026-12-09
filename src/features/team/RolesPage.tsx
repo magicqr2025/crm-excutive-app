@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ChevronRight, Plus, ShieldCheck } from 'lucide-react'
+import { ArrowUpRight, Plus, ShieldCheck } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
@@ -26,7 +27,7 @@ export function RolesPage() {
           </Button>
         }
       />
-      <div className="mx-auto w-full max-w-3xl px-4 pb-10 pt-4 md:px-6">
+      <div className="mx-auto w-full max-w-4xl px-4 pb-10 pt-5 md:px-6">
         {isLoading ? (
           <PageLoader label="Loading roles…" />
         ) : isError ? (
@@ -39,25 +40,35 @@ export function RolesPage() {
         ) : roles.length === 0 ? (
           <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">No roles yet. Add your first role.</p>
         ) : (
-          <ul className="space-y-2.5">
-            {roles.map((role) => (
-              <li key={role.id}>
-                <Link
-                  to={`/admin/roles/${role.id}`}
-                  className="flex min-h-14 items-center gap-3 rounded-2xl bg-[var(--surface)] px-3.5 py-3 ring-1 ring-[var(--border)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
-                >
-                  <ShieldCheck size={18} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] font-semibold text-[var(--text-h)]">{role.role}</span>
-                    <span className="block text-[12px] text-[var(--text-muted)]">
-                      {role.sees_all_by_name || role.sees_all_data ? 'Can see everyone’s data' : 'Sees only their own records'}
-                    </span>
-                  </span>
-                  <ChevronRight size={17} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <section aria-label="Roles" className="flex flex-col gap-3">
+            <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+              Roles <span className="font-mono-num">({roles.length})</span>
+            </h2>
+            <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {roles.map((role) => {
+                const seesAll = role.sees_all_by_name || role.sees_all_data
+                return (
+                  <li key={role.id}>
+                    <Link
+                      to={`/admin/roles/${role.id}`}
+                      className="group flex h-full min-h-16 items-center gap-3 rounded-2xl bg-[var(--surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+                        <ShieldCheck size={20} aria-hidden />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14.5px] font-semibold leading-tight text-[var(--text-h)]">{role.role}</span>
+                        <span className="mt-1 flex">
+                          <Badge tone={seesAll ? 'info' : 'neutral'}>{seesAll ? 'Sees everyone’s data' : 'Sees only their own records'}</Badge>
+                        </span>
+                      </span>
+                      <ArrowUpRight size={16} aria-hidden className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-h)]" />
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         )}
       </div>
       {adding && <AddRoleDialog onClose={() => setAdding(false)} />}

@@ -29,12 +29,19 @@ export function TeamHeader({ title, subtitle, backTo, action }: { title: string;
   )
 }
 
-export function Section({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+export function Section({ title, hint, icon, children }: { title: string; hint: string; icon?: ReactNode; children: ReactNode }) {
   return (
     <section className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-      <div className="border-b border-[var(--border)] px-4 py-3">
-        <h2 className="text-[14px] font-semibold text-[var(--text-h)]">{title}</h2>
-        <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>
+      <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
+        {icon && (
+          <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+            {icon}
+          </span>
+        )}
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-[var(--text-h)]">{title}</h2>
+          <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>
+        </div>
       </div>
       <div className="space-y-4 p-4">{children}</div>
     </section>

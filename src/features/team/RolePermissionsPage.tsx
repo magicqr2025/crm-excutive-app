@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { Eye } from 'lucide-react'
+import { Eye, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -39,7 +39,8 @@ export function RolePermissionsPage() {
   )
 }
 
-const chip = 'h-9 shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] px-3.5 text-[12.5px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]'
+const chip = 'h-9 shrink-0 whitespace-nowrap rounded-full border border-[var(--border)] bg-[var(--surface)] px-3.5 text-[12.5px] font-medium text-[var(--text-h)] transition-colors hover:border-[var(--accent-border)] hover:bg-[var(--accent-bg)] hover:text-[var(--accent-strong)]'
+const card = 'rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]'
 
 function Editor({ role, saved }: { role: TeamRole; saved: RolePermission[] }) {
   const toast = useToast()
@@ -88,8 +89,8 @@ function Editor({ role, saved }: { role: TeamRole; saved: RolePermission[] }) {
   return (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
-          <div className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+        <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-6 pt-5 md:px-6">
+          <div className={card}>
             <ToggleRow
               title="Can see everyone’s data"
               text={
@@ -103,46 +104,56 @@ function Editor({ role, saved }: { role: TeamRole; saved: RolePermission[] }) {
             />
           </div>
 
-          <div>
-            <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-              <Eye size={13} aria-hidden /> Start from a ready-made set
-            </p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {PRESETS.map((preset) => (
-                <button key={preset.name} type="button" title={preset.hint} onClick={() => change((r) => applyGrant(r, preset.grants(r.feature)))} className={chip}>
-                  {preset.name}
-                </button>
-              ))}
+          <section className={cn(card, 'space-y-3 p-4')}>
+            <div className="flex items-center gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+                <Sparkles size={18} aria-hidden />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="font-mono-num text-[20px] font-semibold leading-none text-[var(--text-h)]">
+                  {on} <span className="text-[13px] font-medium text-[var(--text-muted)]">of {total} switched on</span>
+                </p>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]" aria-hidden>
+                  <div className="h-full rounded-full bg-[var(--accent)] transition-[width]" style={{ width: `${total > 0 ? Math.round((on / total) * 100) : 0}%` }} />
+                </div>
+              </div>
             </div>
-            <p className="mt-2 text-[12px] text-[var(--text-muted)]">Change any button afterwards, then save.</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => change((r) => applyGrant(r, 'all'))} className={chip}>
-              Select all
-            </button>
-            <button type="button" onClick={() => change((r) => applyGrant(r, []))} className={chip}>
-              Clear all
-            </button>
-            <span className="ml-auto text-[12.5px] text-[var(--text-muted)]">
-              <span className="font-mono-num font-semibold text-[var(--text-h)]">{on}</span> of {total} switched on
-            </span>
-          </div>
+            <div>
+              <p className="flex items-center gap-1.5 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                <Eye size={13} aria-hidden /> Start from a ready-made set
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {PRESETS.map((preset) => (
+                  <button key={preset.name} type="button" title={preset.hint} onClick={() => change((r) => applyGrant(r, preset.grants(r.feature)))} className={chip}>
+                    {preset.name}
+                  </button>
+                ))}
+                <span aria-hidden className="mx-1 hidden w-px self-stretch bg-[var(--border)] sm:block" />
+                <button type="button" onClick={() => change((r) => applyGrant(r, 'all'))} className={chip}>
+                  Select all
+                </button>
+                <button type="button" onClick={() => change((r) => applyGrant(r, []))} className={chip}>
+                  Clear all
+                </button>
+              </div>
+              <p className="mt-2 text-[12px] text-[var(--text-muted)]">Change any button afterwards, then save.</p>
+            </div>
+          </section>
 
           {[...groups.entries()].map(([group, groupRows]) => {
             const features = new Set(groupRows.map((r) => r.feature))
             const allOn = groupRows.every((r) => offered(r).every((a) => r[KEY_OF[a]]))
             return (
-              <section key={group} className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-4 py-2">
-                  <h2 className="text-[12px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">{group}</h2>
+              <section key={group} className={cn(card, 'overflow-hidden')}>
+                <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-hover)] px-4 py-2">
+                  <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">{group}</h2>
                   <button type="button" onClick={() => change((r) => applyGrant(r, allOn ? [] : 'all'), features)} className="h-9 px-1 text-[12.5px] font-medium text-[var(--accent-strong)]">
                     {allOn ? 'Clear section' : 'Select section'}
                   </button>
                 </div>
                 <ul className="divide-y divide-[var(--border)]">
                   {groupRows.map((row) => (
-                    <li key={row.feature} className="px-4 py-3">
+                    <li key={row.feature} className="px-4 py-3.5">
                       <p className="text-[13.5px] font-semibold text-[var(--text-h)]">{row.label ?? row.feature}</p>
                       {row.description && <p className="mt-0.5 text-[12px] leading-snug text-[var(--text-muted)]">{row.description}</p>}
                       {/* Four equal columns, so each action sits in the same place on every feature. */}
@@ -158,8 +169,8 @@ function Editor({ role, saved }: { role: TeamRole; saved: RolePermission[] }) {
                               aria-label={`${row.label ?? row.feature}: ${a.label}`}
                               onClick={() => toggle(row, a.action)}
                               className={cn(
-                                'h-10 rounded-lg border text-[12.5px] font-medium transition-colors',
-                                selected ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]',
+                                'h-10 rounded-xl border text-[12.5px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+                                selected ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[var(--shadow-sm)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]',
                               )}
                             >
                               {a.label}

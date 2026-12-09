@@ -10,9 +10,9 @@ import type { ReportStatus } from './performanceData'
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+    <section className="flex h-full min-w-0 flex-col gap-3 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[14.5px] font-semibold text-[var(--text-h)]">{title}</h2>
+        <h2 className="text-[15px] font-semibold text-[var(--text-h)]">{title}</h2>
         {action}
       </div>
       {children}
@@ -21,14 +21,15 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
 }
 
 /** A headline number. It is a link only where another page shows what it counts. */
-export function Headline({ icon: Icon, label, value, hint, change, alert, to }: { icon: LucideIcon; label: string; value: string; hint: string; change?: number | null; alert?: boolean; to?: string }) {
+export function Headline({ icon: Icon, label, value, hint, change, alert, to, color = 'var(--accent)' }: { icon: LucideIcon; label: string; value: string; hint: string; change?: number | null; alert?: boolean; to?: string; color?: string }) {
   const body = (
     <>
-      <span className="flex items-center gap-1.5 text-[11.5px] text-[var(--text-muted)]">
-        <Icon size={13} aria-hidden className="shrink-0" /> <span className="truncate">{label}</span>
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${alert ? 'var(--error)' : color} 13%, transparent)`, color: alert ? 'var(--error)' : color }}>
+        <Icon size={17} aria-hidden />
       </span>
+      <span className="mt-3 block truncate text-[12.5px] font-medium text-[var(--text-muted)]">{label}</span>
       <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="font-mono-num text-[21px] font-semibold leading-tight text-[var(--text-h)]">{value}</span>
+        <span className="font-mono-num text-[26px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-h)]">{value}</span>
         {change !== undefined && change !== null && change !== 0 && (
           <span className={cn('text-[11.5px] font-semibold', change > 0 ? 'text-[var(--success)]' : 'text-[var(--error)]')}>
             {change > 0 ? '+' : ''}
@@ -39,9 +40,9 @@ export function Headline({ icon: Icon, label, value, hint, change, alert, to }: 
       <span className={cn('mt-0.5 block text-[11.5px]', alert ? 'font-medium text-[var(--error)]' : 'text-[var(--text-muted)]')}>{hint}</span>
     </>
   )
-  const box = 'block min-w-0 rounded-xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]'
+  const box = 'block min-w-0 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]'
   return to ? (
-    <Link to={to} className={cn(box, 'hover:bg-[var(--surface-hover)]')}>
+    <Link to={to} className={cn(box, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]')}>
       {body}
     </Link>
   ) : (
@@ -68,7 +69,7 @@ export function StageFunnel({ rows, total, statuses, byStatus }: { rows: FunnelR
               disabled={row.id === NO_STAGE_ID}
               aria-expanded={row.id === NO_STAGE_ID ? undefined : open}
               onClick={() => setOpenId(open ? null : row.id)}
-              className="block w-full rounded-lg px-1.5 py-1.5 text-left enabled:hover:bg-[var(--surface-hover)]"
+              className="block w-full rounded-xl px-2 py-2 text-left enabled:hover:bg-[var(--surface-hover)]"
             >
               <span className="flex items-baseline justify-between gap-2 text-[13px]">
                 <span className="truncate font-medium text-[var(--text-h)]">{row.label}</span>
@@ -76,7 +77,7 @@ export function StageFunnel({ rows, total, statuses, byStatus }: { rows: FunnelR
                   <span className="font-semibold text-[var(--text-h)]">{row.count.toLocaleString()}</span> · {pct(row.count, total)}%
                 </span>
               </span>
-              <span className="mt-1 block h-2.5 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+              <span className="mt-1.5 block h-3 overflow-hidden rounded-full bg-[var(--surface-hover)]">
                 <span className="block h-full rounded-full" style={{ width: `${(row.count / widest) * 100}%`, background: color }} />
               </span>
               {row.movedOn !== null && <span className="mt-0.5 block text-[11px] text-[var(--text-muted)]">{row.movedOn}% moved on from the stage before</span>}

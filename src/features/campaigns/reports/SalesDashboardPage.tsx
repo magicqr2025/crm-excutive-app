@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlarmClock, CalendarClock, CheckCircle2, CircleAlert, IndianRupee, UserX, Users, Video } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, CalendarClock, CheckCircle2, CircleAlert, IndianRupee, SlidersHorizontal, UserX, Users, Video } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -148,8 +148,18 @@ export function SalesDashboardPage() {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
       <TeamHeader title="Sales Dashboard" subtitle="Your pipelines at a glance." backTo="/campaigns" />
-      <div className="mx-auto w-full max-w-6xl space-y-4 px-4 pb-10 pt-4 md:px-6">
-        <section className="space-y-2 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pb-10 pt-5 md:px-6">
+        <section aria-label="Filters" className="space-y-3 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
+          <div className="flex items-center justify-between gap-2">
+            <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+              <SlidersHorizontal size={14} aria-hidden /> Filters
+            </p>
+            {filtered && (
+              <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
+                Reset
+              </Button>
+            )}
+          </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {select('Pipeline', filters.pipelineId, 'pipeline', 'All pipelines', all.map((p) => ({ id: p.id, name: p.name })))}
             {select('Staff member', filters.staffId, 'staff', 'All staff', team.map((m) => ({ id: m.user_id, name: staffName(m) })))}
@@ -161,11 +171,6 @@ export function SalesDashboardPage() {
               <Input type="date" aria-label="From date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} />
               <Input type="date" aria-label="To date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} />
             </div>
-            {filtered && (
-              <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-                Reset
-              </Button>
-            )}
           </div>
         </section>
 
@@ -184,9 +189,10 @@ export function SalesDashboardPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <Headline
                 icon={Users}
+                color="#4f46e5"
                 label="Total leads"
                 value={summary.total.toLocaleString()}
                 change={changePct(data.leads.now, data.leads.previous)}
@@ -195,13 +201,15 @@ export function SalesDashboardPage() {
               />
               <Headline
                 icon={CheckCircle2}
+                color="#16a36a"
                 label="Converted"
                 value={summary.converted.toLocaleString()}
                 hint={`${pct(summary.converted, summary.total)}% of leads${summary.closed ? ` · ${pct(summary.converted, summary.closed)}% win rate` : ''}`}
               />
-              <Headline icon={IndianRupee} label="Revenue" value={rupees(data.revenue.now)} change={changePct(data.revenue.now, data.revenue.previous)} hint={`Payments received, ${periodText}`} />
+              <Headline icon={IndianRupee} color="#9333ea" label="Revenue" value={rupees(data.revenue.now)} change={changePct(data.revenue.now, data.revenue.previous)} hint={`Payments received, ${periodText}`} />
               <Headline
                 icon={AlarmClock}
+                color="#d97706"
                 label="Follow-ups due"
                 value={data.followups.due.toLocaleString()}
                 hint={data.followups.overdue ? `${data.followups.overdue} overdue` : 'None overdue'}
@@ -210,7 +218,7 @@ export function SalesDashboardPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
               <Panel title="Pipeline stages">
                 <p className="text-[12px] text-[var(--text-muted)]">
                   {filters.stageId ? 'Leads in the chosen stage.' : 'Each main stage counts the leads that reached it or went further.'} Tap a stage to see how many are in each of its statuses now.
@@ -222,7 +230,7 @@ export function SalesDashboardPage() {
               </Panel>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
               <Panel title={`Needs attention${actions.length ? ` (${actions.length})` : ''}`}>
                 {actions.length === 0 ? (
                   <p className="py-4 text-center text-[13px] text-[var(--text-muted)]">Nothing needs attention right now.</p>
@@ -230,13 +238,15 @@ export function SalesDashboardPage() {
                   <ul className="divide-y divide-[var(--border)]">
                     {actions.map((a) => (
                       <li key={a.title} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
-                        <a.icon size={18} aria-hidden className="shrink-0" style={{ color: a.color }} />
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${a.color} 13%, transparent)`, color: a.color }}>
+                          <a.icon size={17} aria-hidden />
+                        </span>
                         <span className="min-w-0 flex-1">
                           <span className="block text-[13.5px] font-semibold text-[var(--text-h)]">{a.title}</span>
                           <span className="block break-words text-[12px] text-[var(--text-muted)]">{a.detail}</span>
                         </span>
                         {a.link && (
-                          <Link to={a.link.to} className="flex h-9 shrink-0 items-center rounded-full border border-[var(--border)] px-3 text-[12.5px] font-medium text-[var(--accent-strong)]">
+                          <Link to={a.link.to} className="flex h-9 shrink-0 items-center rounded-full border border-[var(--border)] px-3 text-[12.5px] font-medium text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]">
                             {a.link.label}
                           </Link>
                         )}
@@ -262,11 +272,14 @@ export function SalesDashboardPage() {
                       const n = perPipeline.get(p.id)!
                       return (
                         <li key={p.id}>
-                          <Link to={`/campaigns/${p.id}/leads`} className="block py-2.5 hover:bg-[var(--surface-hover)]">
-                            <span className="block truncate text-[13.5px] font-semibold text-[var(--text-h)]">{p.name}</span>
-                            <span className="block text-[12px] text-[var(--text-muted)]">
-                              {n.total} leads · {conversion(n)}% converted · {rupees(n.revenue)}
+                          <Link to={`/campaigns/${p.id}/leads`} className="group flex items-center gap-3 py-2.5 hover:bg-[var(--surface-hover)]">
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[13.5px] font-semibold text-[var(--text-h)]">{p.name}</span>
+                              <span className="block text-[12px] text-[var(--text-muted)]">
+                                {n.total} leads · {conversion(n)}% converted · {rupees(n.revenue)}
+                              </span>
                             </span>
+                            <ArrowUpRight size={15} aria-hidden className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-h)]" />
                           </Link>
                         </li>
                       )
