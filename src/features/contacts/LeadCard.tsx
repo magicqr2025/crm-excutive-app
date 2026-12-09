@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react'
-import { Layers, Lock } from 'lucide-react'
+import { Hand, Layers, Lock } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { LeadWhatsAppButtons } from '@/components/LeadWhatsAppButtons'
 import type { CrmLead } from '@/api/crmApi'
 import { cn } from '@/lib/utils'
+import { Spinner } from '@/components/ui/Spinner'
+import { useAssignToMe } from '@/features/calling/useAssignToMe'
 import { useAuthStore } from '@/store/useAuthStore'
+import { useClaimingStore } from '@/store/useClaimingStore'
 
 interface LeadCardProps {
   lead: CrmLead
@@ -28,6 +31,9 @@ interface LeadCardProps {
  */
 export function LeadCard({ lead, onOpen, selection, locked = false, statusFallback, hidePipelines = false, children }: LeadCardProps) {
   const userId = useAuthStore((s) => s.user?.id ?? '')
+  const { assignToMe } = useAssignToMe()
+  // While its claim runs the lead isn't up to date yet, so it can't be opened.
+  const claiming = useClaimingStore((s) => s.ids.includes(lead.id))
   const status = lead.lead_status ?? statusFallback ?? null
   const statusColor = lead.lead_status ? lead.lead_status_color || 'var(--accent)' : 'var(--warning)'
   const pipelines = hidePipelines ? [] : lead.lead_campaigns
@@ -39,11 +45,12 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
       role="button"
       tabIndex={locked ? -1 : 0}
       aria-disabled={locked}
+      aria-busy={claiming}
       onClick={() => {
-        if (!locked) onOpen()
+        if (!locked && !claiming) onOpen()
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && !locked) onOpen()
+        if (e.key === 'Enter' && !locked && !claiming) onOpen()
       }}
       className={cn(
         'group flex h-full flex-col gap-3 rounded-2xl bg-[var(--surface)] p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[transform,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none',
@@ -51,6 +58,7 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
           ? 'cursor-default opacity-75'
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)] motion-reduce:hover:translate-y-0',
         selection?.checked ? 'ring-2 ring-[var(--accent)]' : 'ring-1 ring-[var(--border)]',
+        claiming && 'cursor-wait opacity-60',
       )}
     >
       <div className="flex items-start gap-3">
@@ -121,13 +129,27 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
             <Lock size={13} /> View only — another executive's lead
           </p>
         ) : (
-          <LeadWhatsAppButtons
-            size="bar"
-            contactId={lead.contact_id}
-            phone={lead.contact_phone}
-            countryCode={lead.contact_country_code}
-            ownerStaffId={lead.assign_to_staff_id}
-          />
+          <div className="flex flex-col gap-2">
+            {!lead.assign_to_staff_id && (
+              <button
+                type="button"
+                onClick={() => assignToMe(lead.id)}
+                disabled={claiming}
+                aria-label={`Claim ${lead.contact_name ?? 'lead'}`}
+                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60"
+              >
+                {claiming ? <Spinner size={15} /> : <Hand size={16} />}
+                {claiming ? 'Claiming…' : 'Claim'}
+              </button>
+            )}
+            <LeadWhatsAppButtons
+              size="bar"
+              contactId={lead.contact_id}
+              phone={lead.contact_phone}
+              countryCode={lead.contact_country_code}
+              ownerStaffId={lead.assign_to_staff_id}
+            />
+          </div>
         )}
       </div>
     </div>

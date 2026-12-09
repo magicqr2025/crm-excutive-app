@@ -1,5 +1,6 @@
 import { useClaimLead } from '@/api/queries'
 import { useToast } from '@/components/ui/useToast'
+import { useAssignToMe } from './useAssignToMe'
 import { telHref } from '@/lib/whatsapp'
 
 interface CallTarget {
@@ -39,12 +40,7 @@ export function useCallLead() {
   }
 
   // "Assign to me" without calling — same claim, just no dial.
-  function assignToMe(leadId: string) {
-    claimLead.mutate(leadId, {
-      onSuccess: () => show({ title: 'Lead assigned to you', tone: 'success' }),
-      onError: (err) => show({ title: err instanceof Error ? err.message : 'Could not assign this lead to you', tone: 'error' }),
-    })
-  }
+  const { assignToMe, isClaiming: isAssigning } = useAssignToMe()
 
-  return { startCall, assignToMe, isClaiming: claimLead.isPending }
+  return { startCall, assignToMe, isClaiming: claimLead.isPending || isAssigning }
 }

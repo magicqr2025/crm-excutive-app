@@ -1,4 +1,4 @@
-import { BellOff, CalendarPlus, Copy, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
+import { BellOff, Hand, CalendarPlus, Copy, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -157,19 +157,20 @@ export function LeadHero({
               </span>
             )}
             {unassigned && (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">
-                Unassigned. Calling assigns this lead to you.{' '}
+              <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--text-muted)]">
+                <span>Unassigned. Calling assigns this lead to you.</span>
                 {onAssignToMe && (
                   <button
                     type="button"
                     onClick={onAssignToMe}
                     disabled={isClaiming}
-                    className="font-semibold text-[var(--accent-strong)] hover:underline disabled:opacity-60"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60"
                   >
-                    Assign to me
+                    {isClaiming ? <Spinner size={14} /> : <Hand size={14} />}
+                    {isClaiming ? 'Claiming…' : 'Claim'}
                   </button>
                 )}
-              </p>
+              </div>
             )}
             {children && <div className="mt-2 flex flex-wrap gap-1.5">{children}</div>}
           </div>
