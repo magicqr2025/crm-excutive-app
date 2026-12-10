@@ -1,4 +1,4 @@
-import { BellOff, Hand, CalendarPlus, Copy, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
+import { BellOff, Hand, CalendarPlus, Copy, Flag, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -20,6 +20,8 @@ interface LeadHeroProps {
   altPhone?: string | null
   /** Opens the contact's details to edit; omitted when this person may not. */
   onEdit?: () => void
+  /** Opens "Send flag"; omitted when this person may not, or nobody has the lead yet. */
+  onSendFlag?: () => void
   /** Opens the alternative number; omitted when this person may not add or change it. */
   onAltNumber?: () => void
   /** The client unsubscribed from WhatsApp messages. */
@@ -50,6 +52,7 @@ export function LeadHero({
   altPhone,
   onEdit,
   onAltNumber,
+  onSendFlag,
   unsubscribed = false,
   stage,
   status,
@@ -165,6 +168,18 @@ export function LeadHero({
 
         <div className="flex items-center gap-2">
           <LeadWhatsAppButtons contactId={contactId} phone={phone} countryCode={countryCode} ownerStaffId={ownerStaffId} />
+          {/* An icon on a phone, so Call keeps its room. */}
+          {onSendFlag && (
+            <button
+              type="button"
+              onClick={onSendFlag}
+              aria-label="Send flag"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[13px] font-semibold text-[var(--warning)] transition-[filter] hover:brightness-95 sm:w-auto sm:px-4"
+            >
+              <Flag size={17} />
+              <span className="max-sm:hidden">Send flag</span>
+            </button>
+          )}
           {/* Unassigned: Claim is the big button and Call shrinks to a small one. Assigned: no Claim, Call is the big one. */}
           {unassigned && onAssignToMe && (
             <button

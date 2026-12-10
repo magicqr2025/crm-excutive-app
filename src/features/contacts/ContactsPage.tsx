@@ -1,7 +1,7 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CalendarClock, CheckSquare, Filter, MailPlus, Plus, X } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -20,6 +20,8 @@ import { useToast } from '@/components/ui/useToast'
 import { BulkEmailDialog } from './BulkEmailDialog'
 import { AddNewLeadDialog } from './AddNewLeadDialog'
 import { LeadCard } from './LeadCard'
+import { FlagRequestList } from '@/features/flagRequests/FlagRequestList'
+import { useFlagRequestsList } from '@/features/flagRequests/useFlagRequests'
 import { BulkActionBar } from './admin/BulkActions'
 import { ImportExportButtons } from './admin/ImportExportButtons'
 
@@ -61,6 +63,10 @@ export function ContactsPage() {
   const { show } = useToast()
   // "Unassigned" = leads nobody has taken yet (e.g. new Facebook/WhatsApp leads); first to call or assign gets it.
   const [view, setView] = useState<ContactsTab>('all')
+  // The Flags tab lists flags rather than contacts. Kept in the address, so Back from a contact returns to it.
+  const [params, setParams] = useSearchParams()
+  const showFlags = params.get('tab') === 'flags'
+  const { total: waitingFlags } = useFlagRequestsList({ status: 'waiting' })
   // Staff with admin power see every contact in the business on every tab, not just their own.
   const isAdmin = useAuthStore((st) => st.isAdmin)
   // The same Filters popup as a pipeline's leads list, plus Pipeline.
@@ -93,6 +99,7 @@ export function ContactsPage() {
   function switchView(next: ContactsTab) {
     setView(next)
     setSearch('')
+    setParams({}, { replace: true })
   }
 
   const { data: pipelines = [] } = useMyLeadCampaigns()
@@ -157,7 +164,7 @@ export function ContactsPage() {
       <div className="space-y-4 p-4">
         {isAdmin && <ImportExportButtons />}
         {/* One row; on a phone it swipes sideways — fade + arrows show there's more. */}
-        <SwipeRow activeKey={view} ariaLabel="Contact views" className="flex w-fit max-w-full gap-0.5 rounded-lg border border-[var(--border)] p-0.5">
+        <SwipeRow activeKey={showFlags ? 'flags' : view} ariaLabel="Contact views" className="flex w-fit max-w-full gap-0.5 rounded-lg border border-[var(--border)] p-0.5">
           {CONTACT_TABS.map(({ value: v, label }) => {
             const n = counts?.[v]
             // Unassigned and Overdue get a coloured count when there are any; the rest a plain one.
@@ -167,10 +174,10 @@ export function ContactsPage() {
                 key={v}
                 type="button"
                 role="tab"
-                aria-selected={view === v}
+                aria-selected={!showFlags && view === v}
                 onClick={() => switchView(v)}
                 className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[11.5px] font-medium sm:px-2.5 sm:text-[12px] ${
-                  view === v ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
+                  !showFlags && view === v ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
                 }`}
               >
                 {label}
@@ -181,7 +188,7 @@ export function ContactsPage() {
                         ? v === 'overdue'
                           ? 'bg-[var(--error)] text-white'
                           : 'bg-[var(--warning)] text-white'
-                        : view === v
+                        : !showFlags && view === v
                           ? 'bg-white/25 text-white'
                           : 'bg-[var(--surface-hover)] text-[var(--text-h)]'
                     }`}
@@ -192,7 +199,23 @@ export function ContactsPage() {
               </button>
             )
           })}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={showFlags}
+            onClick={() => setParams({ tab: 'flags' }, { replace: true })}
+            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[11.5px] font-medium sm:px-2.5 sm:text-[12px] ${
+              showFlags ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
+            }`}
+          >
+            Flags
+            {waitingFlags > 0 && <span className="rounded-full bg-[var(--warning)] px-1.5 text-[10px] font-semibold tabular-nums text-white">{waitingFlags}</span>}
+          </button>
         </SwipeRow>
+        {showFlags ? (
+          <FlagRequestList />
+        ) : (
+          <>
         <p className="text-[11px] text-[var(--text-muted)]">{isAdmin && view === 'all' ? 'All contacts in the business (you have admin access).' : TAB_HINTS[view]}</p>
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -303,6 +326,8 @@ export function ContactsPage() {
         <InfiniteScrollFooter hasNextPage={Boolean(hasNextPage)} isFetchingNextPage={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
         {isAdmin && (
           <BulkActionBar leadIds={[...selected.keys()]} group={groups.find((g) => g.id === panel.groupId) ?? null} onDone={() => setSelected(new Map())} />
+        )}
+          </>
         )}
       </div>
     </div>

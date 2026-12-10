@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
-import { Activity, KanbanSquare, ArrowUpRight, CalendarCheck, CalendarClock, Handshake, Inbox, ListChecks, ShieldCheck, MessageCircle, Phone, Repeat, Target, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { Activity, KanbanSquare, ArrowUpRight, CalendarCheck, CalendarClock, Flag, Handshake, Inbox, ListChecks, ShieldCheck, MessageCircle, Phone, Repeat, Target, Ticket, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { grantsAny, useAuthStore } from '@/store/useAuthStore'
 import { RaisedForYou } from './RaisedForYou'
+import { HomeFlags } from '@/features/flagRequests/HomeFlags'
 import { useChatUnreadTotal } from '@/features/teamChat/useTeamChat'
 import { useMyActivity, useOpenTaskCount, useRenewalsDueCount, useTicketSummary, useTodayFollowupCount, useTodayMeetingCount } from '@/api/queries'
 import { toDay } from '@/features/performance/performanceUtils'
@@ -27,6 +28,7 @@ const SECTIONS: { title: string; tiles: Tile[] }[] = [
     tiles: [
       { to: '/contacts', label: 'Contacts', hint: 'Your leads and clients', icon: Users, color: '#db2777', feature: 'leads' },
       { to: '/followups', label: 'Follow-ups', hint: 'Calls and reminders due', icon: CalendarClock, color: KIND_COLOR.followup, feature: 'followups' },
+      { to: '/contacts?tab=flags', label: 'Flags', hint: 'Customers to talk to, and the answers', icon: Flag, color: '#d97706', feature: 'leads' },
       { to: '/meetings', label: 'Meetings', hint: 'Scheduled, completed and rescheduled', icon: CalendarCheck, color: KIND_COLOR.meeting, feature: 'meetings' },
       { to: '/tasks', label: 'Tasks', hint: 'What you need to do next', icon: ListChecks, color: KIND_COLOR.task, feature: 'tasks' },
       { to: '/call-logs', label: 'Call Logs', hint: 'Calls you’ve made and received', icon: Phone, color: KIND_COLOR.call, feature: 'call_logs' },
@@ -155,6 +157,9 @@ export function HomePage() {
             ))}
           </div>
         </section>
+
+        {/* Flags waiting for an answer, ahead of the menu. */}
+        {canAccess('leads') && <HomeFlags />}
 
         {sections.map((section) => (
           <section key={section.title} aria-label={section.title} className="flex flex-col gap-3">
