@@ -81,6 +81,19 @@ export interface SendableTemplate {
   id: string
   name: string
   body: string
+  /** The {{…}} slots in the body, each needing a value at send time. */
+  variables?: string[]
+  /** The file the template needs on every send; 'unknown' = templates must be synced first. */
+  mediaHeader?: 'image' | 'video' | 'document' | 'unknown' | null
+  headerText?: string
+  /** Our copy of the file used when it was created in the CRM. */
+  headerMediaUrl?: string
+  footerText?: string
+}
+
+export interface TemplateSendExtras {
+  variables?: string[]
+  headerMedia?: { url: string; fileName?: string }
 }
 
 export interface ConnectionStatus {
@@ -113,11 +126,11 @@ export async function sendMessage(conversationId: string, text: string): Promise
   })
 }
 
-export async function sendTemplateMessage(conversationId: string, templateId: string): Promise<ConversationMessage> {
+export async function sendTemplateMessage(conversationId: string, templateId: string, extras: TemplateSendExtras = {}): Promise<ConversationMessage> {
   return apiRequest<ConversationMessage>(`/inbox/conversations/${conversationId}/template-messages`, {
     method: 'POST',
     headers: authHeaders(),
-    body: JSON.stringify({ businessId: getActiveBusinessId(), templateId }),
+    body: JSON.stringify({ businessId: getActiveBusinessId(), templateId, ...extras }),
   })
 }
 

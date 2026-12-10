@@ -214,8 +214,9 @@ export function ConversationPage() {
         onSendQuickReply={(quickReplyId) =>
           guardSend(() => sendQuickReply.mutate({ conversationId: conversation.id, quickReplyId }, { onError: (err) => reportFailure('Failed to send quick reply', err) }))
         }
-        onSendTemplate={(templateId) =>
-          guardSend(() => sendTemplate.mutate({ conversationId: conversation.id, templateId }, { onError: (err) => reportFailure('Failed to send template', err) }))
+        contact={{ name: conversation.contactName, phone: conversation.contactPhone }}
+        onSendTemplate={(templateId, extras) =>
+          guardSend(() => sendTemplate.mutate({ conversationId: conversation.id, templateId, extras }, { onError: (err) => reportFailure('Failed to send template', err) }))
         }
       />
       )}

@@ -41,8 +41,8 @@ export function useSendMessage() {
 export function useSendTemplateMessage() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ conversationId, templateId }: { conversationId: string; templateId: string }) =>
-      inboxApi.sendTemplateMessage(conversationId, templateId),
+    mutationFn: ({ conversationId, templateId, extras }: { conversationId: string; templateId: string; extras?: inboxApi.TemplateSendExtras }) =>
+      inboxApi.sendTemplateMessage(conversationId, templateId, extras),
     onSuccess: (_data, { conversationId }) => {
       queryClient.invalidateQueries({ queryKey: ['messages', conversationId] })
       queryClient.invalidateQueries({ queryKey: ['conversations'] })
