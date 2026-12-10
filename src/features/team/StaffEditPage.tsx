@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/apiClient'
 import { useAuthStore } from '@/store/useAuthStore'
 import type { TeamMember, TeamRole } from '@/api/teamApi'
 import { ReassignLeadsDialog } from './ReassignLeadsDialog'
+import { StaffPipelines } from './StaffPipelines'
 import { AccessChoice, PasswordInput, SaveBar, Section, TeamHeader, ToggleRow } from './teamParts'
 import { useRoles, useSetStaffAvailability, useTeam, useUpdateStaff } from './teamQueries'
 import { EMAIL_PATTERN, MIN_PASSWORD, SELECT_CLASSES, errorText, staffName } from './teamUtils'
@@ -97,6 +98,16 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
   const changeCount = Object.values(changed).filter(Boolean).length
   const valid = !passwordError && !(changed.name && nameError) && !(changed.email && emailError)
   const done = () => navigate('/admin/staff')
+  // Why no pipeline can send them a lead right now, judged on what is saved.
+  const pipelinesBlocked = !saved.active
+    ? 'This account is inactive, so no pipeline sends new leads.'
+    : !saved.leads
+      ? receivesLeads
+        ? 'Tap Save changes first, then choose pipelines.'
+        : 'Turn on “Gets new leads” to choose pipelines.'
+      : member.on_leave
+        ? 'On leave, so no pipeline sends new leads.'
+        : null
 
   // Saved in order: profile, then "Gets new leads" (its own endpoint), then the account status last:
   // deactivating someone with open leads is refused until the leads are moved, and that mustn't lose the rest.
@@ -244,6 +255,7 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                 />
                 <ToggleRow title="Gets new leads" text="Off = no new leads in any pipeline. The person isn’t told." checked={receivesLeads} onChange={setReceivesLeads} />
               </div>
+              <StaffPipelines staffId={member.user_id} blocked={pipelinesBlocked} />
             </Section>
           </div>
         </div>

@@ -12,6 +12,8 @@ export interface Pipeline {
   name: string
   manager_id: string | null
   agent_ids: string[]
+  /** Admin only: staff on this pipeline who are switched off for new leads here. */
+  disabled_agent_ids?: string[]
   distribution_mode: DistributionMode
   priority: PipelinePriority
   lead_count: number
@@ -24,6 +26,10 @@ export interface Pipeline {
 export interface PipelineAgent {
   agent_id: string
   agent_name: string | null
+  /** false = not on the pipeline, listed because they still hold leads in it. */
+  is_member?: boolean
+  /** Deactivated account, listed because they still hold leads here. */
+  is_inactive?: boolean
   total: number
   /** This person's leads still in New. */
   uncontacted?: number
@@ -32,6 +38,9 @@ export interface PipelineAgent {
   pipeline_enabled?: boolean
   on_leave?: boolean
   receives_leads?: boolean
+  /** When receives_leads is false: who stopped it and when (null if not recorded). */
+  leads_off_by?: string | null
+  leads_off_at?: string | null
 }
 
 export interface PipelineInput {
@@ -64,8 +73,15 @@ export const createPipeline = (input: PipelineInput) => send<Pipeline>('/crm/lea
 export const updatePipeline = (id: string, patch: Partial<PipelineInput>) => send<Pipeline>('/crm/lead-campaigns/update', 'PUT', { id, ...fields(patch) })
 
 export const fetchPipelineAgents = (id: string) =>
-  send<PipelineAgent[]>('/crm/lead-campaigns/agent-distribution', 'POST', { business_id: businessId(), lead_campaign_id: id })
+  send<PipelineAgent[]>('/crm/lead-campaigns/agent-distribution', 'POST', { business_id: businessId(), lead_campaign_id: id, include_removed: true })
 
-/** Stops or restarts new leads for one person in this pipeline only. Leads they hold stay with them. */
-export const setPipelineAgentEnabled = (pipelineId: string, userId: string, enabled: boolean) =>
-  send<unknown>('/crm/lead-campaigns/agent-enabled', 'PUT', { lead_campaign_id: pipelineId, user_id: userId, enabled })
+/** Every pipeline of the business, with who is on each. */
+export const fetchPipelines = () =>
+  apiRequest<Pipeline[]>(`/crm/lead-campaigns/get-list?${new URLSearchParams({ business_id: businessId() })}`, { headers: crmSessionAuthHeaders() })
+
+/**
+ * Stops or restarts new leads for one person in this pipeline only. Leads they hold stay with them.
+ * `onlyThisPipeline`: for someone stopped in their profile, lift that and keep their other pipelines off.
+ */
+export const setPipelineAgentEnabled = (pipelineId: string, userId: string, enabled: boolean, onlyThisPipeline?: boolean) =>
+  send<unknown>('/crm/lead-campaigns/agent-enabled', 'PUT', { lead_campaign_id: pipelineId, user_id: userId, enabled, only_this_pipeline: onlyThisPipeline })
