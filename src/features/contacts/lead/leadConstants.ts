@@ -4,13 +4,14 @@ import type { DealStatus } from '@/api/crmApi'
 
 export type LeadFormKind = 'task' | 'followup' | 'meeting' | 'deal' | 'payment' | 'paylink'
 
-export type LeadTab = 'overview' | 'timeline' | 'calls' | 'followup' | 'tasks' | 'meeting' | 'deal' | 'payment' | 'automations' | 'ai-calls'
+export type LeadTab = 'overview' | 'flags' | 'timeline' | 'calls' | 'followup' | 'tasks' | 'meeting' | 'deal' | 'payment' | 'automations' | 'ai-calls'
 
-/** Same order and names as orm-whatsapp's contact page. AI Calls is shown only to roles with AI calling. */
-export const LEAD_TABS: LeadTab[] = ['overview', 'timeline', 'calls', 'followup', 'tasks', 'meeting', 'deal', 'payment', 'automations', 'ai-calls']
+/** Tab order on the contact page. AI Calls is shown only to roles with AI calling. */
+export const LEAD_TABS: LeadTab[] = ['overview', 'timeline', 'calls', 'followup', 'meeting', 'flags', 'tasks', 'deal', 'payment', 'automations', 'ai-calls']
 
 export const LEAD_TAB_LABEL: Record<LeadTab, string> = {
   overview: 'Overview',
+  flags: 'Flags',
   timeline: 'Activity',
   calls: 'Call Log',
   followup: 'Followup',

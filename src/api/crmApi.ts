@@ -89,6 +89,8 @@ export interface CrmLead {
   feature_requirement: boolean
   special_meeting: boolean
   premium_client: boolean
+  /** The lead's one call flag (a LeadFlag id). */
+  flag_id?: string | null
   flag_note: string | null
   flag_note_updated_at: string | null
   created_at: string

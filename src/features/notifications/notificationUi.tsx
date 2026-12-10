@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useAuthStore } from '@/store/useAuthStore'
-import { ArrowRightLeft, Bell, CalendarClock, CalendarDays, LifeBuoy, ListChecks, MessageSquare, RefreshCw } from 'lucide-react'
+import { ArrowRightLeft, Bell, CalendarClock, CalendarDays, Flag, LifeBuoy, ListChecks, MessageSquare, RefreshCw } from 'lucide-react'
 import { formatDate } from '@/lib/dateFormat'
 
 const ENTITY_ICONS: Record<string, ReactNode> = {
@@ -14,6 +14,7 @@ const ENTITY_ICONS: Record<string, ReactNode> = {
   subscription: <RefreshCw size={15} />,
   chat: <MessageSquare size={15} />,
   lead: <ArrowRightLeft size={15} />,
+  flag_request: <Flag size={15} />,
 }
 
 export const notificationIcon = (entityType: string): ReactNode => ENTITY_ICONS[entityType] ?? <Bell size={15} />
@@ -38,6 +39,8 @@ export function notificationRoute(entityType: string, entityId?: string | null):
     case 'payment_link':
       // "A customer says they paid": only admins have a screen to check it on here.
       return useAuthStore.getState().isAdmin ? '/admin/collect?filter=submitted' : null
+    case 'flag_request':
+      return '/contacts?tab=flags'
     case 'lead':
       return entityId ? `/contacts/${entityId}` : '/contacts'
     case 'chat':

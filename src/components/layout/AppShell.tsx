@@ -14,6 +14,7 @@ import { APP_VERSION } from '@/config/appVersion'
 import { startDeviceCallSync } from '@/features/callLogs/deviceCallSync'
 import { useUnreadNotificationCount } from '@/api/queries'
 import { usePushNotifications } from '@/features/notifications/usePushNotifications'
+import { NotificationPopups } from '@/features/notifications/NotificationPopups'
 import { LeaveToggle } from '@/features/leave/LeaveToggle'
 
 // feature = the role-grid feature(s) an item needs (same names as orm-whatsapp's sidebar). A staff role allowed nothing
@@ -196,6 +197,7 @@ export function AppShell() {
           </div>
         </header>
         <RouteFetchBar />
+        <NotificationPopups />
         <PlanBanner />
 
         <main className="min-h-0 flex-1 overflow-hidden">

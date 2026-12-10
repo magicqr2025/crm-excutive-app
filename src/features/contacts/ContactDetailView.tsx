@@ -4,7 +4,7 @@ import { Send, X } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Input } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
-import { useAuthStore, useCan } from '@/store/useAuthStore'
+import { useAuthStore, useCan, useIsAdminOrManager } from '@/store/useAuthStore'
 import {
   useCallLogsForLead,
   useContactActiveFollowups,
@@ -25,6 +25,9 @@ import { DispositionForm } from '@/features/calling/DispositionForm'
 import { FollowupCallForm } from '@/features/followups/FollowupCallForm'
 import { STATUS_LABEL, STATUS_TONE, formatDate, formatTime } from '@/lib/followupFormat'
 import { LeadHero } from './lead/LeadHero'
+import { LeadFlagsTab } from '@/features/flagRequests/LeadFlagsTab'
+import { useFlagRequestsList } from '@/features/flagRequests/useFlagRequests'
+import { SendFlagDialog } from '@/features/flagRequests/FlagDialogs'
 import { LeadInfoTiles, QuickAddRow } from './lead/LeadQuickBar'
 import { LeadTabBar } from './lead/LeadTabBar'
 import { LEAD_TABS, type LeadFormKind, type LeadTab } from './lead/leadConstants'
@@ -98,6 +101,8 @@ export function ContactDetailView({
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const isAdmin = useAuthStore((s) => s.isAdmin)
   const [refunding, setRefunding] = useState(false)
+  const seesAll = useIsAdminOrManager()
+  const [sendingFlag, setSendingFlag] = useState(false)
   const [correcting, setCorrecting] = useState<CrmPayment | null>(null)
   const { startCall, assignToMe, isClaiming } = useCallLead()
 
@@ -115,8 +120,11 @@ export function ContactDetailView({
   const { data: followups = [] } = useContactActiveFollowups(contactId)
   const { data: tasks = [], isLoading: loadingTasks } = useContactTasks(contactId)
   const updateLead = useUpdateLead()
+  // For the Flags tab's count: this lead's flags still waiting for an answer.
+  const { total: waitingFlags } = useFlagRequestsList({ status: 'waiting', leadId: leadId ?? undefined }, Boolean(leadId))
 
-  const tabs = LEAD_TABS.filter((t) => t !== 'ai-calls' || (canAiCalls && Boolean(leadId)))
+  // Flags and AI Calls belong to a lead; a contact without one has neither.
+  const tabs = LEAD_TABS.filter((t) => (t !== 'ai-calls' || (canAiCalls && Boolean(leadId))) && (t !== 'flags' || Boolean(leadId)))
   const [tabChoice, setTab] = useState<LeadTab>(initialTab)
   const tab = tabs.includes(tabChoice) ? tabChoice : 'overview'
   const [form, setForm] = useState<LeadFormKind | null>(null)
@@ -223,6 +231,7 @@ export function ContactDetailView({
               altPhone={lead?.contact_alt_phone}
               onEdit={canEditDetails ? () => setContactSheet('details') : undefined}
               onAltNumber={canChangeAlt ? () => setContactSheet('alt') : undefined}
+              onSendFlag={seesAll && lead?.assign_to_staff_id ? () => setSendingFlag(true) : undefined}
               unsubscribed={Boolean(lead?.contact_opted_out_at)}
               stage={stageName}
               status={lead?.lead_status}
@@ -284,7 +293,7 @@ export function ContactDetailView({
               tabs={tabs}
               value={tab}
               onChange={setTab}
-              counts={{ calls: totals.calls, followup: totals.openFollowups, tasks: openTasks, meeting: totals.meetings, deal: totals.deals, payment: payments.length }}
+              counts={{ flags: waitingFlags, calls: totals.calls, followup: totals.openFollowups, tasks: openTasks, meeting: totals.meetings, deal: totals.deals, payment: payments.length }}
               // Money still owed: the one thing the old stat tiles showed that a count can't.
               alerts={totals.balance > 0 ? { payment: `${formatRupees(totals.balance)} due` } : undefined}
             />
@@ -326,6 +335,7 @@ export function ContactDetailView({
                   loading={loadingCalls && loadingDeals}
                 />
               )}
+              {tab === 'flags' && (lead ? <LeadFlagsTab key={`flags-${lead.id}`} lead={lead} /> : null)}
               {tab === 'timeline' &&
                 (lead ? (
                   <LeadHistoryPanel key={`history-${lead.id}`} lead={lead} showAbout={false} />
@@ -386,6 +396,7 @@ export function ContactDetailView({
         </div>
       )}
 
+      {lead && sendingFlag && <SendFlagDialog lead={lead} onClose={() => setSendingFlag(false)} />}
       {lead && contactSheet === 'details' && <EditContactSheet lead={lead} onClose={() => setContactSheet(null)} />}
       {lead && contactSheet === 'alt' && <AltNumberSheet lead={lead} onClose={() => setContactSheet(null)} />}
       <AddFollowupDialog open={form === 'followup'} onClose={() => setForm(null)} contactId={contactId} />
