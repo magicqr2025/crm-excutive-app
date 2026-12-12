@@ -1,35 +1,28 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Ban, Bot, Check, CheckCheck, ChevronDown, CornerDownLeft, Inbox as InboxIcon, Megaphone, MessageCirclePlus, MessagesSquare, Search } from 'lucide-react'
+import { AlertCircle, Ban, Bot, Check, CheckCheck, CornerDownLeft, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
-import { Dialog } from '@/components/ui/Dialog'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { useToast } from '@/components/ui/useToast'
 import { cn } from '@/lib/utils'
-import { useCampaignLeadsPage, useMyLeadCampaigns, useStaffList } from '@/api/queries'
-import type { CrmLead, CrmMyLeadCampaign } from '@/api/crmApi'
+import { useAllLeads, useCampaignLeadsPage, useMyLeadCampaigns, useStaffList } from '@/api/queries'
+import type { CrmLead } from '@/api/crmApi'
 import type { Conversation } from '@/api/inboxApi'
 import { aiBadge } from './aiChat'
 import { formatListTime } from './inboxFormat'
+import { InboxFilterDialog } from './InboxFilterDialog'
+import { countInboxFilters, EMPTY_INBOX_FILTERS, matchesInboxFilters, readInboxFilters, writeInboxFilters, type InboxFilters } from './inboxFilters'
 import { useConversations, useStartConversation } from './useInbox'
 
-type Filter = 'all' | 'unread' | 'awaiting'
-type PanelTab = 'inbox' | 'pipeline'
-
-const PANEL_TABS: { value: PanelTab; label: string; icon: typeof InboxIcon }[] = [
-  { value: 'inbox', label: 'Inbox', icon: InboxIcon },
-  { value: 'pipeline', label: 'Pipeline', icon: Megaphone },
-]
-
+type Filter = 'all' | 'unread' | 'open'
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'unread', label: 'Unread' },
-  { value: 'awaiting', label: 'Awaiting reply' },
+  { value: 'open', label: '24h open' },
 ]
 
-// Remembers the last pipeline between visits.
 /** Chat-list preview for a last message that has no text of its own. */
 const EMPTY_PREVIEW: Record<string, string> = {
   image: '📷 Photo',
@@ -40,25 +33,9 @@ const EMPTY_PREVIEW: Record<string, string> = {
   unsupported: 'Unsupported message',
 }
 
-const PIPELINE_KEY = 'exec_inbox_pipeline'
-const TAB_KEY = 'exec_inbox_tab'
-
-function readStored(key: string): string | null {
-  try {
-    return localStorage.getItem(key)
-  } catch {
-    return null
-  }
-}
-function writeStored(key: string, value: string) {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // Storage unavailable — the choice just isn't remembered.
-  }
-}
-
 // The customer wrote last and nobody has answered yet.
+// WhatsApp's 24-hour reply window is still open.
+const windowOpen = (c: Conversation, now: number) => (c.sessionExpiresAt ? new Date(c.sessionExpiresAt).getTime() > now : false)
 const isAwaiting = (c: Conversation) => c.lastMessage?.direction === 'in'
 const byLatest = (a: Conversation, b: Conversation) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
 
@@ -182,104 +159,8 @@ function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean;
   )
 }
 
-/**
- * Pipeline chooser: a button that looks like the rest of the page, opening a sheet (bottom on a phone,
- * centred card on desktop) with a search once the list is long. Replaces the browser's native <select>,
- * whose drop-down can't be styled and spilled past the phone frame.
- */
-function PipelinePicker({ pipelines, value, onChange }: { pipelines: CrmMyLeadCampaign[]; value: CrmMyLeadCampaign | null; onChange: (id: string) => void }) {
-  const [open, setOpen] = useState(false)
-  const [query, setQuery] = useState('')
-  const q = query.trim().toLowerCase()
-  const shown = q ? pipelines.filter((p) => p.name.toLowerCase().includes(q)) : pipelines
-
-  function close() {
-    setOpen(false)
-    setQuery('')
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        disabled={pipelines.length === 0}
-        aria-haspopup="dialog"
-        className="flex h-12 w-full items-center gap-3 rounded-2xl bg-[var(--surface)] pl-2 pr-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-shadow hover:ring-[var(--accent-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:opacity-60"
-      >
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-          <Megaphone size={15} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">Pipeline</span>
-          <span className="block truncate text-[14px] font-semibold leading-tight text-[var(--text-h)]">{value?.name ?? 'No pipelines yet'}</span>
-        </span>
-        {value && <span className="shrink-0 font-mono-num text-[11.5px] text-[var(--text-muted)]">{value.lead_count} leads</span>}
-        <ChevronDown size={17} className="shrink-0 text-[var(--text-muted)]" />
-      </button>
-
-      <Dialog open={open} onClose={close} variant="sheet">
-        <Dialog.Header>
-          <Dialog.Title>Choose a pipeline</Dialog.Title>
-          <Dialog.CloseButton onClose={close} />
-        </Dialog.Header>
-        {pipelines.length > 6 && (
-          <div className="border-b border-[var(--border)] px-4 py-3">
-            <label className="relative block">
-              <span className="sr-only">Search pipelines</span>
-              <Search size={16} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search pipelines"
-                className="h-11 w-full rounded-xl border border-[var(--border)] bg-[var(--bg)] pl-9 pr-3 text-[14px] text-[var(--text-h)] outline-none focus:border-[var(--accent)] focus:ring-4 focus:ring-[var(--accent-bg)]"
-              />
-            </label>
-          </div>
-        )}
-        <div role="listbox" aria-label="Pipelines" className="flex-1 overflow-y-auto p-2">
-          {shown.length === 0 ? (
-            <p className="px-3 py-6 text-center text-[13px] text-[var(--text-muted)]">No pipeline matches “{query}”.</p>
-          ) : (
-            shown.map((p) => {
-              const on = p.id === value?.id
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="option"
-                  aria-selected={on}
-                  onClick={() => {
-                    onChange(p.id)
-                    close()
-                  }}
-                  className={cn(
-                    'flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left transition-colors',
-                    on ? 'bg-[var(--accent-bg)]' : 'hover:bg-[var(--surface-hover)]',
-                  )}
-                >
-                  <span className={cn('min-w-0 flex-1 truncate text-[14px]', on ? 'font-bold text-[var(--accent-strong)]' : 'font-medium text-[var(--text-h)]')}>{p.name}</span>
-                  <span className="shrink-0 font-mono-num text-[11.5px] text-[var(--text-muted)]">{p.lead_count}</span>
-                  <span
-                    className={cn(
-                      'flex h-5 w-5 shrink-0 items-center justify-center rounded-full',
-                      on ? 'bg-[var(--accent)] text-[var(--ink)]' : 'ring-1 ring-[var(--border)]',
-                    )}
-                  >
-                    {on && <Check size={12} strokeWidth={3} />}
-                  </span>
-                </button>
-              )
-            })
-          )}
-        </div>
-      </Dialog>
-    </>
-  )
-}
-
 /** An empty or error list: an icon, one line on what is going on, and what to do next. */
-function ListNote({ icon: Icon, title, hint, tone = 'muted' }: { icon: typeof InboxIcon; title: string; hint?: string; tone?: 'muted' | 'error' }) {
+function ListNote({ icon: Icon, title, hint, tone = 'muted', action }: { icon: typeof InboxIcon; title: string; hint?: string; tone?: 'muted' | 'error'; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
       <span className={cn('flex h-12 w-12 items-center justify-center rounded-2xl', tone === 'error' ? 'bg-[var(--error-bg)] text-[var(--error)]' : 'bg-[var(--accent-bg)] text-[var(--accent-strong)]')}>
@@ -287,6 +168,7 @@ function ListNote({ icon: Icon, title, hint, tone = 'muted' }: { icon: typeof In
       </span>
       <p className="text-[14px] font-semibold text-[var(--text-h)]">{title}</p>
       {hint && <p className="max-w-xs text-[12.5px] text-[var(--text-muted)]">{hint}</p>}
+      {action}
     </div>
   )
 }
@@ -296,8 +178,14 @@ export function InboxPage() {
   const { show } = useToast()
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState<Filter>('all')
-  const [panelTab, setPanelTabState] = useState<PanelTab>(() => (readStored(TAB_KEY) === 'pipeline' ? 'pipeline' : 'inbox'))
-  const [pipelineChoice, setPipelineChoice] = useState<string | null>(() => readStored(PIPELINE_KEY))
+  const [filters, setFiltersState] = useState<InboxFilters>(readInboxFilters)
+  const [filterOpen, setFilterOpen] = useState(false)
+  // The 24h-window filter compares against this; refreshed each minute.
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(t)
+  }, [])
 
   const { data: allConversations = [], isLoading, isError } = useConversations(search || undefined)
   // Anyone with the admin role sees every chat, so each row says whose it is.
@@ -311,18 +199,17 @@ export function InboxPage() {
   const conversations = useMemo(() => allConversations.filter((c) => c.lastMessage !== null), [allConversations])
 
   const { data: pipelines = [] } = useMyLeadCampaigns()
-  // A remembered pipeline that is gone (or not this user's) falls back to the first.
-  const pipeline = pipelines.find((p) => p.id === pipelineChoice) ?? pipelines[0] ?? null
+  // A remembered pipeline that is gone (or not this user's) is ignored.
+  const pipeline = pipelines.find((p) => p.id === filters.pipelineId) ?? null
   const leadsPage = useCampaignLeadsPage({ campaignId: pipeline?.id ?? '', staffId: '', anyStaff: true, scope: 'mine', search })
   const startConversation = useStartConversation()
+  // Lead status, product, flag and added-date filters read the chat contact's lead.
+  const { data: allLeads = [] } = useAllLeads()
+  const leadByContact = useMemo(() => new Map(allLeads.map((l) => [l.contact_id, l])), [allLeads])
 
-  function setPanelTab(tab: PanelTab) {
-    setPanelTabState(tab)
-    writeStored(TAB_KEY, tab)
-  }
-  function choosePipeline(id: string) {
-    setPipelineChoice(id)
-    writeStored(PIPELINE_KEY, id)
+  function setFilters(next: InboxFilters) {
+    setFiltersState(next)
+    writeInboxFilters(next)
   }
   function openLead(contactId: string) {
     startConversation.mutate(contactId, {
@@ -331,59 +218,59 @@ export function InboxPage() {
     })
   }
 
-  // Pipeline view: this pipeline's chats first, then its leads nobody has chatted with yet.
-  const pipelineView = useMemo(() => {
-    if (!pipeline) return { chats: [] as Conversation[], noChat: [] as CrmLead[] }
-    const chats = conversations.filter((c) => c.leadCampaignNames?.includes(pipeline.name)).sort(byLatest)
-    const chatted = new Set(allConversations.filter((c) => c.lastMessage !== null).map((c) => c.contactId))
-    return { chats, noChat: leadsPage.items.filter((l) => !chatted.has(l.contact_id)) }
-  }, [pipeline, conversations, allConversations, leadsPage.items])
+  // Chats that pass the filter dialog (the chips below narrow them further).
+  const shownChats = useMemo(() => {
+    return conversations
+      .filter((c) => (pipeline ? c.leadCampaignNames?.includes(pipeline.name) : true) && matchesInboxFilters(c, filters, c.contactId ? leadByContact.get(c.contactId) : undefined, now))
+      .sort(byLatest)
+  }, [conversations, pipeline, filters, now, leadByContact])
+  // Leads of the chosen pipeline nobody has chatted with yet. Any other filter is about chats, so it hides them.
+  const noChatLeads = useMemo(() => {
+    if (!pipeline || filter !== 'all' || countInboxFilters({ ...filters, pipelineId: null }) > 0) return [] as CrmLead[]
+    const chatted = new Set(conversations.map((c) => c.contactId))
+    return leadsPage.items.filter((l) => !chatted.has(l.contact_id))
+  }, [pipeline, filter, filters, conversations, leadsPage.items])
 
-  const shownChats = panelTab === 'pipeline' ? pipelineView.chats : [...conversations].sort(byLatest)
   const counts = useMemo(
     () => ({
       all: shownChats.length,
       unread: shownChats.filter((c) => c.unreadCount > 0).length,
-      awaiting: shownChats.filter(isAwaiting).length,
+      open: shownChats.filter((c) => windowOpen(c, now)).length,
     }),
-    [shownChats],
+    [shownChats, now],
   )
   const visible = useMemo(
-    () => shownChats.filter((c) => (filter === 'unread' ? c.unreadCount > 0 : filter === 'awaiting' ? isAwaiting(c) : true)),
-    [shownChats, filter],
+    () => shownChats.filter((c) => (filter === 'unread' ? c.unreadCount > 0 : filter === 'open' ? windowOpen(c, now) : true)),
+    [shownChats, filter, now],
   )
+  const activeFilters = countInboxFilters(filters)
   const agentFor = (c: Conversation) => (c.assignedAgentId && staffName.get(c.assignedAgentId)) || undefined
   const renderChat = (c: Conversation) => <ConversationRow key={c.id} conversation={c} agentName={agentFor(c)} onOpen={() => navigate(`/inbox/${c.id}`)} />
 
   return (
     <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-[var(--bg)]">
       <div className="shrink-0 space-y-3 px-3 pb-3 pt-3 sm:px-4">
-        {/* Inbox / Pipeline: a pill switch, the active side filled violet. */}
-        <div role="tablist" className="flex rounded-full bg-[var(--surface)] p-1 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-          {PANEL_TABS.map((t) => (
-            <button
-              key={t.value}
-              type="button"
-              role="tab"
-              aria-selected={panelTab === t.value}
-              onClick={() => setPanelTab(t.value)}
-              className={cn(
-                'flex h-10 flex-1 items-center justify-center gap-2 rounded-full px-3 text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
-                panelTab === t.value
-                  ? 'bg-[var(--accent)] text-[var(--ink)] shadow-[0_8px_18px_-10px_var(--accent)]'
-                  : 'text-[var(--text-muted)] hover:text-[var(--text-h)]',
-              )}
-            >
-              <t.icon size={15} /> {t.label}
-            </button>
-          ))}
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <SearchBox value={search} onSubmit={setSearch} placeholder="Search name or number" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            aria-label={activeFilters > 0 ? `Filters, ${activeFilters} on` : 'Filters'}
+            className={cn(
+              'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+              activeFilters > 0 ? 'bg-[var(--accent)] text-[var(--ink)] ring-[var(--accent)]' : 'bg-[var(--surface)] text-[var(--text-muted)] ring-[var(--border)] hover:text-[var(--text-h)]',
+            )}
+          >
+            <SlidersHorizontal size={18} />
+            {activeFilters > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text-h)] px-1 font-mono-num text-[11px] font-bold text-[var(--surface)]">
+                {activeFilters}
+              </span>
+            )}
+          </button>
         </div>
-
-        {panelTab === 'pipeline' && (
-          <PipelinePicker pipelines={pipelines} value={pipeline} onChange={choosePipeline} />
-        )}
-
-        <SearchBox value={search} onSubmit={setSearch} placeholder="Search name or number" />
         {/* Filters: chips with their own count bubble; the chosen one is filled violet. */}
         <div className="scrollbar-thin -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4" role="tablist" aria-label="Filter chats">
           {FILTERS.map((f) => {
@@ -414,53 +301,63 @@ export function InboxPage() {
               </button>
             )
           })}
+          {activeFilters > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilters(EMPTY_INBOX_FILTERS)}
+              aria-label="Clear filters"
+              title="Clear filters"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--error)] ring-1 ring-[var(--border)] hover:bg-[var(--error-bg)]"
+            >
+              <X size={16} />
+            </button>
+          )}
         </div>
       </div>
+
+      <InboxFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} filters={filters} onApply={setFilters} />
 
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 sm:px-4">
         {isLoading ? (
           <PageLoader />
         ) : isError ? (
           <ListNote icon={AlertCircle} tone="error" title="Couldn't load your chats" hint="Check your connection, then pull down or reopen Inbox to try again." />
-        ) : panelTab === 'pipeline' ? (
-          !pipeline ? (
-            <ListNote icon={Megaphone} title="You aren't on any pipeline yet" hint="Ask your admin to add you to a pipeline." />
-          ) : visible.length === 0 && (filter !== 'all' || pipelineView.noChat.length === 0) ? (
-            leadsPage.isLoading ? (
-              <PageLoader />
-            ) : (
-              <ListNote
-                icon={search ? Search : MessagesSquare}
-                title={search ? `No one in “${pipeline.name}” matches “${search}”` : `No chats in “${pipeline.name}”`}
-              />
-            )
-          ) : (
-            <div className="flex flex-col gap-2">
-              {visible.map(renderChat)}
-              {/* Filters are about chats, so with one on, leads who never chatted are left out. */}
-              {filter === 'all' && pipelineView.noChat.length > 0 && (
-                <>
-                  <p className="sticky top-0 z-[1] -mx-3 mt-2 bg-[var(--bg)]/95 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] backdrop-blur sm:-mx-4 sm:px-5">
-                    No chat yet · <span className="font-mono-num">{pipelineView.noChat.length}</span>
-                  </p>
-                  {pipelineView.noChat.map((lead) => (
-                    <LeadRow key={lead.id} lead={lead} disabled={startConversation.isPending} onOpen={() => openLead(lead.contact_id)} />
-                  ))}
-                </>
-              )}
-              <InfiniteScrollFooter hasNextPage={Boolean(leadsPage.hasNextPage)} isFetchingNextPage={leadsPage.isFetchingNextPage} onLoadMore={() => void leadsPage.fetchNextPage()} />
-            </div>
-          )
-        ) : visible.length === 0 ? (
-          search ? (
+        ) : visible.length === 0 && noChatLeads.length === 0 ? (
+          pipeline && leadsPage.isLoading ? (
+            <PageLoader />
+          ) : search ? (
             <ListNote icon={Search} title={`No chats match “${search}”`} hint="Try a name or the last digits of the number." />
+          ) : activeFilters > 0 ? (
+            <ListNote
+              icon={SlidersHorizontal}
+              title="No chats match these filters"
+              hint="Change them from Filters, or clear them."
+              action={
+                <button type="button" onClick={() => setFilters(EMPTY_INBOX_FILTERS)} className="mt-1 h-10 rounded-xl bg-[var(--accent)] px-4 text-[13.5px] font-semibold text-[var(--ink)]">
+                  Clear filters
+                </button>
+              }
+            />
           ) : filter !== 'all' ? (
-            <ListNote icon={CheckCheck} title={filter === 'unread' ? 'All caught up' : 'Nobody is waiting for a reply'} hint="Switch to All to see every chat." />
+            <ListNote icon={CheckCheck} title={filter === 'unread' ? 'All caught up' : 'No chat has its 24h window open'} hint="Switch to All to see every chat." />
           ) : (
             <ListNote icon={MessagesSquare} title="No chats yet" hint="Open one of your leads and tap Inbox to start a WhatsApp chat." />
           )
         ) : (
-          <div className="flex flex-col gap-2">{visible.map(renderChat)}</div>
+          <div className="flex flex-col gap-2">
+            {visible.map(renderChat)}
+            {noChatLeads.length > 0 && (
+              <>
+                <p className="sticky top-0 z-[1] -mx-3 mt-2 bg-[var(--bg)]/95 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] backdrop-blur sm:-mx-4 sm:px-5">
+                  No chat yet · <span className="font-mono-num">{noChatLeads.length}</span>
+                </p>
+                {noChatLeads.map((lead) => (
+                  <LeadRow key={lead.id} lead={lead} disabled={startConversation.isPending} onOpen={() => openLead(lead.contact_id)} />
+                ))}
+              </>
+            )}
+            {pipeline && <InfiniteScrollFooter hasNextPage={Boolean(leadsPage.hasNextPage)} isFetchingNextPage={leadsPage.isFetchingNextPage} onLoadMore={() => void leadsPage.fetchNextPage()} />}
+          </div>
         )}
       </div>
     </div>

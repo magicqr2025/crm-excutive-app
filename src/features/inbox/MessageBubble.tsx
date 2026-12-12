@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import { Bot, Check, CheckCheck, Copy, Download, ExternalLink, EyeOff, FileText, ImageOff, LayoutTemplate, MapPin, Music, Phone, SmilePlus, UserRound, Video } from 'lucide-react'
+import { Bot, Check, CheckCheck, Copy, Download, ExternalLink, EyeOff, FileText, ImageOff, LayoutTemplate, List, MapPin, Music, Phone, SmilePlus, UserRound, Video } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Dialog } from '@/components/ui/Dialog'
 import { useToast } from '@/components/ui/useToast'
 import type { ConversationMessage } from '@/api/inboxApi'
 import { formatClock } from './inboxFormat'
 import { useMessageMediaUrl, type MessageMediaState } from './useInbox'
 
-function StatusTick({ status, onFill = false }: { status: ConversationMessage['status']; onFill?: boolean }) {
-  if (status === 'failed') return <span className={cn('text-[11px] font-semibold', onFill ? 'rounded bg-white/90 px-1 text-[var(--error)]' : 'text-[var(--error)]')}>Failed</span>
-  if (status === 'read') return <CheckCheck size={14} className={onFill ? 'text-[#7dd3fc]' : 'text-[var(--info)]'} />
-  if (status === 'delivered') return <CheckCheck size={14} className={onFill ? 'text-white/75' : 'text-[var(--text-muted)]'} />
-  return <Check size={14} className={onFill ? 'text-white/75' : 'text-[var(--text-muted)]'} />
+function StatusTick({ status }: { status: ConversationMessage['status'] }) {
+  if (status === 'failed') return <span className={'text-[11px] font-semibold text-[var(--error)]'}>Failed</span>
+  if (status === 'read') return <CheckCheck size={14} className="text-[var(--info)]" />
+  if (status === 'delivered') return <CheckCheck size={14} className="text-[var(--text-muted)]" />
+  return <Check size={14} className="text-[var(--text-muted)]" />
 }
 
 /** Grey box in place of an image / video while it loads, or when the file can't be shown. */
@@ -179,15 +180,21 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
 
   // WhatsApp-style layout: a bubble that starts with an image / video / voice note / file has a thin
   // 4px frame around it; text sits close to the edge and the time tucks in at the end of the last line.
-  const isMedia = message.kind === 'image' || message.kind === 'video' || message.kind === 'audio' || message.kind === 'document'
+  // A template / interactive message can carry its image, video or file in the header.
+  const headerType = message.interactive?.header?.type
+  const hasHeaderMedia = (headerType === 'image' || headerType === 'video' || headerType === 'document') && !!message.mediaUrl
+  const mediaKind = hasHeaderMedia ? headerType : message.kind
+  const isMedia = mediaKind === 'image' || mediaKind === 'video' || mediaKind === 'audio' || mediaKind === 'document'
+  // Footer text and buttons sit under the body, so the time can't tuck into the text's last line.
+  const hasTrailing = Boolean(message.interactive?.footer?.text || message.interactive?.action)
   const showBody = Boolean(message.body) && !isCard
-  const filled = out && !isMedia && !isCard
+  const timeInline = showBody && !hasTrailing
   // An image with nothing under it carries its time on the picture itself.
-  const timeOnImage = message.kind === 'image' && !!mediaUrl && !showBody
+  const timeOnImage = mediaKind === 'image' && !!mediaUrl && !showBody && !hasTrailing && !message.interactive?.header?.text
   const meta = (className?: string) => (
     <span className={cn('inline-flex items-center gap-1 whitespace-nowrap text-[10.5px] leading-none', className)}>
       {formatClock(message.timestamp)}
-      {out && <StatusTick status={message.status} onFill={filled} />}
+      {out && <StatusTick status={message.status} />}
     </span>
   )
 
@@ -198,28 +205,26 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
           'relative rounded-[20px] text-[14.5px] shadow-[0_1px_2px_rgba(29,22,56,0.08)]',
           isMedia ? 'w-[280px] max-w-[82%] p-1' : 'max-w-[82%] px-3 py-2',
           hasReaction && 'mb-3',
-          filled
-            ? 'rounded-br-md bg-gradient-to-br from-[var(--accent)] to-[var(--accent-strong)] text-white dark:from-[#6d4cff] dark:to-[#4c32d9]'
-            : out
-              ? 'rounded-br-md bg-[var(--accent-bg)] text-[var(--text-h)] ring-1 ring-[var(--accent-border)]'
-              : 'rounded-bl-md bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]',
+          out
+            ? 'rounded-br-md bg-[var(--accent-bg)] text-[var(--text-h)] ring-1 ring-[var(--accent-border)]'
+            : 'rounded-bl-md bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]',
         )}
       >
         {out && message.sentByAi && (
-          <div className={cn('mb-1 flex items-center gap-1 text-[11px] font-semibold', filled ? 'text-white/80' : 'text-[var(--accent-strong)]')}>
+          <div className={'mb-1 flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-strong)]'}>
             <Bot size={12} />
             AI agent
           </div>
         )}
 
         {message.kind === 'template' && (
-          <div className={cn('mb-1 flex items-center gap-1 text-[11px] font-semibold', filled ? 'text-white/80' : 'text-[var(--accent-strong)]')}>
+          <div className={'mb-1 flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-strong)]'}>
             <LayoutTemplate size={12} />
             Template
           </div>
         )}
 
-        {message.kind === 'image' &&
+        {mediaKind === 'image' &&
           (mediaUrl ? (
             <div className="relative overflow-hidden rounded-xl">
               <img src={mediaUrl} alt="" className="block max-h-64 w-full object-cover" />
@@ -233,7 +238,7 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
             <MediaPlaceholder state={mediaState} label="Image" />
           ))}
 
-        {message.kind === 'video' &&
+        {mediaKind === 'video' &&
           (mediaUrl ? (
             <video src={mediaUrl} controls className="block max-h-64 w-full rounded-xl bg-black" />
           ) : (
@@ -249,7 +254,7 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
             </div>
           ))}
 
-        {message.kind === 'document' && (
+        {mediaKind === 'document' && (
           <a
             href={mediaUrl ?? undefined}
             download={message.mediaFilename ?? undefined}
@@ -287,17 +292,22 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
 
         {!timeOnImage && (
           <div className={cn(isMedia && 'px-1.5 pb-0.5 pt-1')}>
+            {message.interactive?.header?.text && <p className="mb-1 whitespace-pre-wrap break-words font-semibold leading-[1.35]">{message.interactive.header.text}</p>}
             {showBody && (
               <p className="whitespace-pre-wrap break-words leading-[1.4]">
                 {message.body}
                 {/* Hidden copy of the time reserves room at the end of the last line for the real one. */}
-                {meta('invisible ml-2 align-bottom')}
+                {timeInline && meta('invisible ml-2 align-bottom')}
               </p>
             )}
-            {showBody ? (
-              meta(cn('absolute bottom-1.5 right-3', filled ? 'text-white/75' : 'text-[var(--text-muted)]'))
+            {message.interactive?.footer?.text && (
+              <p className={'mt-1 whitespace-pre-wrap break-words text-[12px] text-[var(--text-muted)]'}>{message.interactive.footer.text}</p>
+            )}
+            {message.interactive && <InteractiveActions interactive={message.interactive} />}
+            {timeInline ? (
+              meta('absolute bottom-1.5 right-3 text-[var(--text-muted)]')
             ) : (
-              <div className={cn('mt-0.5 flex justify-end', filled ? 'text-white/75' : 'text-[var(--text-muted)]', message.kind === 'unsupported' && '-mt-3')}>{meta()}</div>
+              <div className={cn('mt-0.5 flex justify-end text-[var(--text-muted)]', message.kind === 'unsupported' && '-mt-3', hasTrailing && 'mt-1')}>{meta()}</div>
             )}
           </div>
         )}
@@ -319,5 +329,90 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
 
       {onReact && <ReactionPicker current={message.staffReaction ?? null} onPick={onReact} />}
     </div>
+  )
+}
+
+// The buttons WhatsApp draws under an interactive / template message: a link button, up to three
+// reply buttons, or the opener of a list. A list opener shows the menu that was sent (read-only:
+// only the customer can pick from it, on WhatsApp).
+function InteractiveActions({ interactive }: { interactive: NonNullable<ConversationMessage['interactive']> }) {
+  const [menuOpen, setMenuOpen] = useState(false)
+  const action = interactive.action
+  const rows: { key: string; label: string; icon?: 'link' | 'list'; href?: string }[] = []
+  if (action?.parameters?.display_text) {
+    rows.push({ key: 'cta', label: action.parameters.display_text, icon: 'link', href: action.parameters.url })
+  } else if (action?.buttons?.length) {
+    action.buttons.forEach((b, i) => rows.push({ key: `b${i}`, label: b.reply?.title ?? '' }))
+  } else if (action?.button) {
+    rows.push({ key: 'list', label: action.button, icon: 'list' })
+  }
+  if (rows.length === 0) return null
+  const cls = 'flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-hover)] px-2 py-2 text-center text-[13.5px] font-semibold text-[var(--accent-strong)]'
+  return (
+    <div className="mt-2 space-y-1.5">
+      {rows.map((r) => {
+        const content = (
+          <>
+            {r.icon === 'link' && <ExternalLink size={14} className="shrink-0" />}
+            {r.icon === 'list' && <List size={14} className="shrink-0" />}
+            <span className="min-w-0 break-words">{r.label}</span>
+          </>
+        )
+        if (r.href) {
+          return (
+            <a key={r.key} href={r.href} target="_blank" rel="noreferrer" className={cls}>
+              {content}
+            </a>
+          )
+        }
+        if (r.icon === 'list') {
+          return (
+            <button key={r.key} type="button" onClick={() => setMenuOpen(true)} className={cls}>
+              {content}
+            </button>
+          )
+        }
+        return (
+          <div key={r.key} className={cls}>
+            {content}
+          </div>
+        )
+      })}
+      {action?.button && <ListMenuDialog open={menuOpen} onClose={() => setMenuOpen(false)} label={action.button} sections={action.sections ?? []} />}
+    </div>
+  )
+}
+
+type ListSections = NonNullable<NonNullable<NonNullable<ConversationMessage['interactive']>['action']>['sections']>
+
+function ListMenuDialog({ open, onClose, label, sections }: { open: boolean; onClose: () => void; label: string; sections: ListSections }) {
+  const hasRows = sections.some((s) => s.rows?.length)
+  return (
+    <Dialog open={open} onClose={onClose} variant="sheet">
+      <Dialog.Header>
+        <Dialog.Title>{label}</Dialog.Title>
+        <Dialog.CloseButton onClose={onClose} />
+      </Dialog.Header>
+      <Dialog.Body className="space-y-4">
+        <p className="text-[12px] text-[var(--text-muted)]">The options the customer saw. Only they can choose one, on WhatsApp — their pick arrives as a reply in this chat.</p>
+        {hasRows ? (
+          sections.map((s, si) => (
+            <div key={si}>
+              {s.title && <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--accent-strong)]">{s.title}</p>}
+              <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
+                {(s.rows ?? []).map((row, ri) => (
+                  <li key={row.id ?? ri} className="px-3 py-2">
+                    <p className="text-[13px] font-medium text-[var(--text-h)]">{row.title}</p>
+                    {row.description && <p className="text-[12px] text-[var(--text-muted)]">{row.description}</p>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <p className="text-[13px] text-[var(--text-muted)]">The menu's options weren't saved with this message.</p>
+        )}
+      </Dialog.Body>
+    </Dialog>
   )
 }
