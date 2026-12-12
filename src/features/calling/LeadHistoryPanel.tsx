@@ -32,6 +32,8 @@ interface TimelineItem {
   icon: ReactNode
   iconClass: string
   title: string
+  /** Who did it, e.g. "Prateek (admin)". */
+  by?: string | null
   chips?: string[]
   remark?: string | null
   note?: string | null
@@ -55,6 +57,7 @@ function callLogItem(log: CrmCallLog, statusName: (id: string | null) => string 
       icon: <Icon size={13} />,
       iconClass: answered ? 'bg-[var(--success)]' : 'bg-[var(--error)]',
       title: `${title}${duration ? ` · ${duration}` : ''}`,
+      by: log.by,
     }
   }
   const connected = log.outcome === 'connected'
@@ -68,6 +71,7 @@ function callLogItem(log: CrmCallLog, statusName: (id: string | null) => string 
     icon: <ClipboardEdit size={13} />,
     iconClass: connected ? 'bg-[var(--success)]' : 'bg-[var(--error)]',
     title: `Lead Disposed | ${connected ? 'Connected' : 'Not Connected'}`,
+    by: log.by,
     chips: [status, log.reason, talkTime ? `Talk time ${talkTime}` : null].filter((c): c is string => Boolean(c)),
     remark: log.remark,
     note: log.followup_date
@@ -97,6 +101,7 @@ function activityItem(entry: CrmActivityEntry): TimelineItem {
     icon: ACTIVITY_ICON[entry.kind] ?? <MessageSquareText size={13} />,
     iconClass: 'bg-[var(--info)]',
     title: entry.summary,
+    by: entry.actor,
   }
 }
 
@@ -244,6 +249,7 @@ export function LeadHistoryPanel({ lead, showAbout = true }: { lead: CrmLead; sh
                     <p className="text-[13px] font-medium text-[var(--text-h)]">
                       {item.title} <span className="text-[var(--text-muted)]">| {timeLabel(item.at)}</span>
                     </p>
+                    {item.by && <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">by {item.by}</p>}
                     {item.chips && item.chips.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
                         {item.chips.map((chip) => (

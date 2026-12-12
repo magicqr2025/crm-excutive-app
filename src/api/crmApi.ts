@@ -381,6 +381,8 @@ export interface CrmActivityEntry {
   id: string
   kind: string
   summary: string
+  /** Who did it: "Name" for staff, "Name (admin)" for an admin; null for the system or older entries. */
+  actor?: string | null
   created_at: string
 }
 
@@ -460,6 +462,8 @@ export async function fetchLeadFlags(): Promise<LeadFlag[]> {
 
 export interface CrmCallLog {
   id: string
+  /** Who logged / made the call: "Name" or "Name (admin)"; null when unknown. */
+  by?: string | null
   lead_id: string | null
   contact_name: string | null
   contact_phone: string | null
