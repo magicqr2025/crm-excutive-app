@@ -10,10 +10,17 @@ export function usePipelineAgents(id: string) {
   return useQuery({ queryKey: ['pipeline-agents', id], queryFn: () => api.fetchPipelineAgents(id), enabled: !!id })
 }
 
+export function usePipelines() {
+  return useQuery({ queryKey: ['pipeline-list'], queryFn: api.fetchPipelines })
+}
+
 function useRefreshPipelines() {
   const queryClient = useQueryClient()
+  // The staff list too: turning someone on in one pipeline can change their profile switch.
   return () =>
-    Promise.all(['my-lead-campaigns', 'pipeline', 'pipeline-agents'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
+    Promise.all(
+      [['my-lead-campaigns'], ['pipeline'], ['pipeline-agents'], ['pipeline-list'], ['team', 'staff']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+    )
 }
 
 export function useSavePipeline(id: string | null) {
@@ -27,7 +34,8 @@ export function useSavePipeline(id: string | null) {
 export function useSetPipelineAgent(pipelineId: string) {
   const refresh = useRefreshPipelines()
   return useMutation({
-    mutationFn: ({ userId, enabled }: { userId: string; enabled: boolean }) => api.setPipelineAgentEnabled(pipelineId, userId, enabled),
+    mutationFn: ({ userId, enabled, onlyThisPipeline }: { userId: string; enabled: boolean; onlyThisPipeline?: boolean }) =>
+      api.setPipelineAgentEnabled(pipelineId, userId, enabled, onlyThisPipeline),
     onSuccess: refresh,
   })
 }

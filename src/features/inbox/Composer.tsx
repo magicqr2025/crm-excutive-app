@@ -6,7 +6,8 @@ import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { QuickRepliesDialog } from './QuickRepliesDialog'
 import { ShareContactDialog, ShareLocationDialog } from './ShareDialogs'
-import type { ShareContactInput, ShareLocationInput } from '@/api/inboxApi'
+import { SendTemplateConfirm, type TemplateContact } from './SendTemplateConfirm'
+import type { SendableTemplate, ShareContactInput, ShareLocationInput, TemplateSendExtras } from '@/api/inboxApi'
 import { useSendableTemplates } from './useInbox'
 
 interface ComposerProps {
@@ -14,7 +15,9 @@ interface ComposerProps {
   sessionOpen: boolean
   isSending: boolean
   onSend: (text: string) => void
-  onSendTemplate: (templateId: string) => void
+  onSendTemplate: (templateId: string, extras?: TemplateSendExtras) => void
+  /** Who the chat is with, used to pre-fill a template's {{variables}}. */
+  contact: TemplateContact
   onSendQuickReply: (quickReplyId: string) => void
   onSendMedia: (file: File, caption?: string) => void
   onSendLocation: (input: ShareLocationInput) => void
@@ -80,9 +83,11 @@ function fileProblem(kind: FileKind, file: File): string | null {
   return null
 }
 
-export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, onSendQuickReply, onSendMedia, onSendLocation, onSendContact }: ComposerProps) {
+export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, contact, onSendQuickReply, onSendMedia, onSendLocation, onSendContact }: ComposerProps) {
   const [value, setValue] = useState('')
   const [pickerOpen, setPickerOpen] = useState(false)
+  // The picked template, shown to be read and confirmed before it is sent.
+  const [chosen, setChosen] = useState<SendableTemplate | null>(null)
   const [quickOpen, setQuickOpen] = useState(false)
   const [attachOpen, setAttachOpen] = useState(false)
   const [share, setShare] = useState<'location' | 'contact' | null>(null)
@@ -137,9 +142,9 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, onSen
     setShare(kind)
   }
 
-  function pick(templateId: string) {
+  function closePicker() {
     setPickerOpen(false)
-    onSendTemplate(templateId)
+    setChosen(null)
   }
 
   return (
@@ -276,11 +281,23 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, onSen
 
       <QuickRepliesDialog open={quickOpen} onClose={() => setQuickOpen(false)} canSend={sessionOpen} isSending={isSending} onSend={onSendQuickReply} />
 
-      <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} className="max-w-md self-center !h-auto rounded-[var(--radius-card)] border border-[var(--border)]">
+      <Dialog open={pickerOpen} onClose={closePicker} className="max-h-[88vh] max-w-md self-center !h-auto rounded-[var(--radius-card)] border border-[var(--border)]">
         <Dialog.Header>
-          <Dialog.Title>Send a template</Dialog.Title>
-          <Dialog.CloseButton onClose={() => setPickerOpen(false)} />
+          <Dialog.Title>{chosen ? chosen.name : 'Send a template'}</Dialog.Title>
+          <Dialog.CloseButton onClose={closePicker} />
         </Dialog.Header>
+        {chosen ? (
+          <SendTemplateConfirm
+            key={chosen.id}
+            template={chosen}
+            contact={contact}
+            onBack={() => setChosen(null)}
+            onSend={(extras) => {
+              closePicker()
+              onSendTemplate(chosen.id, extras)
+            }}
+          />
+        ) : (
         <Dialog.Body>
           {isLoading ? (
             <PageLoader />
@@ -294,7 +311,7 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, onSen
                 <li key={t.id}>
                   <button
                     type="button"
-                    onClick={() => pick(t.id)}
+                    onClick={() => setChosen(t)}
                     className="w-full rounded-xl border border-[var(--border)] p-3 text-left hover:bg-[var(--surface-hover)]"
                   >
                     <p className="text-[13px] font-semibold text-[var(--text-h)]">{t.name}</p>
@@ -305,6 +322,7 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, onSen
             </ul>
           )}
         </Dialog.Body>
+        )}
       </Dialog>
     </div>
   )

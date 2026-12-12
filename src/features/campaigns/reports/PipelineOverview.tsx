@@ -68,6 +68,7 @@ export function PipelineOverview({
           {agents.data!.map((agent) => {
             const name = agent.agent_name || 'Unnamed'
             const on = selectedStaffId === agent.agent_id
+            const tag = agent.is_member === false ? 'Not in pipeline' : agent.is_inactive ? 'Inactive' : null
             return (
               <li key={agent.agent_id} className="shrink-0">
                 <button
@@ -82,6 +83,7 @@ export function PipelineOverview({
                     <span className="block text-[11.5px] text-[var(--text-muted)]">
                       {agent.total} leads{agent.uncontacted !== undefined ? ` · ${agent.uncontacted} new` : ''}
                     </span>
+                    {tag && <span className="mt-1 inline-block rounded bg-[var(--surface-hover)] px-1.5 py-px text-[10.5px] font-medium text-[var(--error)]">{tag}</span>}
                   </span>
                 </button>
               </li>

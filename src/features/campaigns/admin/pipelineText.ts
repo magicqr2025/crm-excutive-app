@@ -1,5 +1,6 @@
 // Wording and rules about how a pipeline hands out leads (matches orm-whatsapp).
 import type { DistributionMode, PipelineAgent, PipelinePriority } from '@/api/pipelineApi'
+import { formatDate } from '@/lib/dateFormat'
 
 export const DISTRIBUTIONS: { value: DistributionMode; label: string; description: string }[] = [
   {
@@ -24,6 +25,24 @@ export function offReason(agent: PipelineAgent): string | null {
   if (agent.receives_leads === false) return 'Leads off in all pipelines'
   if (agent.pipeline_enabled === false) return 'Off in this pipeline'
   return 'Not receiving'
+}
+
+/** The people who can be given new leads: on the pipeline with an active account. */
+export function activeMembers(agents: PipelineAgent[]) {
+  return agents.filter((a) => a.is_member !== false && !a.is_inactive)
+}
+
+/** Everything stopping this person's new leads, with who stopped them and when. */
+export function offDetails(a: PipelineAgent): string {
+  const reasons: string[] = []
+  if (a.receives_leads === false) {
+    const by = a.leads_off_by ? ` by ${a.leads_off_by}` : ''
+    const on = a.leads_off_at ? ` on ${formatDate(a.leads_off_at)}` : ''
+    reasons.push(`Stopped for all pipelines${by}${on}`)
+  }
+  if (a.on_leave) reasons.push('On leave')
+  if (a.pipeline_enabled === false) reasons.push('Turned off in this pipeline')
+  return reasons.join(' · ')
 }
 
 /** What happens to the next new lead. */

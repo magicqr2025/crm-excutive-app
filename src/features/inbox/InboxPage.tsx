@@ -25,10 +25,10 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 /** Chat-list preview for a last message that has no text of its own. */
 const EMPTY_PREVIEW: Record<string, string> = {
-  image: '📷 Photo',
-  video: '🎥 Video',
-  audio: '🎤 Voice note',
-  document: '📄 Document',
+  image: 'ðŸ“· Photo',
+  video: 'ðŸŽ¥ Video',
+  audio: 'ðŸŽ¤ Voice note',
+  document: 'ðŸ“„ Document',
   template: 'Template',
   unsupported: 'Unsupported message',
 }
@@ -141,7 +141,7 @@ function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean;
       <Avatar name={lead.contact_name ?? 'Unknown'} size={42} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-[14.5px] font-semibold leading-tight text-[var(--text-h)]">{lead.contact_name ?? 'Unknown contact'}</p>
-        <p className="mt-1 truncate font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</p>
+        <p className="mt-1 truncate font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? 'â€”'}</p>
         {lead.lead_status && (
           <span
             className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-[var(--text-h)]"
@@ -326,7 +326,7 @@ export function InboxPage() {
           pipeline && leadsPage.isLoading ? (
             <PageLoader />
           ) : search ? (
-            <ListNote icon={Search} title={`No chats match “${search}”`} hint="Try a name or the last digits of the number." />
+            <ListNote icon={Search} title={`No chats match â€œ${search}â€`} hint="Try a name or the last digits of the number." />
           ) : activeFilters > 0 ? (
             <ListNote
               icon={SlidersHorizontal}
@@ -349,7 +349,7 @@ export function InboxPage() {
             {noChatLeads.length > 0 && (
               <>
                 <p className="sticky top-0 z-[1] -mx-3 mt-2 bg-[var(--bg)]/95 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] backdrop-blur sm:-mx-4 sm:px-5">
-                  No chat yet · <span className="font-mono-num">{noChatLeads.length}</span>
+                  No chat yet Â· <span className="font-mono-num">{noChatLeads.length}</span>
                 </p>
                 {noChatLeads.map((lead) => (
                   <LeadRow key={lead.id} lead={lead} disabled={startConversation.isPending} onOpen={() => openLead(lead.contact_id)} />
