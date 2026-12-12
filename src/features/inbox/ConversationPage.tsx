@@ -9,6 +9,7 @@ import { AiSendPrompt } from './AiSendPrompt'
 import { AssignAiAgentButton } from './AssignAiAgent'
 import { isAiAnswering } from './aiChat'
 import { Composer } from './Composer'
+import { InboxCallButton } from './InboxCallButton'
 import { ConversationInfoSheet } from './ConversationInfoSheet'
 import { formatDayLabel, isSessionOpen } from './inboxFormat'
 import { MessageBubble } from './MessageBubble'
@@ -141,6 +142,7 @@ export function ConversationPage() {
           </p>
         </div>
         <AssignAiAgentButton conversation={conversation} sessionOpen={sessionOpen} />
+        <InboxCallButton conversation={conversation} />
         <button
           type="button"
           onClick={() => setInfoOpen(true)}

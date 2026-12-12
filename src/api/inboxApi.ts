@@ -75,6 +75,26 @@ export interface ConversationMessage {
   staffReaction?: string | null
   /** True when an AI agent wrote this message. */
   sentByAi?: boolean
+  /** The WhatsApp interactive message as sent (reply buttons, list or link button), when kind is 'interactive'. */
+  interactive?: InteractiveMessagePayload | null
+}
+
+/** The part of Meta's `interactive` object the inbox draws. */
+export interface InteractiveMessagePayload {
+  type?: string
+  /** `image` / `video` / `document` headers carry the file in the message's own `mediaUrl`. */
+  header?: { type?: string; text?: string }
+  body?: { text?: string }
+  footer?: { text?: string }
+  action?: {
+    name?: string
+    parameters?: { display_text?: string; url?: string }
+    buttons?: { reply?: { title?: string } }[]
+    /** A list message's opener label. */
+    button?: string
+    /** A list message's menu: what the customer sees after tapping the opener. */
+    sections?: { title?: string; rows?: { id?: string; title?: string; description?: string }[] }[]
+  }
 }
 
 export interface SendableTemplate {

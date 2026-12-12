@@ -9,7 +9,7 @@ import { assignConversationAgent, setConversationBlocked, setConversationStatus,
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { useTeam } from '@/features/team/teamQueries'
 import { errorText, SELECT_CLASSES, staffName } from '@/features/team/teamUtils'
-import { useAuthStore, useIsAdminOrManager } from '@/store/useAuthStore'
+import { useAuthStore, useCan, useIsAdminOrManager } from '@/store/useAuthStore'
 
 /** One change to a chat. A transfer moves follow-ups, meetings and tasks too, so everything is read again. */
 function useChatAction<T>(fn: (vars: T) => Promise<unknown>, done: (vars: T) => string, close?: () => void) {
@@ -136,23 +136,24 @@ function BlockButton({ conversation }: { conversation: Conversation }) {
   )
 }
 
-/** Admin actions on a chat. Managers get block / unblock only, the same as the server allows. */
+/** Actions on a chat. Anyone who may edit the inbox can resolve / reopen it; assigning is the admin's; managers also get block / unblock. */
 export function ChatAdminControls(props: AssignProps) {
   const isAdmin = useAuthStore((s) => s.isAdmin)
   const canBlock = useIsAdminOrManager()
+  const canResolve = useCan('inbox', 'edit')
   const { conversation } = props
   const resolved = conversation.status === 'resolved'
   const status = useChatAction(
     (next: 'open' | 'resolved') => setConversationStatus(conversation.id, next),
     (next) => (next === 'resolved' ? 'Chat marked resolved' : 'Chat reopened'),
   )
-  if (!isAdmin && !canBlock) return null
+  if (!isAdmin && !canBlock && !canResolve) return null
 
   return (
     <div className="mt-3 space-y-3 border-t border-[var(--border)] pt-3">
       {isAdmin && <AssignStaff {...props} />}
       <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
-        {isAdmin && (
+        {canResolve && (
           <Button variant="secondary" className="h-11 justify-center gap-1.5" onClick={() => status.mutate(resolved ? 'open' : 'resolved')} disabled={status.isPending}>
             {resolved ? <RotateCcw size={15} /> : <CheckCircle2 size={15} />}
             {resolved ? 'Reopen chat' : 'Mark resolved'}
