@@ -1,10 +1,10 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowRightLeft, BellRing, CalendarCheck, ClipboardEdit, Handshake, Layers, Mail, Users, Wallet, MessageSquareText, PhoneIncoming, PhoneMissed, PhoneOutgoing, Tag, UserPlus } from 'lucide-react'
+import { ArrowRightLeft, BellRing, CalendarCheck, ClipboardEdit, Handshake, Layers, Mail, Users, Wallet, MessageSquareText, PhoneIncoming, PhoneMissed, PhoneOutgoing, StickyNote, Tag, UserPlus } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
-import { useCallLogsForLead, useLeadActivity, useLeadStatuses } from '@/api/queries'
-import type { CrmActivityEntry, CrmCallLog, CrmLead } from '@/api/crmApi'
+import { useCallLogsForLead, useContactActiveFollowups, useDeals, useLeadActivity, useLeadNotes, useLeadStatuses, useMeetings, useStaffList } from '@/api/queries'
+import type { CrmActivityEntry, CrmCallLog, CrmDeal, CrmFollowup, CrmLead, CrmLeadNote, CrmMeeting, StaffMember } from '@/api/crmApi'
 import { formatDate as formatIstDate, formatTime as formatIstTime } from '@/lib/followupFormat'
 import { cn, formatTalkTime } from '@/lib/utils'
 import { formatDate } from '@/lib/dateFormat'
@@ -92,6 +92,7 @@ const ACTIVITY_ICON: Record<string, ReactNode> = {
   email: <Mail size={13} />,
   status: <Layers size={13} />,
   group: <Users size={13} />,
+  note: <StickyNote size={13} />,
 }
 
 function activityItem(entry: CrmActivityEntry): TimelineItem {
@@ -103,6 +104,68 @@ function activityItem(entry: CrmActivityEntry): TimelineItem {
     title: entry.summary,
     by: entry.actor,
   }
+}
+
+// Records that exist but have no timeline line (made before the log recorded them, or on a path that doesn't log).
+// A record counts as logged when the log has an entry of its kind within a few minutes of its creation.
+const SAME_MOMENT_MS = 5 * 60 * 1000
+
+function recordItems({
+  lead,
+  deals,
+  meetings,
+  followups,
+  notes,
+  staff,
+  logged,
+}: {
+  lead: CrmLead
+  deals: CrmDeal[]
+  meetings: CrmMeeting[]
+  followups: CrmFollowup[]
+  notes: CrmLeadNote[]
+  staff: StaffMember[]
+  logged: CrmActivityEntry[]
+}): TimelineItem[] {
+  const byStaff = (id: string | null | undefined) => {
+    const m = id ? staff.find((s) => s.user_id === id) : undefined
+    const name = m ? [m.first_name, m.last_name].filter(Boolean).join(' ') : ''
+    return name ? (m?.is_admin ? `${name} (admin)` : name) : null
+  }
+  const isLogged = (kind: string, at: string) =>
+    logged.some((e) => e.kind === kind && Math.abs(new Date(e.created_at).getTime() - new Date(at).getTime()) <= SAME_MOMENT_MS)
+  const out: TimelineItem[] = []
+  for (const d of deals) {
+    if (d.contact_id !== lead.contact_id || isLogged('deal', d.created_at)) continue
+    out.push({ id: `deal-${d.id}`, at: d.created_at, icon: ACTIVITY_ICON.deal, iconClass: 'bg-[var(--info)]', title: `Deal created: ${d.deal_name} (₹${Math.round(d.deal_amount).toLocaleString('en-IN')})` })
+  }
+  for (const m of meetings) {
+    if (m.contact_id !== lead.contact_id || isLogged('meeting', m.created_at)) continue
+    out.push({
+      id: `meeting-${m.id}`,
+      at: m.created_at,
+      icon: ACTIVITY_ICON.meeting,
+      iconClass: 'bg-[var(--info)]',
+      title: `Meeting scheduled for ${new Date(m.meeting_time).toLocaleString()}`,
+      by: byStaff(m.created_by),
+    })
+  }
+  for (const f of followups) {
+    if (!f.created_at || isLogged('followup', f.created_at)) continue
+    out.push({
+      id: `followup-${f.id}`,
+      at: f.created_at,
+      icon: ACTIVITY_ICON.followup,
+      iconClass: 'bg-[var(--info)]',
+      title: `Follow-up scheduled for ${formatIstDate(f.followup_date)} ${formatIstTime(f.followup_time)}`,
+      by: byStaff(f.created_by),
+    })
+  }
+  for (const n of notes) {
+    if (isLogged('note', n.created_at)) continue
+    out.push({ id: `note-${n.id}`, at: n.created_at, icon: ACTIVITY_ICON.note, iconClass: 'bg-[var(--info)]', title: `Note added: ${n.content}`, by: n.by })
+  }
+  return out
 }
 
 function Row({ label, value }: { label: string; value: ReactNode }) {
@@ -132,12 +195,18 @@ export function LeadHistoryPanel({ lead, showAbout = true }: { lead: CrmLead; sh
   const { data: callLogs = [], isLoading: loadingCalls } = useCallLogsForLead(lead.id)
   const { data: activity = [], isLoading: loadingActivity } = useLeadActivity(lead.id)
   const { data: statuses = [] } = useLeadStatuses()
+  const { data: dealData } = useDeals(lead.contact_id)
+  const { data: allMeetings = [] } = useMeetings(lead.contact_id)
+  const { data: followups = [] } = useContactActiveFollowups(lead.contact_id)
+  const { data: notes = [] } = useLeadNotes(lead.id)
+  const { data: staff = [] } = useStaffList()
 
   const groups = useMemo(() => {
     const statusName = (id: string | null) => statuses.find((s) => s.id === id)?.lead_status ?? null
     const items: TimelineItem[] = [
       ...callLogs.map((log) => callLogItem(log, statusName)),
       ...activity.map(activityItem),
+      ...recordItems({ lead, deals: dealData?.deals ?? [], meetings: allMeetings, followups, notes, staff, logged: activity }),
       {
         id: 'created',
         at: lead.created_at,
@@ -155,7 +224,7 @@ export function LeadHistoryPanel({ lead, showAbout = true }: { lead: CrmLead; sh
       else byDay.push({ day, items: [item] })
     }
     return byDay
-  }, [callLogs, activity, statuses, lead.created_at])
+  }, [callLogs, activity, statuses, lead, dealData, allMeetings, followups, notes, staff])
 
   const latestRemark = callLogs.find((log) => log.remark)
   const totalCount = groups.reduce((n, g) => n + g.items.length, 0)

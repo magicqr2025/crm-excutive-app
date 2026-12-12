@@ -572,6 +572,9 @@ export interface CrmFollowup {
   note?: string | null
   /** Set while a manager's "raise priority" on this follow-up is still open. */
   raised?: CrmRaised | null
+  /** When it was scheduled, and by whom (a staff id). */
+  created_at?: string
+  created_by?: string | null
 }
 
 export async function fetchMyActiveFollowupsPage(opts: { staffId: string; page: number; search?: string }): Promise<PageResult<CrmFollowup>> {
@@ -2172,6 +2175,8 @@ export async function fetchMyOpenChats(staffId = myStaffId()): Promise<CrmOpenCh
 export interface CrmLeadNote {
   id: string
   content: string
+  /** Who wrote it: "Name" or "Name (admin)"; null when unknown. */
+  by?: string | null
   created_at: string
 }
 
