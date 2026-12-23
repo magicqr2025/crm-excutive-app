@@ -1,9 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Info } from 'lucide-react'
+import { ArrowLeft, Info, RotateCcw } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
+import { useRestoreContacts } from '@/features/contactTrash/useContactTrash'
+import { useAuthStore } from '@/store/useAuthStore'
 import { AiChatBar } from './AiChatBar'
 import { AiSendPrompt } from './AiSendPrompt'
 import { AssignAiAgentButton } from './AssignAiAgent'
@@ -38,6 +40,8 @@ export function ConversationPage() {
   const backLabel = backTo ? 'Back' : 'Back to Inbox'
   const scrollRef = useRef<HTMLDivElement>(null)
   const [infoOpen, setInfoOpen] = useState(false)
+  const isAdmin = useAuthStore((s) => s.isAdmin)
+  const restoreContact = useRestoreContacts()
   // A send that is waiting for the answer to "the AI agent is still replying".
   const [pendingSend, setPendingSend] = useState<(() => void) | null>(null)
   const changeAi = useChangeAiAgent()
@@ -192,7 +196,28 @@ export function ConversationPage() {
 
       <ConversationInfoSheet conversation={conversation} open={infoOpen} onClose={() => setInfoOpen(false)} />
 
-      {conversation.blocked ? (
+      {conversation.inTrash ? (
+        // The server refuses every send while the contact is in Trash; an admin restores it first.
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t border-[var(--error)] bg-[var(--surface)] px-4 py-3">
+          <p className="min-w-0 flex-1 text-[13px] text-[var(--error)]">This contact is in Trash. Restore it to reply or see its full history.</p>
+          {isAdmin && conversation.contactId && (
+            <button
+              type="button"
+              disabled={restoreContact.isPending}
+              onClick={() =>
+                restoreContact.mutate([conversation.contactId as string], {
+                  onSuccess: ({ restored, skipped }) =>
+                    skipped.length ? show({ title: `${skipped[0].name}: ${skipped[0].reason}`, tone: 'error' }) : restored > 0 ? show({ title: 'Contact restored', tone: 'success' }) : undefined,
+                  onError: (err) => show({ title: err instanceof Error ? err.message : 'Could not restore the contact', tone: 'error' }),
+                })
+              }
+              className="inline-flex h-10 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-[var(--ink)] disabled:opacity-60"
+            >
+              <RotateCcw size={14} /> Restore contact
+            </button>
+          )}
+        </div>
+      ) : conversation.blocked ? (
         // The server refuses every send to a blocked number, so there is nothing to type into.
         <p className="shrink-0 border-t border-[var(--error)] bg-[var(--surface)] px-4 py-3 text-[13px] text-[var(--error)]">
           This number is blocked. New messages from it are ignored and nobody can send to it. An admin or manager can unblock it from Chat info.

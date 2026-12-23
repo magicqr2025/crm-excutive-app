@@ -44,6 +44,7 @@ import { AiCallsTab } from './lead/AiCallsTab'
 import { AltNumberSheet, EditContactSheet } from './lead/ContactEditDialogs'
 import { useContactAccess } from './lead/useContactAccess'
 import { PaymentLinkDialog } from './lead/PaymentLinkDialog'
+import { DeleteContactsDialog } from '@/features/contactTrash/DeleteContactsDialog'
 
 export type ContactDetailTab = LeadTab
 export const CONTACT_DETAIL_TABS: ContactDetailTab[] = LEAD_TABS
@@ -101,6 +102,7 @@ export function ContactDetailView({
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const isAdmin = useAuthStore((s) => s.isAdmin)
   const [refunding, setRefunding] = useState(false)
+  const [deletingContact, setDeletingContact] = useState(false)
   const seesAll = useIsAdminOrManager()
   const [sendingFlag, setSendingFlag] = useState(false)
   const [correcting, setCorrecting] = useState<CrmPayment | null>(null)
@@ -230,6 +232,7 @@ export function ContactDetailView({
               addedAt={lead?.created_at}
               altPhone={lead?.contact_alt_phone}
               onEdit={canEditDetails ? () => setContactSheet('details') : undefined}
+              onDelete={isAdmin ? () => setDeletingContact(true) : undefined}
               onAltNumber={canChangeAlt ? () => setContactSheet('alt') : undefined}
               onSendFlag={seesAll && lead?.assign_to_staff_id ? () => setSendingFlag(true) : undefined}
               unsubscribed={Boolean(lead?.contact_opted_out_at)}
@@ -402,6 +405,9 @@ export function ContactDetailView({
       <AddFollowupDialog open={form === 'followup'} onClose={() => setForm(null)} contactId={contactId} />
       <AddMeetingDialog open={form === 'meeting'} onClose={() => setForm(null)} contactId={contactId} />
       <AddPaymentDialog open={form === 'payment'} onClose={() => setForm(null)} contactId={contactId} ownerStaffId={lead?.assign_to_staff_id} />
+      {isAdmin && deletingContact && (
+        <DeleteContactsDialog contactIds={[contactId]} name={name} onClose={() => setDeletingContact(false)} onDone={() => navigate('/contacts', { replace: true })} />
+      )}
       {isAdmin && refunding && <RefundDialog contactId={contactId} onClose={() => setRefunding(false)} />}
       {isAdmin && correcting && <CorrectPaymentDialog key={correcting.id} payment={correcting} onClose={() => setCorrecting(null)} />}
       <PaymentLinkDialog open={form === 'paylink'} onClose={() => setForm(null)} contactId={contactId} contactName={name} phone={phone} countryCode={lead?.contact_country_code} />

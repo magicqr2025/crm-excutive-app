@@ -42,6 +42,8 @@ export interface Conversation {
   unreadCount: number
   /** An admin or manager blocked this number. */
   blocked?: boolean
+  /** The contact is in Trash. Only admins see this chat; replies are blocked until the contact is restored. */
+  inTrash?: boolean
   /** The staff member the chat is assigned to. */
   assignedAgentId?: string | null
   /** Names of the pipelines (lead campaigns) this contact's leads are in. */

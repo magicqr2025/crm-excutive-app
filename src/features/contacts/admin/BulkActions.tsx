@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Flag, Tag, UserMinus, UserPlus, UsersRound } from 'lucide-react'
+import { Flag, Tag, Trash2, UserMinus, UserPlus, UsersRound } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
@@ -12,6 +12,7 @@ import { splitNames } from './importRows'
 import { fetchTeam } from '@/api/teamApi'
 import { staffName, SELECT_CLASSES } from '@/features/team/teamUtils'
 import { cn } from '@/lib/utils'
+import { DeleteContactsDialog } from '@/features/contactTrash/DeleteContactsDialog'
 
 type Action = 'staff' | 'status' | 'label' | 'group' | 'remove'
 
@@ -26,6 +27,7 @@ const plural = (n: number) => `${n} contact${n === 1 ? '' : 's'}`
  */
 export function BulkActionBar({ leadIds, group, onDone }: { leadIds: string[]; group: { id: string; name: string } | null; onDone: () => void }) {
   const [action, setAction] = useState<Action | null>(null)
+  const [deleting, setDeleting] = useState(false)
   if (leadIds.length === 0) return null
   const buttons: { action: Action; label: string; icon: typeof Flag }[] = [
     { action: 'staff', label: 'Assign staff', icon: UserPlus },
@@ -44,8 +46,12 @@ export function BulkActionBar({ leadIds, group, onDone }: { leadIds: string[]; g
               <Icon size={14} /> {label}
             </Button>
           ))}
+          <Button variant="danger" className="shrink-0" onClick={() => setDeleting(true)}>
+            <Trash2 size={14} /> Delete
+          </Button>
         </div>
       </div>
+      {deleting && <DeleteContactsDialog leadIds={leadIds} onClose={() => setDeleting(false)} onDone={onDone} />}
       {action && <BulkDialog action={action} leadIds={leadIds} group={group} onClose={() => setAction(null)} onDone={onDone} />}
     </>
   )

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Ban, Bot, Check, CheckCheck, CornerDownLeft, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, X } from 'lucide-react'
+import { AlertCircle, Ban, Bot, Check, CheckCheck, CornerDownLeft, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -90,8 +90,13 @@ function ConversationRow({ conversation: c, agentName, onOpen }: { conversation:
             </span>
           )}
         </div>
-        {(c.blocked || (awaiting && !unread) || agentName || tags.length > 0 || aiBadge(c.ai)) && (
+        {(c.blocked || c.inTrash || (awaiting && !unread) || agentName || tags.length > 0 || aiBadge(c.ai)) && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px]">
+            {c.inTrash && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error-bg)] px-2 py-0.5 font-semibold text-[var(--error)]">
+                <Trash2 size={11} /> In Trash
+              </span>
+            )}
             {c.blocked && (
               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error-bg)] px-2 py-0.5 font-semibold text-[var(--error)]">
                 <Ban size={11} /> Blocked
