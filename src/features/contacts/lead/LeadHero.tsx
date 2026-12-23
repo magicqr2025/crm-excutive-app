@@ -1,4 +1,4 @@
-import { BellOff, Hand, CalendarPlus, Copy, Flag, Mail, Pencil, Phone, PhoneForwarded, Plus } from 'lucide-react'
+import { BellOff, Hand, CalendarPlus, Copy, Flag, Mail, Pencil, Phone, PhoneForwarded, Plus, Trash2 } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -20,6 +20,8 @@ interface LeadHeroProps {
   altPhone?: string | null
   /** Opens the contact's details to edit; omitted when this person may not. */
   onEdit?: () => void
+  /** Opens "Delete contact" (move to Trash); omitted unless this person is an admin. */
+  onDelete?: () => void
   /** Opens "Send flag"; omitted when this person may not, or nobody has the lead yet. */
   onSendFlag?: () => void
   /** Opens the alternative number; omitted when this person may not add or change it. */
@@ -51,6 +53,7 @@ export function LeadHero({
   addedAt,
   altPhone,
   onEdit,
+  onDelete,
   onAltNumber,
   onSendFlag,
   unsubscribed = false,
@@ -88,6 +91,17 @@ export function LeadHero({
                   className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
                 >
                   <Pencil size={13} /> Edit
+                </button>
+              )}
+              {onDelete && (
+                <button
+                  type="button"
+                  onClick={onDelete}
+                  aria-label="Delete contact"
+                  title="Delete contact"
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--error)] hover:bg-[var(--error-bg)]"
+                >
+                  <Trash2 size={15} />
                 </button>
               )}
             </div>

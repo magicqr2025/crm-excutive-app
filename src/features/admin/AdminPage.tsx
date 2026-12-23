@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BarChart3, Bot, Building2, CalendarClock, CircleDot, FileText, Filter, Flag, FolderKanban, KeyRound, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Mail, Megaphone, MessageCircle, Package, PhoneCall, Plug, ShieldCheck, Sparkles, Tag, TrendingUp, UserCircle, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, BarChart3, Bot, Building2, CalendarClock, CircleDot, FileText, Filter, Flag, FolderKanban, KeyRound, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Mail, Megaphone, MessageCircle, Package, PhoneCall, Plug, ShieldCheck, Sparkles, Tag, Trash2, TrendingUp, UserCircle, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 
 interface Tile {
@@ -39,6 +39,7 @@ const SECTIONS: { title: string; tiles: Tile[] }[] = [
       { to: '/admin/flags', label: 'Flags', hint: 'Call flags on leads', icon: Flag, color: '#dc2626' },
       { to: '/admin/labels', label: 'Labels', hint: 'Tags on contacts', icon: Tag, color: '#ea580c' },
       { to: '/admin/groups', label: 'Contact Groups', hint: 'Lists of contacts', icon: Users, color: '#db2777' },
+      { to: '/admin/trash', label: 'Trash', hint: 'Restore deleted contacts or delete them forever', icon: Trash2, color: '#dc2626' },
       { to: '/admin/products', label: 'Products', hint: 'Prices, categories, taxes and AI notes', icon: Package, color: '#c97a1a' },
       { to: '/admin/collect', label: 'Collect Payments', hint: 'Payment links, approvals and payment details', icon: Wallet, color: '#16a36a' },
     ],

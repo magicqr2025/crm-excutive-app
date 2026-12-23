@@ -9,6 +9,7 @@ import { AppShell } from '@/components/layout/AppShell'
 
 // Pages are loaded on demand so each one ships as its own small JS chunk.
 // The <Suspense> boundary lives in AppShell around <Outlet />.
+const ContactTrashPage = lazy(() => import('@/features/contactTrash/ContactTrashPage').then((m) => ({ default: m.ContactTrashPage })))
 const AdminPage = lazy(() => import('@/features/admin/AdminPage').then((m) => ({ default: m.AdminPage })))
 const StaffListPage = lazy(() => import('@/features/team/StaffListPage').then((m) => ({ default: m.StaffListPage })))
 const StaffAddPage = lazy(() => import('@/features/team/StaffAddPage').then((m) => ({ default: m.StaffAddPage })))
@@ -135,6 +136,7 @@ export default function App() {
               <Route path="/admin/flags" element={<FlagsPage />} />
               <Route path="/admin/labels" element={<LabelsPage />} />
               <Route path="/admin/groups" element={<GroupsPage />} />
+              <Route path="/admin/trash" element={<ContactTrashPage />} />
               <Route path="/admin/products" element={<ProductsPage />} />
               <Route path="/admin/collect" element={<CollectPaymentsPage />} />
               <Route path="/admin/ticket-setup" element={<TicketSetupPage />} />
