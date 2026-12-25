@@ -6,6 +6,7 @@ import { X } from 'lucide-react'
 import { fetchNotificationsPage, type CrmNotification } from '@/api/crmApi'
 import { useMarkNotificationRead } from '@/api/queries'
 import { useAuthStore } from '@/store/useAuthStore'
+import { playNormalTone, playTaskTone } from '@/lib/alertTones'
 import { notificationIcon, notificationRoute } from './notificationUi'
 
 const POLL_MS = 15_000
@@ -31,6 +32,8 @@ export function NotificationPopups() {
     queryFn: () => fetchNotificationsPage({ page: 1, unreadOnly: true }),
     enabled: Boolean(userId) && !Capacitor.isNativePlatform(),
     refetchInterval: POLL_MS,
+    // So the alert tone also plays while the tab is behind something else.
+    refetchIntervalInBackground: true,
   })
 
   useEffect(() => {
@@ -46,6 +49,9 @@ export function NotificationPopups() {
     const fresh = data.items.filter((n) => Date.parse(n.created_at) > since).slice(0, MAX_SHOWN)
     if (fresh.length === 0) return
     newest.current = { owner, at: latest }
+    // Team Chat rows get no tone.
+    if (fresh.some((n) => n.entity_type === 'task')) playTaskTone()
+    else if (fresh.some((n) => n.entity_type !== 'chat')) playNormalTone()
     setPopups((prev) => [...fresh, ...prev].slice(0, MAX_SHOWN))
     const ids = new Set(fresh.map((n) => n.id))
     timers.current.push(window.setTimeout(() => setPopups((prev) => prev.filter((n) => !ids.has(n.id))), SHOW_MS))

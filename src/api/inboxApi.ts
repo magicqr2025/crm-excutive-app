@@ -51,6 +51,8 @@ export interface Conversation {
   /** The contact's labels. */
   tags?: string[]
   lastMessageAt: string
+  /** When the customer last wrote. */
+  lastCustomerMessageAt?: string | null
   sessionExpiresAt: string | null
   lastMessage: { body: string | null; direction: 'in' | 'out'; status: MessageStatus; kind?: MessageKind } | null
   /** The AI agent working this chat, or null when none was ever given it. */
