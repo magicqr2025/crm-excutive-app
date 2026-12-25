@@ -157,6 +157,7 @@ export function usePushNotifications() {
               body: n.body ?? '',
               extra: data,
               channelId: channelFor(pushData.entityType).id,
+              largeIcon: 'staffcrm_logo', // res/drawable-nodpi: the full logo, on the right
             },
           ],
         }).catch((err) => console.error('Failed to post local notification', err))
