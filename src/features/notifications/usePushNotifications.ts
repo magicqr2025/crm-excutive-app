@@ -45,34 +45,31 @@ export async function teardownPushNotifications(): Promise<void> {
   storeFcmToken(null)
 }
 
-// Android 8+ ties a notification's sound/vibration/importance to its channel,
-// not to the individual notification — so a custom sound means a dedicated
-// channel, created once and referenced by id on every notification afterward
-// (both the FCM-delivered one below, see crmbackend's notifications.service.js,
-// and the one we post ourselves for the foreground case). A fresh id (not the
-// FCM default channel) guarantees this takes effect even on a device that
-// already received notifications before this existed — Android locks a
-// channel's settings after first creation; recycling an old id would do nothing.
-export const REMINDER_CHANNEL_ID = 'executive_reminders'
+// Android 8+ ties a notification's sound/vibration/importance to its channel, not to the
+// individual notification — so each tone needs its own channel. Android locks a channel's
+// settings after first creation, so a changed sound needs a new id. The ids must match
+// crmbackend's notifications.service.js, and each file lives in android/app/src/main/res/raw.
+const CHANNELS = {
+  whatsapp: { id: 'whatsapp_messages', name: 'WhatsApp messages', description: 'New messages in chats assigned to you', sound: 'whatsapp_voice_tone.mp3', visibility: 0 as const }, // text hidden on a locked screen
+  task: { id: 'task_alerts', name: 'Tasks', description: 'Task notifications', sound: 'task.mp3', visibility: 1 as const },
+  normal: { id: 'normal_updates', name: 'General updates', description: 'Follow-ups, meetings, Team Chat and other updates', sound: 'normal_update.mp3', visibility: 1 as const },
+}
 
-async function ensureReminderChannel() {
+const channelFor = (entityType: string | undefined) =>
+  entityType === 'whatsapp' ? CHANNELS.whatsapp : entityType === 'task' ? CHANNELS.task : CHANNELS.normal
+
+async function ensureChannels() {
   if (Capacitor.getPlatform() !== 'android') return
-  // The sound file lives at android/app/src/main/res/raw/notification_sound.wav
-  // — Channel.sound wants the filename with extension (unlike FCM's own
-  // android.notification.sound field, which wants it without).
-  await PushNotifications.createChannel({
-    id: REMINDER_CHANNEL_ID,
-    name: 'Reminders',
-    description: 'Follow-up, meeting, task and subscription reminders',
-    sound: 'notification_sound.wav',
-    importance: 4, // IMPORTANCE_HIGH — pops up with sound; 5 isn't a real Android level
-    visibility: 1,
-  }).catch((err) => console.error('Failed to create reminder notification channel', err))
+  for (const channel of Object.values(CHANNELS)) {
+    // importance 4 = IMPORTANCE_HIGH: pops up with sound.
+    await PushNotifications.createChannel({ ...channel, importance: 4 }).catch((err) => console.error('Failed to create notification channel', channel.id, err))
+  }
 }
 
 // Sent by crmbackend's reminder job (see crmbackend src/jobs/followupReminderJob.js):
 // data = { entityType: 'followup' | 'meeting', entityId: string }.
 function routeFor(data: Record<string, string> | undefined): string | null {
+  if (data?.entityType === 'whatsapp') return data.entityId ? `/inbox/${data.entityId}` : '/inbox'
   if (data?.entityType === 'followup' && data.entityId) return `/followups/${data.entityId}`
   if (data?.entityType === 'meeting') return data.entityId ? `/meetings/${data.entityId}` : '/meetings'
   if (data?.entityType === 'task') return data.entityId ? `/tasks/${data.entityId}` : '/tasks'
@@ -143,16 +140,23 @@ export function usePushNotifications() {
           // Already reading that conversation: the message appears on screen, no pop-up needed.
           if (pushData.entityId && latest.current.pathname === `/team-chat/${pushData.entityId}`) return
         }
+        const isWhatsapp = pushData.entityType === 'whatsapp'
+        if (isWhatsapp) {
+          void latest.current.queryClient.invalidateQueries({ queryKey: ['conversations'] })
+          void latest.current.queryClient.invalidateQueries({ queryKey: ['messages', pushData.entityId] })
+          if (latest.current.pathname === `/inbox/${pushData.entityId}`) return
+        }
         latest.current.toast.show({ title: n.title ?? 'Reminder', description: n.body })
         const data = (n.data ?? {}) as Record<string, string>
         LocalNotifications.schedule({
           notifications: [
             {
-              id: localNotificationId(n.id),
+              // One per chat: a newer message replaces the older one.
+              id: localNotificationId(isWhatsapp ? `whatsapp_${pushData.entityId}` : n.id),
               title: n.title ?? 'Reminder',
               body: n.body ?? '',
               extra: data,
-              channelId: REMINDER_CHANNEL_ID,
+              channelId: channelFor(pushData.entityType).id,
             },
           ],
         }).catch((err) => console.error('Failed to post local notification', err))
@@ -170,7 +174,7 @@ export function usePushNotifications() {
     )
 
     void (async () => {
-      await ensureReminderChannel()
+      await ensureChannels()
       let { receive } = await PushNotifications.checkPermissions()
       if (receive === 'prompt' || receive === 'prompt-with-rationale') {
         ;({ receive } = await PushNotifications.requestPermissions())

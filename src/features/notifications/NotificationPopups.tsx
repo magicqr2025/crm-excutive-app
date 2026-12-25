@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Capacitor } from '@capacitor/core'
 import { X } from 'lucide-react'
 import { fetchNotificationsPage, type CrmNotification } from '@/api/crmApi'
+import { fetchConversations } from '@/api/inboxApi'
 import { useMarkNotificationRead } from '@/api/queries'
 import { useAuthStore } from '@/store/useAuthStore'
 import { playNormalTone, playTaskTone } from '@/lib/alertTones'
@@ -12,6 +13,21 @@ import { notificationIcon, notificationRoute } from './notificationUi'
 const POLL_MS = 15_000
 const SHOW_MS = 10_000
 const MAX_SHOWN = 3
+// A notification made this soon after a customer's message came from that message (server times).
+const FROM_MESSAGE_MS = 30_000
+
+/** The notification tone, unless a WhatsApp message arrived with it: that already has its own tone. */
+async function playNotificationTone(fresh: CrmNotification[]) {
+  // No inbox access (or the request failed) means no WhatsApp tone either, so nothing to hold back for.
+  const chats = await fetchConversations().catch(() => [])
+  const messageTimes = chats.flatMap((c) => (c.lastCustomerMessageAt ? [Date.parse(c.lastCustomerMessageAt)] : []))
+  const alone = fresh.filter((n) => {
+    const at = Date.parse(n.created_at)
+    return !messageTimes.some((t) => at - t > -5_000 && at - t < FROM_MESSAGE_MS)
+  })
+  if (alone.some((n) => n.entity_type === 'task')) playTaskTone()
+  else if (alone.length > 0) playNormalTone()
+}
 
 /**
  * In the browser, a new notification pops up at the top of the screen; tapping it opens what it is about. The
@@ -49,9 +65,7 @@ export function NotificationPopups() {
     const fresh = data.items.filter((n) => Date.parse(n.created_at) > since).slice(0, MAX_SHOWN)
     if (fresh.length === 0) return
     newest.current = { owner, at: latest }
-    // Team Chat rows get no tone.
-    if (fresh.some((n) => n.entity_type === 'task')) playTaskTone()
-    else if (fresh.some((n) => n.entity_type !== 'chat')) playNormalTone()
+    void playNotificationTone(fresh)
     setPopups((prev) => [...fresh, ...prev].slice(0, MAX_SHOWN))
     const ids = new Set(fresh.map((n) => n.id))
     timers.current.push(window.setTimeout(() => setPopups((prev) => prev.filter((n) => !ids.has(n.id))), SHOW_MS))

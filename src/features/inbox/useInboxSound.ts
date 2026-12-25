@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { Capacitor } from '@capacitor/core'
 import * as inboxApi from '@/api/inboxApi'
 import { useAuthStore, useCanAccess } from '@/store/useAuthStore'
 import { installToneUnlock, playWhatsappTone } from '@/lib/alertTones'
@@ -32,7 +33,9 @@ export function useInboxSound() {
     if (!data) return
     const owner = `${userId}:${businessId}`
     const since = newest.current?.owner === owner ? newest.current.at : null
-    const received = data.map((c) => ({ id: c.id, at: c.lastCustomerMessageAt ? Date.parse(c.lastCustomerMessageAt) : 0 }))
+    // In the Android app, chats assigned to me ring through their phone notification instead.
+    const chats = Capacitor.isNativePlatform() ? data.filter((c) => c.assignedAgentId !== userId) : data
+    const received = chats.map((c) => ({ id: c.id, at: c.lastCustomerMessageAt ? Date.parse(c.lastCustomerMessageAt) : 0 }))
     newest.current = { owner, at: Math.max(since ?? 0, ...received.map((c) => c.at)) }
     if (since === null) return
     // The chat open on screen stays quiet; the message appears right there.
