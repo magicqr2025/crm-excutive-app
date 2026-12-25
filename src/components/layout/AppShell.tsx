@@ -15,6 +15,7 @@ import { startDeviceCallSync } from '@/features/callLogs/deviceCallSync'
 import { useUnreadNotificationCount } from '@/api/queries'
 import { usePushNotifications } from '@/features/notifications/usePushNotifications'
 import { NotificationPopups } from '@/features/notifications/NotificationPopups'
+import { useInboxSound } from '@/features/inbox/useInboxSound'
 import { LeaveToggle } from '@/features/leave/LeaveToggle'
 
 // feature = the role-grid feature(s) an item needs (same names as orm-whatsapp's sidebar). A staff role allowed nothing
@@ -73,6 +74,7 @@ export function AppShell() {
   const [loggingOut, setLoggingOut] = useState(false)
 
   usePushNotifications()
+  useInboxSound()
   const { data: unreadCount = 0 } = useUnreadNotificationCount()
 
   useEffect(() => {
