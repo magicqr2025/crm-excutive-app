@@ -80,7 +80,8 @@ export function FlagsPage() {
   )
 }
 
-function FlagDialog({ flag, onClose }: { flag: Flag | null; onClose: () => void }) {
+/** Add a flag (flag = null) or edit one. Also opened from the Flags page. */
+export function FlagDialog({ flag, onClose }: { flag: Flag | null; onClose: () => void }) {
   const [name, setName] = useState(flag?.name ?? '')
   const [color, setColor] = useState(flag?.color || PALETTE[3])
   const save = useSetupAction(

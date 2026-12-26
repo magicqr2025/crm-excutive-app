@@ -1,5 +1,6 @@
 import { type InputHTMLAttributes, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
+import { canGoBack } from '@/lib/history'
 import { ArrowLeft, Eye, EyeOff, ShieldCheck } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Input } from '@/components/ui/Input'
@@ -8,23 +9,23 @@ import { cn } from '@/lib/utils'
 /** A page title with a back button. */
 export function TeamHeader({ title, subtitle, backTo, action }: { title: string; subtitle?: string; backTo: string; action?: ReactNode }) {
   const navigate = useNavigate()
+  // A link from somewhere other than the usual parent page asks for Back to return there.
+  const stepBack = (useLocation().state as { stepBack?: boolean } | null)?.stepBack
   return (
     <PageHeader
       title={title}
       subtitle={subtitle}
-      action={
-        <div className="flex items-center gap-2">
+      leading={
           <button
             type="button"
-            onClick={() => navigate(backTo)}
+            onClick={() => (stepBack && canGoBack() ? navigate(-1) : navigate(backTo))}
             aria-label="Back"
             className="flex h-10 w-10 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
           >
             <ArrowLeft size={17} />
           </button>
-          {action}
-        </div>
       }
+      action={action}
     />
   )
 }

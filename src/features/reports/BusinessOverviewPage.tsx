@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, CalendarCheck, CalendarClock, Handshake, LifeBuoy, ListChecks, Globe, UserPlus, UserX, Wallet, type LucideIcon } from 'lucide-react'
-import { Input } from '@/components/ui/Input'
+import { ArrowRight, CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, Handshake, LifeBuoy, ListChecks, Globe, UserPlus, UserX, Wallet, type LucideIcon } from 'lucide-react'
+import { Dialog } from '@/components/ui/Dialog'
+import { CalendarField } from '@/components/ui/CalendarField'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { rupees, toDay } from '@/features/performance/performanceUtils'
-import { TeamHeader } from '@/features/team/teamParts'
-import { SELECT_CLASSES } from '@/features/team/teamUtils'
 import { SubscriberGrowthWidget, TargetAchievedWidget } from './OverviewWidgets'
 import { useDashboardSummary, useOpenTickets, usePublicTickets } from './reportQueries'
 import { QueryState } from './reportParts'
@@ -61,17 +60,11 @@ interface ListRow {
 
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
-function SummaryList({
-  title,
-  icon: Icon,
-  color,
-  count,
-  to,
-  query,
-  rows,
-  emptyText,
-}: {
+interface Summary {
+  key: string
   title: string
+  /** Short name under the number on the tile. */
+  short: string
   icon: LucideIcon
   color: string
   count: string | number
@@ -79,35 +72,54 @@ function SummaryList({
   query: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown }
   rows: ListRow[]
   emptyText: string
-}) {
+}
+
+const shown = (s: Summary) => (s.query.isLoading ? '…' : s.query.isError ? '–' : s.count)
+
+function SummaryTile({ item, selected, onSelect }: { item: Summary; selected: boolean; onSelect: () => void }) {
+  const Icon = item.icon
+  const value = shown(item)
   return (
-    <section className="flex h-full flex-col overflow-hidden rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-      <Link to={to} className="group flex min-h-16 items-center gap-3 border-b border-[var(--border)] px-3.5 py-3 hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: tint(color, 13), color }}>
-          <Icon size={19} aria-hidden />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-mono-num text-[21px] font-semibold leading-none tracking-[-0.02em] text-[var(--text-h)]">{query.isLoading ? '…' : count}</span>
-          <span className="mt-1 block truncate text-[12.5px] font-medium text-[var(--text-muted)]">{title}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-1 text-[12px] font-medium text-[var(--accent-strong)]">
+    <button
+      type="button"
+      aria-pressed={selected}
+      onClick={onSelect}
+      className="flex min-w-0 flex-col items-center gap-1 rounded-2xl border-2 px-1 py-2.5 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]"
+      style={{ background: tint(item.color, selected ? 16 : 7), borderColor: selected ? item.color : 'transparent' }}
+    >
+      <Icon size={18} aria-hidden style={{ color: item.color }} />
+      <span className={cn('max-w-full truncate font-mono-num font-semibold leading-tight tracking-[-0.02em] text-[var(--text-h)]', String(value).length > 7 ? 'text-[15px]' : 'text-[20px]')}>{value}</span>
+      <span className="max-w-full truncate text-[11.5px] font-medium text-[var(--text-h)]">{item.short}</span>
+    </button>
+  )
+}
+
+/** The records behind the chosen tile. */
+function SummaryList({ item }: { item: Summary }) {
+  return (
+    <section aria-label={item.title} className="overflow-hidden rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+      <div className="flex items-center gap-2 border-b border-[var(--border)] px-3.5 py-2" style={{ background: tint(item.color, 8) }}>
+        <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-h)]">{item.title}</h2>
+        <Link to={item.to} className="flex min-h-9 shrink-0 items-center gap-1 text-[12.5px] font-semibold text-[var(--accent-strong)]">
           View all
-          <ArrowUpRight size={14} aria-hidden className="transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-        </span>
-      </Link>
-      <QueryState query={query} empty={rows.length === 0 ? emptyText : null}>
+          <ArrowRight size={14} aria-hidden />
+        </Link>
+      </div>
+      <QueryState query={item.query} empty={item.rows.length === 0 ? item.emptyText : null}>
         <ul className="divide-y divide-[var(--border)]">
-          {rows.slice(0, 5).map((row) => {
+          {item.rows.slice(0, 5).map((row) => {
             const body = (
               <>
+                <span className="h-8 w-1 shrink-0 rounded-full" style={{ background: row.late ? 'var(--error)' : item.color }} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13.5px] font-medium text-[var(--text-h)]">{row.title}</span>
                   <span className={cn('block truncate text-[12px]', row.late ? 'font-medium text-[var(--error)]' : 'text-[var(--text-muted)]')}>{row.detail}</span>
                 </span>
-                {row.right && <span className="shrink-0 font-mono-num text-[12.5px] font-semibold text-[var(--text-h)]">{row.right}</span>}
+                {row.right && <span className="shrink-0 font-mono-num text-[13px] font-semibold text-[var(--text-h)]">{row.right}</span>}
+                {row.to && <ChevronRight size={16} aria-hidden className="shrink-0 text-[var(--text-muted)]" />}
               </>
             )
-            const classes = 'flex items-center gap-3 px-3.5 py-2.5'
+            const classes = 'flex items-center gap-2.5 px-3 py-2'
             return (
               <li key={row.id}>
                 {row.to ? (
@@ -131,6 +143,8 @@ const contactLink = (leadId: string | null) => (leadId ? `/contacts/${leadId}` :
 
 export function BusinessOverviewPage() {
   const [preset, setPreset] = useState<Preset>('default')
+  const [pickingDates, setPickingDates] = useState(false)
+  const [openKey, setOpenKey] = useState('followups')
   const [custom, setCustom] = useState(() => ({ from: toDay(new Date()), to: toDay(new Date()) }))
   // Memoised so the query key stays the same between renders.
   const range = useMemo(() => windowFor(preset, custom), [preset, custom])
@@ -145,117 +159,120 @@ export function BusinessOverviewPage() {
   const leadRows = (rows: NonNullable<typeof cards>['recent_leads']['recent'] | undefined): ListRow[] =>
     (rows ?? []).map((r) => ({ id: r.id, title: r.contact_name, detail: join(r.contact_phone, r.assignee_name, formatDate(r.created_at)), to: contactLink(r.lead_id) }))
 
+  const items: Summary[] = [
+    {
+      key: 'followups', title: 'Follow-ups pending', short: 'Follow-ups', icon: CalendarClock, color: '#d97706', to: '/followups', query: summary,
+      count: cards?.followups.pending ?? 0,
+      emptyText: 'No follow-ups in these dates.',
+      rows: (cards?.followups.recent ?? []).map((r) => ({ id: r.id, title: r.contact_name, detail: join(formatDate(r.scheduled_date), r.assignee_name), to: contactLink(r.lead_id), late: late(r.scheduled_date) })),
+    },
+    {
+      key: 'meetings', title: 'Meetings upcoming', short: 'Meetings', icon: CalendarCheck, color: '#2563eb', to: '/meetings', query: summary,
+      count: cards?.meetings.upcoming ?? 0,
+      emptyText: 'No meetings in these dates.',
+      rows: (cards?.meetings.recent ?? []).map((r) => ({ id: r.id, title: r.contact_name, detail: join(formatDate(r.scheduled_at), r.assignee_name), to: `/meetings/${r.id}` })),
+    },
+    {
+      key: 'tasks', title: 'Tasks open', short: 'Tasks', icon: ListChecks, color: '#16a36a', to: '/tasks', query: summary,
+      count: cards?.tasks.open ?? 0,
+      emptyText: 'No tasks in these dates.',
+      rows: (cards?.tasks.recent ?? []).map((r) => ({ id: r.id, title: r.title, detail: join(r.deadline ? `Due ${formatDate(r.deadline)}` : 'No deadline', r.assignee_name), to: `/tasks/${r.id}`, late: late(r.deadline) })),
+    },
+    {
+      key: 'tickets', title: 'Tickets open', short: 'Tickets', icon: LifeBuoy, color: '#dc2626', to: '/tickets', query: tickets,
+      count: tickets.data?.total ?? 0,
+      emptyText: 'No open tickets.',
+      rows: (tickets.data?.items ?? []).map((t) => ({ id: t.id, title: t.subject, detail: join(`TKT-${String(t.number).padStart(4, '0')}`, t.assigned_to_name ?? 'Not assigned', formatDate(t.created_at)), to: `/tickets/${t.id}` })),
+    },
+    {
+      key: 'public', title: 'Public tickets', short: 'Public', icon: Globe, color: '#1e86b0', to: '/tickets', query: publicTickets,
+      count: publicTickets.data?.active ?? 0,
+      emptyText: 'No public tickets waiting.',
+      rows: (publicTickets.data?.latest ?? []).map((t) => ({ id: t.id, title: t.subject, detail: join(t.ticket_number, t.customer_name, t.assigned ? 'Assigned' : 'Not assigned'), to: `/tickets/${t.id}` })),
+    },
+    {
+      key: 'deals', title: 'Open deals', short: 'Deals', icon: Handshake, color: '#9333ea', to: '/deals', query: summary,
+      count: cards?.deals.open ?? 0,
+      emptyText: 'No deals in these dates.',
+      rows: (cards?.deals.recent ?? []).map((r) => ({ id: r.id, title: r.deal_name, detail: join(r.contact_name, r.status, r.assignee_name), right: rupees(r.amount), to: contactLink(r.lead_id) })),
+    },
+    { key: 'recent', title: 'Recent leads', short: 'New leads', icon: UserPlus, color: '#db2777', to: '/contacts', query: summary, count: cards?.recent_leads.total ?? 0, emptyText: 'No new leads in these dates.', rows: leadRows(cards?.recent_leads.recent) },
+    { key: 'untouched', title: 'Untouched leads', short: 'Untouched', icon: UserX, color: '#ea580c', to: '/contacts', query: summary, count: cards?.untouched_leads.total ?? 0, emptyText: 'No untouched leads.', rows: leadRows(cards?.untouched_leads.recent) },
+    {
+      key: 'payments', title: 'Payments this month', short: 'Payments', icon: Wallet, color: '#0d9488', to: '/payments', query: summary,
+      count: rupees(cards?.payments.month_total ?? 0),
+      emptyText: 'No payments this month.',
+      rows: (cards?.payments.recent ?? []).map((r) => ({
+        id: r.id,
+        title: r.contact_name,
+        detail: join(formatDate(r.payment_date), r.kind === 'refund' ? 'Refund' : r.mop, r.assignee_name),
+        right: `${r.kind === 'refund' ? '−' : ''}${rupees(r.amount)}`,
+        to: contactLink(r.lead_id),
+      })),
+    },
+  ]
+  const open = items.find((i) => i.key === openKey) ?? items[0]
+
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title="Business Overview" subtitle="Everything happening across your business." backTo="/admin" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-7 px-4 pb-10 pt-5 md:px-6">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select aria-label="Dates" value={preset} onChange={(e) => setPreset(e.target.value as Preset)} className={cn(SELECT_CLASSES, 'sm:w-60')}>
-            {PRESETS.map((p) => (
-              <option key={p.value} value={p.value}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          {preset === 'custom' && (
-            <div className="grid grid-cols-2 gap-2 sm:w-80">
-              <Input type="date" aria-label="From" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
-              <Input type="date" aria-label="To" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
-            </div>
-          )}
-        </div>
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-8 pt-3 md:px-6">
+        <button
+          type="button"
+          onClick={() => setPickingDates(true)}
+          className="flex min-h-11 items-center gap-2.5 self-stretch rounded-full bg-[var(--surface)] px-4 text-left ring-1 ring-[var(--border)] sm:w-72 sm:self-start"
+        >
+          <CalendarDays size={17} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-h)]">{PRESETS.find((p) => p.value === preset)?.label}</span>
+          <ChevronDown size={16} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
+        </button>
+        {preset === 'custom' && (
+          <div className="grid grid-cols-2 gap-2 sm:w-80">
+            <CalendarField label="From" value={custom.from} onChange={(from) => setCustom((c) => ({ ...c, from }))} />
+            <CalendarField label="To" value={custom.to} onChange={(to) => setCustom((c) => ({ ...c, to }))} />
+          </div>
+        )}
         {preset === 'custom' && custom.from > custom.to && <p className="text-[12px] text-[var(--error)]">The start day is after the end day, so the default dates are shown.</p>}
 
-        <section aria-label="Today’s work" className="flex flex-col gap-3">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Today’s work</h2>
-          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <SummaryList icon={CalendarClock} color="#d97706"
-            title="Follow-ups pending"
-            count={cards?.followups.pending ?? 0}
-            to="/followups"
-            query={summary}
-            emptyText="No follow-ups in these dates."
-            rows={(cards?.followups.recent ?? []).map((r) => ({ id: r.id, title: r.contact_name, detail: join(formatDate(r.scheduled_date), r.assignee_name), to: contactLink(r.lead_id), late: late(r.scheduled_date) }))}
-          />
-          <SummaryList icon={CalendarCheck} color="#2563eb"
-            title="Meetings upcoming"
-            count={cards?.meetings.upcoming ?? 0}
-            to="/meetings"
-            query={summary}
-            emptyText="No meetings in these dates."
-            rows={(cards?.meetings.recent ?? []).map((r) => ({ id: r.id, title: r.contact_name, detail: join(formatDate(r.scheduled_at), r.assignee_name), to: `/meetings/${r.id}` }))}
-          />
-          <SummaryList icon={ListChecks} color="#16a36a"
-            title="Tasks open"
-            count={cards?.tasks.open ?? 0}
-            to="/tasks"
-            query={summary}
-            emptyText="No tasks in these dates."
-            rows={(cards?.tasks.recent ?? []).map((r) => ({ id: r.id, title: r.title, detail: join(r.deadline ? `Due ${formatDate(r.deadline)}` : 'No deadline', r.assignee_name), to: `/tasks/${r.id}`, late: late(r.deadline) }))}
-          />
-          </div>
-        </section>
-
-        <section aria-label="Support" className="flex flex-col gap-3">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Support</h2>
-          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <SummaryList icon={LifeBuoy} color="#dc2626"
-            title="Tickets open"
-            count={tickets.data?.total ?? 0}
-            to="/tickets"
-            query={tickets}
-            emptyText="No open tickets."
-            rows={(tickets.data?.items ?? []).map((t) => ({ id: t.id, title: t.subject, detail: join(`TKT-${String(t.number).padStart(4, '0')}`, t.assigned_to_name ?? 'Not assigned', formatDate(t.created_at)), to: `/tickets/${t.id}` }))}
-          />
-          <SummaryList icon={Globe} color="#1e86b0"
-            title="Public tickets"
-            count={publicTickets.data?.active ?? 0}
-            to="/tickets"
-            query={publicTickets}
-            emptyText="No public tickets waiting."
-            rows={(publicTickets.data?.latest ?? []).map((t) => ({ id: t.id, title: t.subject, detail: join(t.ticket_number, t.customer_name, t.assigned ? 'Assigned' : 'Not assigned'), to: `/tickets/${t.id}` }))}
-          />
-          </div>
-        </section>
-
-        <section aria-label="Sales & money" className="flex flex-col gap-3">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Sales & money</h2>
-          <div className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
-          <SummaryList icon={Handshake} color="#9333ea"
-            title="Open deals"
-            count={cards?.deals.open ?? 0}
-            to="/deals"
-            query={summary}
-            emptyText="No deals in these dates."
-            rows={(cards?.deals.recent ?? []).map((r) => ({ id: r.id, title: r.deal_name, detail: join(r.contact_name, r.status, r.assignee_name), right: rupees(r.amount), to: contactLink(r.lead_id) }))}
-          />
-          <SummaryList icon={UserPlus} color="#db2777" title="Recent leads" count={cards?.recent_leads.total ?? 0} to="/contacts" query={summary} emptyText="No new leads in these dates." rows={leadRows(cards?.recent_leads.recent)} />
-          <SummaryList icon={UserX} color="#ea580c" title="Untouched leads" count={cards?.untouched_leads.total ?? 0} to="/contacts" query={summary} emptyText="No untouched leads." rows={leadRows(cards?.untouched_leads.recent)} />
-          <SummaryList icon={Wallet} color="#16a36a"
-            title="Payments this month"
-            count={rupees(cards?.payments.month_total ?? 0)}
-            to="/payments"
-            query={summary}
-            emptyText="No payments this month."
-            rows={(cards?.payments.recent ?? []).map((r) => ({
-              id: r.id,
-              title: r.contact_name,
-              detail: join(formatDate(r.payment_date), r.kind === 'refund' ? 'Refund' : r.mop, r.assignee_name),
-              right: `${r.kind === 'refund' ? '−' : ''}${rupees(r.amount)}`,
-              to: contactLink(r.lead_id),
-            }))}
-          />
-          </div>
-        </section>
+        <div className="grid grid-cols-3 gap-2 lg:grid-cols-9">
+          {items.map((item) => (
+            <SummaryTile key={item.key} item={item} selected={item.key === open.key} onSelect={() => setOpenKey(item.key)} />
+          ))}
+        </div>
+        <SummaryList item={open} />
 
         <section aria-label="Targets and growth" className="flex flex-col gap-3">
-          <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Targets &amp; growth</h2>
           <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <TargetAchievedWidget />
           <SubscriberGrowthWidget />
           </div>
         </section>
       </div>
+      <Dialog open={pickingDates} onClose={() => setPickingDates(false)} variant="sheet" className="sm:max-w-sm">
+        <Dialog.Header>
+          <Dialog.Title>Show dates</Dialog.Title>
+          <Dialog.CloseButton onClose={() => setPickingDates(false)} />
+        </Dialog.Header>
+        <Dialog.Body>
+          <ul className="space-y-1">
+            {PRESETS.map((p) => (
+              <li key={p.value}>
+                <button
+                  type="button"
+                  aria-pressed={preset === p.value}
+                  onClick={() => {
+                    setPreset(p.value)
+                    setPickingDates(false)
+                  }}
+                  className={cn('flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px]', preset === p.value ? 'bg-[var(--accent-bg)] font-semibold text-[var(--accent-strong)]' : 'text-[var(--text-h)] hover:bg-[var(--surface-hover)]')}
+                >
+                  <span className="flex-1">{p.label}</span>
+                  {preset === p.value && <Check size={16} aria-hidden />}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Dialog.Body>
+      </Dialog>
     </div>
   )
 }

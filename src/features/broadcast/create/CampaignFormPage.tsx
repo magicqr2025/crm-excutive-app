@@ -1,25 +1,25 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Clock, FileText, Tag } from 'lucide-react'
 import { botLabel, fetchBots, type Bot } from '@/api/botsApi'
 import { fetchCampaign, previewAudience, type Campaign } from '@/api/broadcastsApi'
 import { fetchTemplates, type MessageTemplate } from '@/api/templatesApi'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
+import { CalendarField } from '@/components/ui/CalendarField'
 import { Field, Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { chipClass } from '@/features/reports/reportStyles'
 import { SaveBar, Section } from '@/features/team/teamParts'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { TemplatePreview } from '@/features/templates/TemplatePreview'
 import { useAuthStore } from '@/store/useAuthStore'
 import { AudienceSection } from './AudienceSection'
 import {
   audienceConfig,
   campaignProblems,
-  customAllowed,
   DEFAULT_CONFIG,
   MAX_RECIPIENTS,
   savedConfig,
@@ -29,6 +29,7 @@ import {
 } from './campaignDraft'
 import { ConfirmSendDialog, type PendingCampaign } from './ConfirmSendDialog'
 import { MessageSection } from './MessageSection'
+import { Segmented } from './Segmented'
 import { useCampaignUpload } from './useCampaignUpload'
 
 const BACK = '/admin/broadcasts'
@@ -93,18 +94,28 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const saved = campaign?.config as Partial<CampaignConfig> | undefined
+  // What was being filled in before leaving to make a template.
+  const draftKey = `campaign-draft:${campaign?.id ?? 'new'}`
+  const [draft] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem(draftKey) ?? 'null') as { name: string; config: CampaignConfig; kind: MessageKind; date: string; time: string; botId: string } | null
+    } catch {
+      return null
+    }
+  })
+  useEffect(() => sessionStorage.removeItem(draftKey), [draftKey])
   const [start] = useState(() => ({
     name: campaign?.name ?? '',
     config: { ...DEFAULT_CONFIG, ...saved } as CampaignConfig,
     kind: (saved?.audienceType === 'session' && !saved.templateId && (saved.messageText || saved.customMedia) ? 'custom' : 'template') as MessageKind,
     ...(saved?.sendLater && campaign ? localParts(campaign.scheduledAt) : { date: '', time: '' }),
   }))
-  const [name, setName] = useState(start.name)
-  const [config, setConfig] = useState<CampaignConfig>(start.config)
-  const [chosenKind, setKind] = useState<MessageKind>(start.kind)
-  const [date, setDate] = useState(start.date)
-  const [time, setTime] = useState(start.time)
-  const [botId, setBotId] = useState(() => campaign?.botId ?? bots.find((b) => b.id === params.get('bot'))?.id ?? bots[0].id)
+  const [name, setName] = useState(draft?.name ?? start.name)
+  const [config, setConfig] = useState<CampaignConfig>(draft?.config ?? start.config)
+  const [chosenKind, setKind] = useState<MessageKind>(draft?.kind ?? start.kind)
+  const [date, setDate] = useState(draft?.date ?? start.date)
+  const [time, setTime] = useState(draft?.time ?? start.time)
+  const [botId, setBotId] = useState(() => campaign?.botId ?? draft?.botId ?? bots.find((b) => b.id === params.get('bot'))?.id ?? bots[0].id)
   /** When Save was last pressed: problems are shown as they were at that moment. */
   const [submittedAt, setSubmittedAt] = useState<number | null>(null)
   const [pending, setPending] = useState<PendingCampaign | null>(null)
@@ -114,7 +125,7 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
   const bot = bots.find((b) => b.id === botId) ?? bots[0]
   const template = templates.find((t) => t.id === config.templateId)
   // Past 24 hours, or for any contact, WhatsApp delivers templates only.
-  const kind: MessageKind = customAllowed(config) ? chosenKind : 'template'
+  const kind: MessageKind = config.audienceType === 'session' ? chosenKind : 'template'
   const state = { name, config, kind, template, uploading: upload.uploading, date, time }
   const problems = submittedAt === null ? {} : campaignProblems(state, submittedAt)
 
@@ -129,6 +140,11 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
   const counting = settled !== filters || audience.isFetching
 
   const dirty = name !== start.name || JSON.stringify(config) !== JSON.stringify(start.config) || kind !== start.kind || date !== start.date || time !== start.time
+
+  function newTemplate() {
+    sessionStorage.setItem(draftKey, JSON.stringify({ name, config, kind: chosenKind, date, time, botId: bot.id }))
+    navigate('/admin/templates/new', { state: { returnTo: campaign ? `/admin/broadcasts/${campaign.id}/edit` : `/admin/broadcasts/new?bot=${bot.id}` } })
+  }
 
   function review() {
     const now = Date.now()
@@ -173,71 +189,67 @@ function CampaignForm({ campaign, bots, templates }: { campaign: Campaign | null
     <div className="flex h-full min-h-0 flex-col">
       <PageHeader
         title={campaign ? 'Edit campaign' : 'New campaign'}
-        subtitle="Message your WhatsApp contacts in bulk."
-        action={
-          <Button size="sm" variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))}>
-            <ArrowLeft size={14} /> Back
-          </Button>
+        // Not the app's own Back: this one asks before throwing changes away.
+        leading={
+          <button type="button" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]">
+            <ArrowLeft size={17} />
+          </button>
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto grid max-w-5xl gap-3 px-4 py-4 md:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="min-w-0 space-y-3">
-            <Section title="Campaign details" hint="A name for your own records, and the number it is sent from.">
+        <div className="mx-auto grid max-w-5xl gap-2.5 px-3 py-3 md:px-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="min-w-0 space-y-2.5">
+            <Section icon={<FileText size={18} />} title="Campaign details" hint="A name for your own records, and the number it is sent from.">
               <Field label="Campaign name *" error={problems.name}>
-                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className="h-11" />
+                <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className="h-11 rounded-2xl" />
               </Field>
-              <Field label="Send from">
-                <select
-                  value={bot.id}
-                  // A saved campaign keeps its number.
-                  disabled={Boolean(campaign)}
-                  onChange={(e) => {
-                    // A WhatsApp media id belongs to the number it was uploaded for; a stored link works for any.
-                    upload.cancel()
-                    setConfig((c) => ({ ...c, headerMedia: c.headerMedia?.url ? c.headerMedia : null, customMedia: c.customMedia?.url ? c.customMedia : null }))
-                    setBotId(e.target.value)
-                  }}
-                  className={`${SELECT_CLASSES} h-11 w-full`}
-                >
-                  {bots.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {botLabel(b)}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <ChoiceField
+                label="Send from"
+                value={bot.id}
+                // A saved campaign keeps its number.
+                disabled={Boolean(campaign)}
+                options={bots.map((b) => ({ value: b.id, label: botLabel(b) }))}
+                onChange={(id) => {
+                  // A WhatsApp media id belongs to the number it was uploaded for; a stored link works for any.
+                  upload.cancel()
+                  setConfig((c) => ({ ...c, headerMedia: c.headerMedia?.url ? c.headerMedia : null, customMedia: c.customMedia?.url ? c.customMedia : null }))
+                  setBotId(id)
+                }}
+              />
             </Section>
 
             <AudienceSection config={config} onChange={(patch) => setConfig((c) => ({ ...c, ...patch }))} audience={audience.data} counting={counting} failed={audience.isError} />
 
-            <MessageSection config={config} onChange={setConfig} kind={kind} onKind={setKind} templates={templates} template={template} upload={upload} error={problems.message} />
+            <MessageSection config={config} onChange={setConfig} kind={kind} onKind={setKind} templates={templates} template={template} upload={upload} error={problems.message} onNewTemplate={newTemplate} />
 
-            <Section title="When to send" hint="Send it now, or pick a later time.">
-              <div className="flex gap-1.5" role="group" aria-label="When to send">
-                <button type="button" aria-pressed={!config.sendLater} onClick={() => setConfig((c) => ({ ...c, sendLater: false }))} className={chipClass(!config.sendLater)}>
-                  Send now
-                </button>
-                <button type="button" aria-pressed={config.sendLater} onClick={() => setConfig((c) => ({ ...c, sendLater: true }))} className={chipClass(config.sendLater)}>
-                  Schedule for later
-                </button>
-              </div>
+            <Section icon={<Clock size={18} />} title="When to send" hint="Send it now, or pick a later time.">
+              <Segmented
+                label="When to send"
+                value={config.sendLater ? 'later' : 'now'}
+                options={[
+                  { value: 'now', label: 'Send now' },
+                  { value: 'later', label: 'Schedule for later' },
+                ]}
+                onChange={(v) => setConfig((c) => ({ ...c, sendLater: v === 'later' }))}
+              />
               {config.sendLater && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Date *" error={problems.schedule}>
-                    <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-11" />
-                  </Field>
+                  <div className="space-y-1">
+                    <p className="text-[13px] font-medium text-[var(--text-h)]">Date *</p>
+                    <CalendarField label="Send" value={date} min={localParts(new Date().toISOString()).date} onChange={setDate} />
+                    {problems.schedule && <p className="text-[12px] text-[var(--error)]">{problems.schedule}</p>}
+                  </div>
                   <Field label="Time *" hint="Your device's time.">
-                    <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-11" />
+                    <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="h-11 rounded-2xl" />
                   </Field>
                 </div>
               )}
               {config.sendLater && config.audienceType === 'session' && <p className="text-[12.5px] text-[var(--warning)]">People whose chat is no longer recent enough at that time are skipped.</p>}
             </Section>
 
-            <Section title="After sending (optional)" hint="Tag the people it was sent to.">
+            <Section icon={<Tag size={18} />} title="After sending (optional)" hint="Tag the people it was sent to.">
               <Field label="Label recipients as">
-                <Input value={config.assignLabelAfterBroadcast} onChange={(e) => setConfig((c) => ({ ...c, assignLabelAfterBroadcast: e.target.value }))} maxLength={100} placeholder="e.g. Diwali Broadcast Sent" className="h-11" />
+                <Input value={config.assignLabelAfterBroadcast} onChange={(e) => setConfig((c) => ({ ...c, assignLabelAfterBroadcast: e.target.value }))} maxLength={100} placeholder="e.g. Diwali Broadcast Sent" className="h-11 rounded-2xl" />
               </Field>
             </Section>
           </div>

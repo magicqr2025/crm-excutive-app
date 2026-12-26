@@ -1,9 +1,8 @@
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRightLeft, KanbanSquare } from 'lucide-react'
+import { ArrowRightLeft, Check, Filter, KanbanSquare, User } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
-import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -27,21 +26,35 @@ interface Column {
 function LeadCard({ lead, onOpen, onMove }: { lead: CrmLead; onOpen: () => void; onMove: () => void }) {
   const pipelines = lead.lead_campaigns.map((c) => c.name)
   return (
-    <div className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-sm)]">
-      <button type="button" onClick={onOpen} className="block w-full text-left">
+    <div className="flex items-start gap-1 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-sm)]">
+      <button type="button" onClick={onOpen} className="min-w-0 flex-1 text-left">
         <span className="flex items-center gap-2">
-          <Avatar name={lead.contact_name ?? 'Unknown'} size={28} />
+          <Avatar name={lead.contact_name ?? 'Unknown'} size={34} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[13px] font-medium text-[var(--text-h)]">{lead.contact_name ?? 'Unknown contact'}</span>
-            <span className="block truncate text-[11.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</span>
+            <span className="block truncate text-[13.5px] font-semibold text-[var(--text-h)]">{lead.contact_name ?? 'Unknown contact'}</span>
+            <span className="block truncate font-mono-num text-[11.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</span>
           </span>
         </span>
-        {pipelines.length > 0 && <span className="mt-1.5 block truncate text-[11.5px] text-[var(--text-muted)]">{pipelines.join(' · ')}</span>}
-        {lead.assign_staff_name && <span className="block truncate text-[11.5px] text-[var(--text-muted)]">Assigned to {lead.assign_staff_name}</span>}
+        {(pipelines.length > 0 || lead.assign_staff_name) && (
+          <span className="mt-2 flex flex-wrap gap-1 text-[11px] font-medium text-[var(--text-h)]">
+            {pipelines.length > 0 && (
+              <span className="flex max-w-full items-center gap-1 rounded-full bg-[var(--accent-bg)] px-2 py-0.5 text-[var(--accent-strong)]">
+                <Filter size={10} aria-hidden className="shrink-0" />
+                <span className="truncate">{pipelines.join(' · ')}</span>
+              </span>
+            )}
+            {lead.assign_staff_name && (
+              <span title="Assigned to" className="flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2 py-0.5">
+                <User size={10} aria-hidden className="shrink-0" />
+                <span className="truncate">{lead.assign_staff_name}</span>
+              </span>
+            )}
+          </span>
+        )}
       </button>
-      <Button size="sm" variant="ghost" onClick={onMove} className="mt-1.5 h-7 w-full justify-center gap-1.5 text-[12px] text-[var(--accent-strong)]">
-        <ArrowRightLeft size={12} /> Move to…
-      </Button>
+      <button type="button" onClick={onMove} aria-label={`Move ${lead.contact_name ?? 'lead'} to another status`} title="Move to…" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+        <ArrowRightLeft size={15} />
+      </button>
     </div>
   )
 }
@@ -62,6 +75,7 @@ export function LeadBoardPage() {
   const [pipelineId, setPipelineId] = useState('')
   const [staffId, setStaffId] = useState('')
   const [moving, setMoving] = useState<CrmLead | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
 
   const pipelines = useMemo(() => {
     const seen = new Map<string, string>()
@@ -120,16 +134,57 @@ export function LeadBoardPage() {
   }
 
   const hasFilters = search !== '' || pipelineId !== '' || staffId !== ''
+  const pickedFilters = [pipelineId, staffId].filter(Boolean).length
+  // How many of the listed leads sit in each stage, for the stage buttons.
+  const inStage = (id: string | null) => {
+    if (!id) return leads.length
+    const names = new Set(statuses.filter((s) => s.stage_id === id).map((s) => s.lead_status))
+    return leads.filter((l) => l.lead_status && names.has(l.lead_status)).length
+  }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-[var(--surface)]">
-      <PageHeader
-        title="Lead Board"
-        subtitle={`${leads.length}${hasFilters ? ` of ${allLeads.length}` : ''} lead${leads.length === 1 ? '' : 's'}`}
-      />
-      <div className="shrink-0 space-y-2 px-4 pt-3">
-        <SearchBox value={search} onSubmit={setSearch} placeholder="Search name, phone or email…" />
-        <div className="scrollbar-thin flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Stage">
+    <div className="flex h-full flex-col overflow-hidden">
+      <PageHeader title="Lead Board" />
+      <div className="shrink-0 space-y-2 px-3 pt-3 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 [&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+            <SearchBox value={search} onSubmit={setSearch} placeholder="Search name, phone or email…" />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            aria-label={pickedFilters ? `Filters, ${pickedFilters} on` : 'Filters'}
+            className={cn('relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full', showFilters || pickedFilters ? 'bg-[var(--accent)] text-white' : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]')}
+          >
+            <Filter size={18} />
+            {pickedFilters > 0 && <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--error)] px-1 text-[11px] font-bold leading-5 text-white">{pickedFilters}</span>}
+          </button>
+        </div>
+        {showFilters && (
+          <div className={cn('grid gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2', seesAll ? 'grid-cols-2' : 'grid-cols-1')}>
+            <select aria-label="Pipeline" value={pipelineId} onChange={(e) => setPipelineId(e.target.value)} className={SELECT_CLASS}>
+              <option value="">All pipelines</option>
+              {pipelines.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {seesAll && (
+              <select aria-label="Assigned staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} className={SELECT_CLASS}>
+                <option value="">All staff</option>
+                <option value={NO_STATUS}>Unassigned</option>
+                {staff.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>
+                    {`${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() || m.user_id}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+        <div className="flex gap-1.5 overflow-x-auto pb-0.5" role="tablist" aria-label="Stage">
           {[{ id: null as string | null, label: 'All stages' }, ...stageTypes.map((s) => ({ id: s.id as string | null, label: s.lead_stage }))].map((s) => (
             <button
               key={s.id ?? 'all'}
@@ -138,38 +193,22 @@ export function LeadBoardPage() {
               aria-selected={stageId === s.id}
               onClick={() => setStageId(s.id)}
               className={cn(
-                'h-8 shrink-0 rounded-full border px-3 text-[12.5px] font-medium transition-colors',
-                stageId === s.id ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]',
+                'flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold',
+                stageId === s.id ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
               )}
             >
               {s.label}
+              <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', stageId === s.id ? 'bg-white/25' : 'bg-[var(--surface-hover)]')}>{inStage(s.id)}</span>
             </button>
           ))}
         </div>
-        <div className={cn('grid gap-2', seesAll ? 'grid-cols-2' : 'grid-cols-1')}>
-          <select aria-label="Pipeline" value={pipelineId} onChange={(e) => setPipelineId(e.target.value)} className={SELECT_CLASS}>
-            <option value="">All pipelines</option>
-            {pipelines.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-          {seesAll && (
-            <select aria-label="Assigned staff" value={staffId} onChange={(e) => setStaffId(e.target.value)} className={SELECT_CLASS}>
-              <option value="">All staff</option>
-              <option value={NO_STATUS}>Unassigned</option>
-              {staff.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {`${m.first_name ?? ''} ${m.last_name ?? ''}`.trim() || m.user_id}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
+        <p className="text-[12px] font-medium text-[var(--text-muted)]">
+          {leads.length}
+          {hasFilters ? ` of ${allLeads.length}` : ''} lead{leads.length === 1 ? '' : 's'} · swipe for more columns
+        </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-auto px-4 py-3">
+      <div className="min-h-0 flex-1 overflow-x-auto px-3 pb-3 pt-2 sm:px-4">
         {isLoading ? (
           <PageLoader />
         ) : statuses.length === 0 ? (
@@ -183,11 +222,11 @@ export function LeadBoardPage() {
             {columns.map((column) => {
               const items = byColumn.get(column.id) ?? []
               return (
-                <section key={column.id} className="flex h-full w-[78vw] max-w-[300px] shrink-0 snap-start flex-col rounded-xl border border-[var(--border)] bg-[var(--surface-hover)]">
-                  <header className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] px-3 py-2.5">
+                <section key={column.id} className="flex h-full w-[82vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-t-4 border-[var(--border)] bg-[var(--surface-hover)]" style={{ borderTopColor: column.color }}>
+                  <header className="flex shrink-0 items-center gap-2 px-3 py-2" style={{ background: `color-mix(in srgb, ${column.color} 12%, var(--surface))` }}>
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
                     <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--text-h)]">{column.label}</h2>
-                    <span className="rounded-full bg-[var(--surface)] px-2 py-0.5 text-[11.5px] font-semibold tabular-nums text-[var(--text-muted)]">{items.length}</span>
+                    <span className="min-w-6 rounded-full px-2 py-0.5 text-center text-[11.5px] font-bold tabular-nums text-white" style={{ background: column.color }}>{items.length}</span>
                   </header>
                   <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
                     {items.length === 0 ? (
@@ -213,25 +252,26 @@ export function LeadBoardPage() {
           {statuses
             .slice()
             .sort((a, b) => Number(a.stage_id) - Number(b.stage_id) || (a.sequence ?? 0) - (b.sequence ?? 0))
-            .map((s) => {
+            .map((s, i, list) => {
               const current = moving?.lead_status === s.lead_status
               const stage = stageTypes.find((t) => t.id === s.stage_id)?.lead_stage
               return (
-                <button
-                  key={s.id}
-                  type="button"
-                  disabled={current || updateLead.isPending}
-                  onClick={() => moving && moveTo(moving, s)}
-                  className={cn(
-                    'flex w-full items-center gap-2.5 rounded-lg border px-3 py-2.5 text-left text-[13.5px]',
-                    current ? 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
-                  )}
-                >
-                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color ?? NO_STATUS_COLOR }} />
-                  <span className="min-w-0 flex-1 truncate">{s.lead_status}</span>
-                  {stage && <span className="shrink-0 text-[11.5px] text-[var(--text-muted)]">{stage}</span>}
-                  {current && <span className="shrink-0 text-[11.5px] font-medium">Current</span>}
-                </button>
+                <div key={s.id} className="space-y-1.5">
+                  {stage && list[i - 1]?.stage_id !== s.stage_id && <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">{stage}</p>}
+                  <button
+                    type="button"
+                    disabled={current || updateLead.isPending}
+                    onClick={() => moving && moveTo(moving, s)}
+                    className={cn(
+                      'flex min-h-11 w-full items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-[13.5px] font-medium',
+                      current ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
+                    )}
+                  >
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: s.color ?? NO_STATUS_COLOR }} />
+                    <span className="min-w-0 flex-1 truncate">{s.lead_status}</span>
+                    {current && <Check size={16} aria-label="Current" className="shrink-0" />}
+                  </button>
+                </div>
               )
             })}
         </Dialog.Body>

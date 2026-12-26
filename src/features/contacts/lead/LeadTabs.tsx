@@ -6,7 +6,7 @@ import type { CrmActivityEntry, CrmCallLog, CrmDeal, CrmFollowup, CrmMeeting, Cr
 import { MeetingCard } from '@/features/meetings/MeetingCard'
 import { CompleteFollowupDialog, RescheduleFollowupDialog } from '@/features/followups/FollowupDialogs'
 import { DealPaymentBadge, DealPaymentSummary } from '@/features/payments/DealPaymentSummary'
-import { formatDate, formatDateTime } from '@/lib/dateFormat'
+import { formatDate } from '@/lib/dateFormat'
 import { formatDate as formatIstDate, formatTime as formatIstTime } from '@/lib/followupFormat'
 import { cn, formatTalkTime } from '@/lib/utils'
 import { DEAL_STATUS_LABEL, KIND_COLOR } from './leadConstants'
@@ -19,8 +19,8 @@ import { callConnected, followupInstant, formatRupees, whenLabel } from './leadM
 
 function Card({ title, icon: Icon, color, action, children, className }: { title: string; icon: typeof Phone; color: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4', className)}>
-      <div className="mb-3 flex items-center justify-between gap-2">
+    <section className={cn('rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-3', className)}>
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--text-h)]">
           <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }}>
             <Icon size={14} />
@@ -80,26 +80,15 @@ const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'nu
 
 interface OverviewTabProps {
   calls: CrmCallLog[]
-  meetings: CrmMeeting[]
   deals: CrmDeal[]
   discussions: CrmActivityEntry[]
   statusName: (id: string | null) => string | null
-  onCall?: () => void
-  onOpenTab: (tab: 'calls' | 'meeting' | 'deal') => void
-  onScheduleMeeting: () => void
-  onAddDeal: () => void
-  onAddPayment: () => void
-  onNote: () => void
+  onOpenTab: (tab: 'calls' | 'deal') => void
   loading: boolean
 }
 
-export function OverviewTab({ calls, meetings, deals, discussions, statusName, onCall, onOpenTab, onScheduleMeeting, onAddDeal, onAddPayment, onNote, loading }: OverviewTabProps) {
+export function OverviewTab({ calls, deals, discussions, statusName, onOpenTab, loading }: OverviewTabProps) {
   const lastCall = calls[0]
-  const [now] = useState(() => Date.now())
-  const nextMeeting = meetings
-    .filter((m) => m.meeting_status === 'scheduled' && new Date(m.meeting_time).getTime() >= now)
-    .sort((a, b) => new Date(a.meeting_time).getTime() - new Date(b.meeting_time).getTime())[0]
-  const lastHeld = meetings.find((m) => m.meeting_status === 'completed')
   const liveDeals = deals.filter((d) => d.status !== 'canceled')
   const dealValue = liveDeals.reduce((s, d) => s + d.deal_amount, 0)
   const received = liveDeals.reduce((s, d) => s + d.net_paid_amount, 0)
@@ -107,109 +96,50 @@ export function OverviewTab({ calls, meetings, deals, discussions, statusName, o
 
   if (loading) return <PageLoader />
 
+  // Only what has something to say. Adding is done by the buttons above and the note box below, and what is
+  // waiting (meetings, follow-ups) is under the card at the top.
   return (
-    <div className="grid gap-3 md:grid-cols-2 md:gap-4">
-      <Card title="Last call" icon={PhoneCall} color={KIND_COLOR.call} action={calls.length > 0 && <LinkButton onClick={() => onOpenTab('calls')}>Call log</LinkButton>}>
-        {!lastCall ? (
-          <p className="text-[13px] text-[var(--text-muted)]">No calls yet. The first call shows up here.</p>
-        ) : (
-          <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge tone={callConnected(lastCall) ? 'success' : 'error'}>{callConnected(lastCall) ? 'Connected' : 'Not connected'}</Badge>
-              <span className="text-[12px] text-[var(--text-muted)]">{whenLabel(new Date(lastCall.occurred_at))}</span>
-            </div>
-            {lastCall.remark ? <p className="text-[13.5px] text-[var(--text-h)]">{lastCall.remark}</p> : <p className="text-[13px] italic text-[var(--text-muted)]">No remark left.</p>}
-            {statusName(lastCall.lead_status_id) && <p className="text-[12px] text-[var(--text-muted)]">Status set to {statusName(lastCall.lead_status_id)}</p>}
-            <p className="text-[12px] text-[var(--text-muted)]">
-              {calls.length} call{calls.length === 1 ? '' : 's'} · {calls.filter(callConnected).length} connected
-            </p>
+    <div className="grid gap-2 md:grid-cols-2 md:gap-3">
+      {lastCall && (
+        <Card title="Last call" icon={PhoneCall} color={KIND_COLOR.call} action={<LinkButton onClick={() => onOpenTab('calls')}>All {calls.length}</LinkButton>}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone={callConnected(lastCall) ? 'success' : 'error'}>{callConnected(lastCall) ? 'Connected' : 'Not connected'}</Badge>
+            <span className="text-[12px] text-[var(--text-muted)]">{whenLabel(new Date(lastCall.occurred_at))}</span>
           </div>
-        )}
-        {onCall && (
-          <button
-            type="button"
-            onClick={onCall}
-            className="mt-3 inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border)] px-4 text-[13.5px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
-          >
-            <Phone size={14} /> Call now
-          </button>
-        )}
-      </Card>
+          {lastCall.remark && <p className="mt-1 text-[13px] text-[var(--text-h)]">{lastCall.remark}</p>}
+          {statusName(lastCall.lead_status_id) && <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">Set to {statusName(lastCall.lead_status_id)}</p>}
+        </Card>
+      )}
 
-      <Card
-        title="Meeting"
-        icon={CalendarClock}
-        color={KIND_COLOR.meeting}
-        action={
-          <span className="flex gap-1">
-            {meetings.length > 0 && <LinkButton onClick={() => onOpenTab('meeting')}>View</LinkButton>}
-            <LinkButton onClick={onScheduleMeeting}>Schedule</LinkButton>
-          </span>
-        }
-      >
-        {nextMeeting ? (
-          <div className="space-y-1">
-            <p className="font-display text-[17px] font-semibold text-[var(--text-h)]">{whenLabel(new Date(nextMeeting.meeting_time))}</p>
-            {(nextMeeting.meeting_type || nextMeeting.meeting_summary) && (
-              <p className="line-clamp-2 text-[13px] text-[var(--text-muted)]">{[nextMeeting.meeting_type, nextMeeting.meeting_summary].filter(Boolean).join(' · ')}</p>
-            )}
-          </div>
-        ) : (
-          <p className="text-[13px] text-[var(--text-muted)]">No meeting scheduled.</p>
-        )}
-        {lastHeld && <p className="mt-2 text-[12px] text-[var(--text-muted)]">Last held {formatDateTime(lastHeld.meeting_time)}</p>}
-      </Card>
+      {liveDeals.length > 0 && (
+        <Card title="Money" icon={Handshake} color={KIND_COLOR.deal} action={<LinkButton onClick={() => onOpenTab('deal')}>View</LinkButton>}>
+          <dl className="grid grid-cols-3 gap-2">
+            {[
+              { label: 'Deal', value: dealValue, tone: 'text-[var(--text-h)]' },
+              { label: 'Received', value: received, tone: 'text-[var(--success)]' },
+              { label: 'Balance', value: balance, tone: balance > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-h)]' },
+            ].map((x) => (
+              <div key={x.label} className="rounded-lg bg-[var(--bg)] px-2 py-1.5">
+                <dt className="text-[11px] text-[var(--text-muted)]">{x.label}</dt>
+                <dd className={cn('font-mono-num truncate text-[13.5px] font-semibold', x.tone)}>{formatRupees(x.value)}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+      )}
 
-      <Card
-        title="Deals & money"
-        icon={Handshake}
-        color={KIND_COLOR.deal}
-        action={
-          <span className="flex gap-1">
-            {deals.length > 0 && <LinkButton onClick={() => onOpenTab('deal')}>View</LinkButton>}
-            <LinkButton onClick={onAddDeal}>New deal</LinkButton>
-          </span>
-        }
-      >
-        {liveDeals.length === 0 ? (
-          <p className="text-[13px] text-[var(--text-muted)]">No deal yet. Add one when the client agrees to buy.</p>
-        ) : (
-          <>
-            <dl className="grid grid-cols-3 gap-2">
-              {[
-                { label: 'Deal value', value: dealValue, tone: 'text-[var(--text-h)]' },
-                { label: 'Received', value: received, tone: 'text-[var(--success)]' },
-                { label: 'Balance', value: balance, tone: balance > 0 ? 'text-[var(--warning)]' : 'text-[var(--text-h)]' },
-              ].map((x) => (
-                <div key={x.label} className="rounded-lg bg-[var(--bg)] px-2.5 py-2">
-                  <dt className="text-[11px] text-[var(--text-muted)]">{x.label}</dt>
-                  <dd className={cn('font-mono-num truncate text-[14px] font-semibold', x.tone)}>{formatRupees(x.value)}</dd>
-                </div>
-              ))}
-            </dl>
-            {balance > 0 && (
-              <button type="button" onClick={onAddPayment} className="mt-3 inline-flex h-10 items-center gap-2 rounded-full border border-[var(--border)] px-4 text-[13.5px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
-                <IndianRupee size={14} /> Add payment
-              </button>
-            )}
-          </>
-        )}
-      </Card>
-
-      <Card title="Discussion" icon={MessageSquareText} color={KIND_COLOR.note} action={<LinkButton onClick={onNote}>Add note</LinkButton>}>
-        {discussions.length === 0 ? (
-          <p className="text-[13px] text-[var(--text-muted)]">No notes yet. Write what the client said so the next caller knows.</p>
-        ) : (
-          <ul className="space-y-2">
+      {discussions.length > 0 && (
+        <Card title="Notes" icon={MessageSquareText} color={KIND_COLOR.note}>
+          <ul className="space-y-1.5">
             {discussions.slice(0, 3).map((d) => (
-              <li key={d.id} className="rounded-lg bg-[var(--bg)] px-3 py-2">
+              <li key={d.id} className="rounded-lg bg-[var(--bg)] px-2.5 py-1.5">
                 <p className="whitespace-pre-wrap text-[13px] text-[var(--text-h)]">{d.summary.replace(/^Discussion updated:\s*/, '')}</p>
-                <p className="mt-0.5 text-[11px] text-[var(--text-muted)]">{whenLabel(new Date(d.created_at))}</p>
+                <p className="text-[11px] text-[var(--text-muted)]">{whenLabel(new Date(d.created_at))}</p>
               </li>
             ))}
           </ul>
-        )}
-      </Card>
+        </Card>
+      )}
     </div>
   )
 }

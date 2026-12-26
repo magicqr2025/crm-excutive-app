@@ -1,17 +1,23 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { AlertTriangle, Bug, Check, FileText, Lightbulb, Paperclip, Sparkles, Tag, User } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { ContactPicker } from '@/components/ui/ContactPicker'
-import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Input, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
 import { useCreateTicket, useTicketMasters } from '@/api/queries'
 import type { CrmContact } from '@/api/crmApi'
 import type { TicketType } from '@/api/ticketsApi'
 import { cn } from '@/lib/utils'
+import { FormSection } from '@/features/meetings/MeetingCreateForm'
 import { AttachmentPicker } from './TicketAttachments'
-import { SELECT_CLASS, TICKET_TYPE_OPTIONS } from './ticketUi'
+import { ChoiceField } from './ChoiceField'
+import { TICKET_TYPE_OPTIONS } from './ticketUi'
+
+const TYPE_ICONS = { issue: AlertTriangle, error: Bug, feature_request: Sparkles, suggestion: Lightbulb }
+// One colour per type, so they can be told apart at a glance.
+const TYPE_COLORS = { issue: '#d97706', error: '#dc2626', feature_request: '#2563eb', suggestion: '#059669' }
 
 /** Raise a ticket: what it is about, a subject, category, details, an optional customer and attachments. */
 export function TicketCreatePage() {
@@ -46,22 +52,15 @@ export function TicketCreatePage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <PageHeader
-        title="New ticket"
-        subtitle="Report an issue, an error, or ask for something"
-        action={
-          <Button size="sm" variant="secondary" onClick={() => navigate('/tickets')}>
-            <ArrowLeft size={14} /> Back
-          </Button>
-        }
-      />
-      <div className="mx-auto w-full max-w-2xl space-y-5 p-4">
-        <div>
-          <p className="mb-2 text-[13px] font-medium text-[var(--text-h)]">What is this about?</p>
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="New ticket" />
+      <div className="mx-auto w-full max-w-2xl space-y-3 p-3 sm:p-4">
+        <FormSection icon={Tag} title="What is this about?">
           <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Ticket type">
             {TICKET_TYPE_OPTIONS.map((o) => {
               const active = ticketType === o.value
+              const Icon = TYPE_ICONS[o.value]
+              const color = TYPE_COLORS[o.value]
               return (
                 <button
                   key={o.value}
@@ -69,62 +68,59 @@ export function TicketCreatePage() {
                   role="radio"
                   aria-checked={active}
                   onClick={() => setTicketType(o.value)}
-                  className={cn('rounded-lg border px-3 py-2.5 text-left', active ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)] hover:bg-[var(--surface-hover)]')}
+                  className={cn('flex min-h-14 items-center gap-2.5 rounded-2xl border px-3 py-2 text-left', !active && 'border-[var(--border)]')}
+                  style={active ? { borderColor: color, boxShadow: `0 0 0 1px ${color}`, background: `${color}1f` } : undefined}
                 >
-                  <span className={cn('block text-[13px] font-medium', active ? 'text-[var(--accent-strong)]' : 'text-[var(--text-h)]')}>{o.label}</span>
-                  <span className="mt-0.5 block text-[11.5px] leading-snug text-[var(--text-muted)]">{o.hint}</span>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={active ? { background: color, color: '#fff' } : { background: `${color}1f`, color }}>
+                    <Icon size={17} aria-hidden />
+                  </span>
+                  <span className="min-w-0 flex-1 text-[13px] font-semibold leading-tight text-[var(--text-h)]">{o.label}</span>
+                  {active && <Check size={16} aria-hidden className="shrink-0" style={{ color }} />}
                 </button>
               )
             })}
           </div>
-        </div>
+          <p className="text-[12px] text-[var(--text-muted)]">{TICKET_TYPE_OPTIONS.find((o) => o.value === ticketType)?.hint}</p>
+        </FormSection>
 
-        <Field label="Subject *">
-          <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} placeholder="Short summary, e.g. Cannot send template messages" />
-        </Field>
+        <FormSection icon={FileText} title="Ticket">
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-[var(--text-muted)]">Subject *</span>
+            <Input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={200} placeholder="e.g. Cannot send template messages" className="h-11 rounded-2xl" />
+          </label>
+          <ChoiceField label="Category *" value={categoryId} options={[{ value: '', label: 'Select a category' }, ...categories.map((c) => ({ value: c.id, label: c.name }))]} onChange={setCategoryId} />
+          {categories.length === 0 && <p className="text-[12px] text-[var(--warning)]">No categories yet — an admin needs to add some in the admin app first.</p>}
+          <ChoiceField label="Page URL" value={productId} options={[{ value: '', label: 'Not sure / general' }, ...products.map((p) => ({ value: p.id, label: p.name }))]} onChange={setProductId} />
+          <label className="block">
+            <span className="mb-1 block text-[11.5px] font-medium text-[var(--text-muted)]">Details *</span>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={6} maxLength={10000} placeholder="What happened, what you expected, and the steps to reproduce it." className="rounded-2xl" />
+          </label>
+        </FormSection>
 
-        <Field label="Category *">
-          <select value={categoryId} onChange={(e) => setCategoryId(e.target.value)} className={SELECT_CLASS}>
-            <option value="">Select a category</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {categories.length === 0 && <p className="-mt-3 text-[12px] text-[var(--warning)]">No categories yet — an admin needs to add some in the admin app first.</p>}
-
-        <Field label="Page URL">
-          <select value={productId} onChange={(e) => setProductId(e.target.value)} className={SELECT_CLASS}>
-            <option value="">Not sure / general</option>
-            {products.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-
-        <Field label="Details *" hint="What happened, what you expected, and the steps to reproduce it.">
-          <Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={7} maxLength={10000} />
-        </Field>
-
-        <Field label="Customer" hint="Optional — link a contact this ticket is about.">
+        <FormSection icon={User} title="Customer (optional)">
           <ContactPicker value={contact} onChange={setContact} />
-        </Field>
+        </FormSection>
 
-        <Field label="Attachments" hint="Screenshots, PDF, Word, Excel, CSV or text. Up to 5 files, 5 MB each.">
-          <AttachmentPicker files={files} onChange={setFiles} />
-        </Field>
+        <FormSection icon={Paperclip} title="Attachments (optional)">
+          <div className="[&>div>button]:flex [&>div>button]:h-14 [&>div>button]:w-full [&>div>button]:justify-center [&>div>button]:rounded-2xl [&>div>button]:border-2 [&>div>button]:border-dashed [&>div>button]:text-[13.5px]">
+            <AttachmentPicker files={files} onChange={setFiles} />
+          </div>
+          <p className="text-[12px] text-[var(--text-muted)]">Screenshots, PDF, Word, Excel, CSV or text. Up to 5 files, 5 MB each.</p>
+        </FormSection>
+      </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-[var(--border)] pt-4">
-          <Button variant="secondary" size="sm" onClick={() => navigate('/tickets')}>
-            Cancel
-          </Button>
-          <Button size="sm" disabled={!valid || create.isPending} onClick={submit}>
-            {create.isPending ? 'Raising…' : 'Raise ticket'}
-          </Button>
+      <div className="sticky bottom-0 mt-auto border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+        <div className="mx-auto w-full max-w-2xl">
+          {!valid && <p className="mb-1.5 text-center text-[12px] text-[var(--text-muted)]">Fill in the subject, category and details.</p>}
+          <div className="flex gap-2">
+            <Button variant="secondary" className="h-12 flex-1 justify-center rounded-full" onClick={() => navigate('/tickets')}>
+              Cancel
+            </Button>
+            <Button className="h-12 flex-[2] justify-center gap-1.5 rounded-full" disabled={!valid || create.isPending} onClick={submit}>
+              <Check size={17} aria-hidden />
+              {create.isPending ? 'Raising…' : 'Raise ticket'}
+            </Button>
+          </div>
         </div>
       </div>
     </div>

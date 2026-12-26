@@ -1,12 +1,11 @@
 import { useRef } from 'react'
-import { Link2, Paperclip, Plus, Upload, X } from 'lucide-react'
+import { Link2, MessageSquare, Paperclip, Plus, Upload, X } from 'lucide-react'
 import type { MessageTemplate } from '@/api/templatesApi'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
-import { chipClass } from '@/features/reports/reportStyles'
 import { Section } from '@/features/team/teamParts'
-import { SELECT_CLASSES } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { uploadCampaignFile } from '@/lib/cloudMedia'
 import { useAuthStore } from '@/store/useAuthStore'
 import {
@@ -30,6 +29,7 @@ import {
   type VariableSource,
   type VariableValue,
 } from './campaignDraft'
+import { Segmented } from './Segmented'
 import type { useCampaignUpload } from './useCampaignUpload'
 
 interface MessageSectionProps {
@@ -41,20 +41,29 @@ interface MessageSectionProps {
   template: MessageTemplate | undefined
   upload: ReturnType<typeof useCampaignUpload>
   error: string | undefined
+  /** Leaves for the template page and comes back to this draft. */
+  onNewTemplate: () => void
 }
 
 export function MessageSection(props: MessageSectionProps) {
   const { config, kind, onKind, error } = props
   return (
-    <Section title="Message" hint="An approved template, or your own message to people who wrote in the last 24 hours.">
-      {customAllowed(config) && (
-        <div className="flex gap-1.5" role="group" aria-label="Kind of message">
-          {(['template', 'custom'] as const).map((value) => (
-            <button key={value} type="button" aria-pressed={kind === value} onClick={() => onKind(value)} className={chipClass(kind === value)}>
-              {value === 'template' ? 'Template' : 'Custom message'}
-            </button>
-          ))}
-        </div>
+    <Section icon={<MessageSquare size={18} />} title="Message" hint="An approved template, or your own message to active chats.">
+      {config.audienceType === 'session' && (
+        <Segmented
+          label="Kind of message"
+          value={kind}
+          options={[
+            { value: 'template', label: 'Template' },
+            { value: 'custom', label: 'Custom message' },
+          ]}
+          onChange={onKind}
+        />
+      )}
+      {kind === 'custom' && !customAllowed(config) && (
+        <p className="rounded-2xl bg-[color-mix(in_oklab,var(--warning)_14%,var(--surface))] px-3 py-2.5 text-[12.5px] text-[var(--text-h)]">
+          WhatsApp only delivers a custom message to people who wrote in the last 24 hours. To send it, choose <b>24h</b> under Audience, or use a template.
+        </p>
       )}
       {kind === 'custom' ? <CustomFields {...props} /> : <TemplateFields {...props} />}
       {error && (
@@ -66,7 +75,7 @@ export function MessageSection(props: MessageSectionProps) {
   )
 }
 
-function TemplateFields({ config, onChange, templates, template, upload }: MessageSectionProps) {
+function TemplateFields({ config, onChange, templates, template, upload, onNewTemplate }: MessageSectionProps) {
   const { show } = useToast()
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -97,18 +106,26 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
 
   return (
     <>
-      <Field label="Template *" hint="Only templates WhatsApp has approved.">
-        <select value={config.templateId} onChange={(e) => pickTemplate(e.target.value)} className={`${SELECT_CLASSES} h-11 w-full`}>
-          <option value="">Select a template</option>
-          {/* A saved choice that is no longer approved stays visible. */}
-          {config.templateId && !approved.some((t) => t.id === config.templateId) && <option value={config.templateId}>{template?.name ?? 'Unavailable template'} (not approved)</option>}
-          {approved.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <div>
+        <ChoiceField
+          label="Template *"
+          value={config.templateId}
+          options={[
+            { value: '', label: 'Select a template' },
+            // A saved choice that is no longer approved stays visible.
+            ...(config.templateId && !approved.some((t) => t.id === config.templateId) ? [{ value: config.templateId, label: `${template?.name ?? 'Unavailable template'} (not approved)` }] : []),
+            ...approved.map((t) => {
+              const kind = headerKindOf(t)
+              return { value: t.id, label: kind && kind !== 'unknown' ? `${t.name} · ${kind.toLowerCase()} header` : t.name }
+            }),
+          ]}
+          onChange={pickTemplate}
+        />
+        <p className="mt-1 text-[12px] text-[var(--text-muted)]">Only templates WhatsApp has approved.</p>
+        <Button type="button" variant="secondary" className="mt-2 h-11 w-full justify-center gap-1.5 rounded-full" onClick={onNewTemplate} disabled={upload.uploading}>
+          <Plus size={14} /> New template
+        </Button>
+      </div>
 
       {header && header !== 'unknown' && (
         <div className="space-y-1.5">
@@ -127,7 +144,7 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
           <p className="break-all text-[13px] text-[var(--text-muted)]" aria-live="polite">
             {upload.uploading ? 'Uploading…' : config.headerMedia?.url && config.headerMedia.url === template?.headerMediaUrl ? 'Using the file saved with the template.' : config.headerMedia ? `Uploaded: ${config.headerMedia.fileName}` : 'Everyone gets this file above the message.'}
           </p>
-          <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5" onClick={() => fileRef.current?.click()} disabled={upload.uploading}>
+          <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5 rounded-full" onClick={() => fileRef.current?.click()} disabled={upload.uploading}>
             <Upload size={15} /> {config.headerMedia ? 'Replace file' : `Choose ${HEADER_RULES[header].hint}`}
           </Button>
         </div>
@@ -136,27 +153,16 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
       {(template?.variables ?? []).map((name) => {
         const value = config.templateVariables[name]
         return (
-          <div key={name} className="space-y-2 rounded-xl p-3 ring-1 ring-[var(--border)]">
-            <label className="block">
-              <span className="mb-1 block text-[13px] font-medium text-[var(--text-h)]">
-                What goes in <span className="font-mono">{`{{${name}}}`}</span> *
-              </span>
-              <select
-                value={value?.source ?? ''}
-                onChange={(e) => setVariable(name, { source: e.target.value as VariableSource, text: value?.text, fallback: value?.fallback })}
-                className={`${SELECT_CLASSES} h-11 w-full`}
-              >
-                <option value="">Choose a value</option>
-                {VARIABLE_SOURCES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {value?.source === 'text' && <Input value={value.text ?? ''} onChange={(e) => setVariable(name, { source: 'text', text: e.target.value })} placeholder="Same text for everyone" aria-label={`Text for {{${name}}}`} className="h-11" />}
+          <div key={name} className="space-y-2 rounded-2xl p-3 ring-1 ring-[var(--border)]">
+            <ChoiceField
+              label={`What goes in {{${name}}} *`}
+              value={value?.source ?? ''}
+              options={[{ value: '', label: 'Choose a value' }, ...VARIABLE_SOURCES.map((s) => ({ value: s.value, label: s.label }))]}
+              onChange={(source) => setVariable(name, { source: source as VariableSource, text: value?.text, fallback: value?.fallback })}
+            />
+            {value?.source === 'text' && <Input value={value.text ?? ''} onChange={(e) => setVariable(name, { source: 'text', text: e.target.value })} placeholder="Same text for everyone" aria-label={`Text for {{${name}}}`} className="h-11 rounded-2xl" />}
             {value && NEEDS_FALLBACK.includes(value.source) && (
-              <Input value={value.fallback ?? ''} onChange={(e) => setVariable(name, { ...value, fallback: e.target.value })} placeholder={value.source === 'name' ? 'If empty, send: there' : 'If empty, send: -'} aria-label={`Text when {{${name}}} is empty`} className="h-11" />
+              <Input value={value.fallback ?? ''} onChange={(e) => setVariable(name, { ...value, fallback: e.target.value })} placeholder={value.source === 'name' ? 'If empty, send: there' : 'If empty, send: -'} aria-label={`Text when {{${name}}} is empty`} className="h-11 rounded-2xl" />
             )}
           </div>
         )
@@ -167,7 +173,7 @@ function TemplateFields({ config, onChange, templates, template, upload }: Messa
         const problem = buttonValueProblem(input, typed)
         return (
           <Field key={input.index} label={input.kind === 'copy_code' ? 'Offer code' : `Value for the “${input.text}” link`} error={problem ?? undefined} hint={input.defaultValue ? `Left empty: ${input.defaultValue}. Same for everyone.` : 'Same for everyone.'}>
-            <Input value={typed} onChange={(e) => onChange((c) => ({ ...c, templateButtonValues: { ...c.templateButtonValues, [String(input.index)]: e.target.value } }))} className="h-11" />
+            <Input value={typed} onChange={(e) => onChange((c) => ({ ...c, templateButtonValues: { ...c.templateButtonValues, [String(input.index)]: e.target.value } }))} className="h-11 rounded-2xl" />
           </Field>
         )
       })}
@@ -214,7 +220,7 @@ function CustomFields({ config, onChange, upload }: MessageSectionProps) {
   return (
     <>
       <Field label={config.customMedia ? 'Caption' : 'Message *'} hint={`${(config.messageText ?? '').length}/${textLimit(config)}`}>
-        <Textarea rows={5} value={config.messageText ?? ''} onChange={(e) => set({ messageText: e.target.value })} />
+        <Textarea rows={5} value={config.messageText ?? ''} onChange={(e) => set({ messageText: e.target.value })} className="rounded-2xl" />
       </Field>
       {fileInput('image', imageRef)}
       {fileInput('file', fileRef)}
@@ -240,10 +246,10 @@ function CustomFields({ config, onChange, upload }: MessageSectionProps) {
         </div>
       ) : (
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" variant="secondary" className="h-11 justify-center gap-1.5" onClick={() => imageRef.current?.click()}>
+          <Button type="button" variant="secondary" className="h-11 justify-center gap-1.5 rounded-full" onClick={() => imageRef.current?.click()}>
             <Plus size={14} /> Image
           </Button>
-          <Button type="button" variant="secondary" className="h-11 justify-center gap-1.5" onClick={() => fileRef.current?.click()}>
+          <Button type="button" variant="secondary" className="h-11 justify-center gap-1.5 rounded-full" onClick={() => fileRef.current?.click()}>
             <Plus size={14} /> File
           </Button>
         </div>
@@ -253,30 +259,30 @@ function CustomFields({ config, onChange, upload }: MessageSectionProps) {
         <div className="space-y-2">
           {buttons.map((label, i) => (
             <div key={i} className="flex items-center gap-1">
-              <Input value={label} onChange={(e) => set({ customButtons: buttons.map((b, j) => (j === i ? e.target.value : b)) })} maxLength={MAX_REPLY_LENGTH} placeholder={`Reply button ${i + 1}`} aria-label={`Reply button ${i + 1}`} className="h-11" />
+              <Input value={label} onChange={(e) => set({ customButtons: buttons.map((b, j) => (j === i ? e.target.value : b)) })} maxLength={MAX_REPLY_LENGTH} placeholder={`Reply button ${i + 1}`} aria-label={`Reply button ${i + 1}`} className="h-11 rounded-2xl" />
               <Button type="button" variant="ghost" className="h-11 w-10 shrink-0 justify-center p-0" onClick={() => set({ customButtons: buttons.filter((_, j) => j !== i) })} aria-label={`Remove reply button ${i + 1}`}>
                 <X size={15} />
               </Button>
             </div>
           ))}
           {buttons.length < MAX_REPLY_BUTTONS && (
-            <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5" onClick={() => set({ customButtons: [...buttons, ''] })}>
+            <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5 rounded-full" onClick={() => set({ customButtons: [...buttons, ''] })}>
               <Plus size={14} /> Reply button
             </Button>
           )}
         </div>
       )}
       {config.customLink ? (
-        <div className="space-y-2 rounded-xl p-3 ring-1 ring-[var(--border)]">
-          <Input value={config.customLink.label} onChange={(e) => set({ customLink: { ...config.customLink!, label: e.target.value } })} maxLength={MAX_LINK_LABEL} placeholder="Button label" aria-label="Link button label" className="h-11" />
-          <Input value={config.customLink.url} onChange={(e) => set({ customLink: { ...config.customLink!, url: e.target.value } })} placeholder="https://…" aria-label="Link button address" autoCapitalize="none" className="h-11" />
+        <div className="space-y-2 rounded-2xl p-3 ring-1 ring-[var(--border)]">
+          <Input value={config.customLink.label} onChange={(e) => set({ customLink: { ...config.customLink!, label: e.target.value } })} maxLength={MAX_LINK_LABEL} placeholder="Button label" aria-label="Link button label" className="h-11 rounded-2xl" />
+          <Input value={config.customLink.url} onChange={(e) => set({ customLink: { ...config.customLink!, url: e.target.value } })} placeholder="https://…" aria-label="Link button address" autoCapitalize="none" className="h-11 rounded-2xl" />
           <Button type="button" variant="ghost" className="h-10" onClick={() => set({ customLink: null })}>
             Remove link button
           </Button>
         </div>
       ) : (
         buttons.length === 0 && (
-          <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5" onClick={() => set({ customLink: { label: '', url: '' } })}>
+          <Button type="button" variant="secondary" className="h-11 w-full justify-center gap-1.5 rounded-full" onClick={() => set({ customLink: { label: '', url: '' } })}>
             <Link2 size={14} /> Link button instead
           </Button>
         )

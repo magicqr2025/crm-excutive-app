@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { Calendar, X } from 'lucide-react'
+import { Check, PhoneCall, PhoneOff, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { CalendarField } from '@/components/ui/CalendarField'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { useToast } from '@/components/ui/useToast'
 import { useCreateCallLog, useLeadFlags, useLeadStageTypes, useLeadStatuses } from '@/api/queries'
 import { fetchContactActiveFollowups, updateFollowup, type CallOutcome, type CrmLead } from '@/api/crmApi'
@@ -17,10 +18,17 @@ const NOT_CONNECTED_REASONS = [
   'Other reason',
 ]
 const QUICK_FOLLOWUPS = [
-  { label: '1 hour', hours: 1 },
-  { label: '6 hour', hours: 6 },
-  { label: '1 day', hours: 24 },
+  { label: 'In 1 hour', hours: 1 },
+  { label: 'In 6 hours', hours: 6 },
+  { label: 'Tomorrow', hours: 24 },
 ]
+
+// The next follow-up's time, picked in two app dropdowns so no list can run off the screen.
+const HOUR_OPTIONS = [
+  { value: '', label: 'Hour' },
+  ...Array.from({ length: 24 }, (_, h) => ({ value: String(h).padStart(2, '0'), label: `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}` })),
+]
+const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0')).map((m) => ({ value: m, label: `${m} min` }))
 
 function formatElapsed(totalSeconds: number) {
   const m = Math.floor(totalSeconds / 60)
@@ -60,7 +68,17 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
   const [leadStatusId, setLeadStatusId] = useState('')
   const [remark, setRemark] = useState('')
   const [quickHours, setQuickHours] = useState<number | null>(null)
-  const [customDateTime, setCustomDateTime] = useState('')
+  const [customDate, setCustomDate] = useState('')
+  const [customHour, setCustomHour] = useState('')
+  const [customMinute, setCustomMinute] = useState('00')
+  // Counts only once both the date and the hour are chosen.
+  const customDateTime = customDate && customHour ? `${customDate}T${customHour}:${customMinute}` : ''
+  const customUnfinished = Boolean(customDate) !== Boolean(customHour)
+  function clearCustom() {
+    setCustomDate('')
+    setCustomHour('')
+    setCustomMinute('00')
+  }
   // One flag per call (or none), from the business's active flags.
   const { data: allFlags = [] } = useLeadFlags()
   const pickableFlags = allFlags.filter((f) => f.active)
@@ -81,7 +99,7 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
     setLeadStatusId('')
     setRemark('')
     setQuickHours(null)
-    setCustomDateTime('')
+    clearCustom()
     setFlagId(null)
     setFlagNote('')
   }, [lead.id])
@@ -102,7 +120,7 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
   const nextInPast = quickHours === null && customDateTime !== '' && new Date(customDateTime).getTime() < Date.now() - 60_000
   // Not connected: the client must be tried again, so a next follow-up is required.
   const nextRequired = outcome === 'not_connected'
-  const valid = outcomeValid && (!anyFlagOn || flagNote.trim().length > 0) && !nextInPast && (!nextRequired || hasNext)
+  const valid = outcomeValid && (!anyFlagOn || flagNote.trim().length > 0) && !nextInPast && !customUnfinished && (!nextRequired || hasNext)
 
   // The call result, written as the note on the follow-up(s) this call closes.
   function callNote(): string {
@@ -175,50 +193,46 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
     )
   }
 
+  const box = 'space-y-3 rounded-2xl bg-[var(--surface-hover)] p-3.5'
+  const heading = 'text-[14px] font-semibold text-[var(--text-h)]'
+  const clearButton = 'flex h-8 shrink-0 items-center gap-1 rounded-full bg-[var(--error-bg)] px-3 text-[12.5px] font-semibold text-[var(--error)]'
+  const textArea = 'w-full resize-none rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-sm text-[var(--text-h)]'
+  // A tappable row around a real radio or tick box.
+  const row = (on: boolean) =>
+    cn('flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border bg-[var(--surface)] px-3 py-2 text-[13.5px] text-[var(--text-h)]', on ? 'border-[var(--accent)] font-semibold ring-2 ring-[var(--accent-bg)]' : 'border-[var(--border)]')
+  const outcomeButton = (on: boolean, color: string) => ({
+    className: cn('flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl border-2 text-[13.5px] font-semibold', on ? 'text-white shadow-sm' : 'bg-[var(--surface)]'),
+    style: on ? { background: color, borderColor: color } : { color, borderColor: `color-mix(in oklab, ${color} 35%, transparent)` },
+  })
+
   return (
-    <div className="space-y-4 rounded-2xl border border-[var(--border)] p-5">
-      <div>
-        <p className="text-[15px] font-semibold text-[var(--text-h)]">Call Status</p>
-        <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1">
-          <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)] animate-pulse motion-reduce:animate-none" />
-          <span className="font-mono-num text-[13px] font-semibold text-[var(--accent-strong)]">{formatElapsed(elapsed)}</span>
-        </div>
+    <div className="space-y-3 rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--border)]">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[16px] font-bold text-[var(--text-h)]">Call Status</p>
+        <span className="flex items-center gap-1.5 rounded-full bg-[var(--accent-bg)] px-3 py-1.5">
+          <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)] motion-reduce:animate-none" />
+          <span className="font-mono-num text-[14px] font-semibold text-[var(--accent-strong)]">{formatElapsed(elapsed)}</span>
+        </span>
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
-        <button
-          type="button"
-          onClick={() => setOutcome('not_connected')}
-          className={cn(
-            'rounded-xl border py-3 text-[13px] font-semibold',
-            outcome === 'not_connected'
-              ? 'border-[var(--error)] bg-[var(--error-bg)] text-[var(--error)]'
-              : 'border-[var(--border)] text-[var(--error)] hover:bg-[var(--error-bg)]',
-          )}
-        >
+        <button type="button" aria-pressed={outcome === 'not_connected'} onClick={() => setOutcome('not_connected')} {...outcomeButton(outcome === 'not_connected', 'var(--error)')}>
+          <PhoneOff size={22} aria-hidden />
           Not Connected
         </button>
-        <button
-          type="button"
-          onClick={() => setOutcome('connected')}
-          className={cn(
-            'rounded-xl border py-3 text-[13px] font-semibold',
-            outcome === 'connected'
-              ? 'border-[var(--success)] bg-[var(--success-bg)] text-[var(--success)]'
-              : 'border-[var(--border)] text-[var(--success)] hover:bg-[var(--success-bg)]',
-          )}
-        >
+        <button type="button" aria-pressed={outcome === 'connected'} onClick={() => setOutcome('connected')} {...outcomeButton(outcome === 'connected', 'var(--success)')}>
+          <PhoneCall size={22} aria-hidden />
           Yes Connected
         </button>
       </div>
 
       {outcome === 'not_connected' && (
-        <div className="rounded-xl border border-[var(--border)] p-3.5">
-          <p className="mb-2 text-[13px] font-semibold text-[var(--text-h)]">Please specify the reason? *</p>
+        <div className={box}>
+          <p className={heading}>Please specify the reason? *</p>
           <div className="space-y-1.5">
             {NOT_CONNECTED_REASONS.map((r) => (
-              <label key={r} className="flex items-center gap-2 text-[13px] text-[var(--text)]">
-                <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} className="accent-[var(--accent)]" />
+              <label key={r} className={row(reason === r)}>
+                <input type="radio" name="reason" checked={reason === r} onChange={() => setReason(r)} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
                 {r}
               </label>
             ))}
@@ -227,128 +241,155 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
       )}
 
       {outcome === 'connected' && (
-        <div className="rounded-xl border border-[var(--border)] p-3.5 space-y-3">
+        <div className={box}>
+          <ChoiceField
+            label="Stage *"
+            value={stageTypeId}
+            options={[{ value: '', label: 'Select stage' }, ...stageTypes.map((s) => ({ value: s.id, label: s.lead_stage }))]}
+            onChange={setStageTypeId}
+          />
           <div>
-            <p className="mb-1.5 text-[13px] font-semibold text-[var(--text-h)]">Stage *</p>
-            <select
-              value={stageTypeId}
-              onChange={(e) => setStageTypeId(e.target.value)}
-              className="h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-h)]"
-            >
-              <option value="">Select stage</option>
-              {stageTypes.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.lead_stage}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <p className="mb-1.5 text-[13px] font-semibold text-[var(--text-h)]">Status *</p>
-            <div className="space-y-1.5">
+            <p className={cn(heading, 'mb-1.5')}>Status *</p>
+            <div className="grid grid-cols-2 gap-1.5">
               {leadStatuses
                 .filter((s) => s.stage_id === stageTypeId)
                 .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
                 .map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 text-[13px] text-[var(--text)]">
-                    <input
-                      type="radio"
-                      name="status"
-                      checked={leadStatusId === s.id}
-                      onChange={() => setLeadStatusId(s.id)}
-                      className="accent-[var(--accent)]"
-                    />
-                    {s.lead_status}
+                  <label key={s.id} className={row(leadStatusId === s.id)}>
+                    <input type="radio" name="status" checked={leadStatusId === s.id} onChange={() => setLeadStatusId(s.id)} className="h-4 w-4 shrink-0 accent-[var(--accent)]" />
+                    <span className="min-w-0 break-words">{s.lead_status}</span>
                   </label>
                 ))}
-              {stageTypeId && leadStatuses.filter((s) => s.stage_id === stageTypeId).length === 0 && (
-                <p className="text-[12.5px] text-[var(--text-muted)]">No statuses configured for this stage yet.</p>
-              )}
             </div>
+            {!stageTypeId && <p className="text-[12.5px] text-[var(--text-muted)]">Choose a stage to see its statuses.</p>}
+            {stageTypeId && leadStatuses.filter((s) => s.stage_id === stageTypeId).length === 0 && (
+              <p className="text-[12.5px] text-[var(--text-muted)]">No statuses configured for this stage yet.</p>
+            )}
           </div>
         </div>
       )}
 
       {outcome && (
-        <div className="rounded-xl border border-[var(--border)] p-3.5 space-y-3">
-          <p className="text-[13px] font-semibold text-[var(--text-h)]">Select next action{nextRequired ? ' *' : ''}</p>
-          {nextRequired && !hasNext && <p className="text-[12px] text-[var(--text-muted)]">Not connected — pick when to try again.</p>}
-          <div className="flex flex-wrap gap-2">
+        <div className={box}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={heading}>Select next action{nextRequired ? ' *' : ''}</p>
+            {(quickHours !== null || customDate || customHour) && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickHours(null)
+                  clearCustom()
+                }}
+                className={clearButton}
+              >
+                <X size={13} aria-hidden /> Clear
+              </button>
+            )}
+          </div>
+          {nextRequired && !hasNext && <p className="text-[12.5px] text-[var(--text-muted)]">Not connected — pick when to try again.</p>}
+          <div className="grid grid-cols-3 gap-1.5">
             {QUICK_FOLLOWUPS.map((opt) => (
               <button
                 key={opt.label}
                 type="button"
+                aria-pressed={quickHours === opt.hours}
                 onClick={() => {
                   setQuickHours((c) => (c === opt.hours ? null : opt.hours))
-                  setCustomDateTime('')
+                  clearCustom()
                 }}
                 className={cn(
-                  'flex items-center gap-1 rounded-full border px-3 py-1.5 text-[12.5px] font-medium',
-                  quickHours === opt.hours
-                    ? 'border-[var(--accent)] text-[var(--accent-strong)]'
-                    : 'border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface-hover)]',
+                  'flex h-11 items-center justify-center gap-1 rounded-full border text-[13px] font-semibold',
+                  quickHours === opt.hours ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
                 )}
               >
                 {opt.label}
-                {quickHours === opt.hours && <X size={12} />}
+                {quickHours === opt.hours && <X size={13} />}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={() => setQuickHours(null)}
-              className="flex items-center gap-1 rounded-full border border-[var(--border)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--text)] hover:bg-[var(--surface-hover)]"
-            >
-              <Calendar size={12} /> Pick date &amp; time
-            </button>
           </div>
-          <Input
-            type="datetime-local"
-            value={customDateTime}
-            onChange={(e) => {
-              setCustomDateTime(e.target.value)
+          {quickHours !== null && (
+            <p className="rounded-xl bg-[var(--accent-bg)] px-3 py-2 text-[13px] font-semibold text-[var(--accent-strong)]">
+              Follow-up: {new Date(Date.now() + quickHours * 60 * 60 * 1000).toLocaleString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })}
+            </p>
+          )}
+          <p className="text-[12.5px] font-medium text-[var(--text-muted)]">Or choose your own date and time</p>
+          <CalendarField
+            label="Date"
+            min={localYmd(new Date())}
+            value={customDate}
+            onChange={(date) => {
+              setCustomDate(date)
               setQuickHours(null)
             }}
           />
+          <div className="grid grid-cols-2 gap-2">
+            <ChoiceField
+              label="Hour"
+              value={customHour}
+              options={HOUR_OPTIONS}
+              onChange={(hour) => {
+                setCustomHour(hour)
+                setQuickHours(null)
+              }}
+            />
+            <ChoiceField label="Minute" value={customMinute} options={MINUTE_OPTIONS} onChange={setCustomMinute} />
+          </div>
+          {customUnfinished && <p className="text-[12px] text-[var(--error)]">Choose both a date and an hour.</p>}
           {nextInPast && <p className="text-[12px] text-[var(--error)]">Next follow-up can’t be earlier than now.</p>}
           <div>
-            <p className="mb-1.5 text-[13px] font-semibold text-[var(--text-h)]">Dispose Remark</p>
+            <p className={cn(heading, 'mb-1.5')}>Dispose Remark</p>
             <textarea
               value={remark}
               onChange={(e) => setRemark(e.target.value.slice(0, 1500))}
               placeholder="Type here…"
               maxLength={1500}
-              className="min-h-[80px] w-full resize-none rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-h)]"
+              className={cn(textArea, 'min-h-[80px]')}
             />
           </div>
         </div>
       )}
 
       {outcome && (
-        <div className="rounded-xl border border-[var(--border)] p-3.5 space-y-3">
-          <p className="text-[13px] font-semibold text-[var(--text-h)]">Flags</p>
-          <div className="space-y-2">
+        <div className={box}>
+          <div className="flex items-center justify-between gap-2">
+            <p className={heading}>Flags</p>
+            {anyFlagOn && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFlagId(null)
+                  setFlagNote('')
+                }}
+                className={clearButton}
+              >
+                <X size={13} aria-hidden /> Clear
+              </button>
+            )}
+          </div>
+          <div className="space-y-1.5">
             {pickableFlags.map((f) => (
-              <label key={f.id} className="flex items-center gap-2 text-[13px] text-[var(--text)]">
-                <input
-                  type="checkbox"
-                  checked={flagId === f.id}
-                  onChange={(e) => selectFlag(f.id, e.target.checked)}
-                  className="accent-[var(--accent)]"
-                />
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.color }} />
-                {f.name}
+              <label
+                key={f.id}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border bg-[var(--surface)] px-3 py-2 text-[13.5px] font-medium text-[var(--text-h)]"
+                style={flagId === f.id ? { borderColor: f.color, background: `color-mix(in oklab, ${f.color} 14%, var(--surface))` } : { borderColor: 'var(--border)' }}
+              >
+                <input type="checkbox" checked={flagId === f.id} onChange={(e) => selectFlag(f.id, e.target.checked)} className="sr-only" />
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-white" style={{ backgroundColor: f.color }}>
+                  {flagId === f.id && <Check size={13} aria-hidden />}
+                </span>
+                <span className="min-w-0 break-words">{f.name}</span>
               </label>
             ))}
           </div>
           {anyFlagOn && (
             <div>
-              <p className="mb-1.5 text-[13px] font-semibold text-[var(--text-h)]">What is the lead saying? *</p>
+              <p className={cn(heading, 'mb-1.5')}>What is the lead saying? *</p>
               <textarea
                 value={flagNote}
                 onChange={(e) => setFlagNote(e.target.value.slice(0, 2000))}
                 placeholder="Type here…"
                 maxLength={2000}
-                className="min-h-[70px] w-full resize-none rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-sm text-[var(--text-h)]"
+                className={cn(textArea, 'min-h-[70px]')}
               />
               <p className="mt-1 text-right text-[11px] text-[var(--text-muted)]">{flagNote.length}/2000</p>
             </div>
@@ -356,7 +397,7 @@ export function DispositionForm({ lead, onSubmitted, followupId }: DispositionFo
         </div>
       )}
 
-      <Button className="w-full justify-center" onClick={submit} disabled={!valid || createCallLog.isPending}>
+      <Button className="h-12 w-full justify-center rounded-full" onClick={submit} disabled={!valid || createCallLog.isPending}>
         {createCallLog.isPending ? 'Submitting…' : 'Submit'}
       </Button>
     </div>

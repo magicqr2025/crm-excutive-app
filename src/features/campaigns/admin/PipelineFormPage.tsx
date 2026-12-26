@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { Check, GitBranch, Layers, Shuffle, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import type { Pipeline, PipelineInput } from '@/api/pipelineApi'
 import type { TeamMember } from '@/api/teamApi'
-import { SaveBar, Section, TeamHeader } from '@/features/team/teamParts'
+import { FormSection } from '@/features/meetings/MeetingCreateForm'
+import { SaveBar } from '@/features/team/teamParts'
 import { useTeam } from '@/features/team/teamQueries'
 import { SELECT_CLASSES, errorText, staffName } from '@/features/team/teamUtils'
 import { cn } from '@/lib/utils'
@@ -25,11 +27,6 @@ export function PipelineFormPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <TeamHeader
-        title={editing ? 'Edit pipeline' : 'New pipeline'}
-        subtitle={editing ? pipeline.data?.name : 'Set up where leads go and who works them.'}
-        backTo={editing ? `/campaigns/${campaignId}/settings` : '/campaigns'}
-      />
       {loading ? (
         <PageLoader />
       ) : failed || (editing && !pipeline.data) ? (
@@ -94,15 +91,13 @@ function PipelineForm({ pipeline, team }: { pipeline: Pipeline | null; team: Tea
   return (
     <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
-          <Section title="Basics" hint="Name, manager and priority.">
-            <Field label="Name *">
-              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Ahmedabad 2026" className="h-11" />
-            </Field>
-            <Field label="Manager" hint={saved.managerId ? 'You can pick another manager.' : 'Optional.'}>
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 md:px-6">
+          <FormSection icon={GitBranch} title="Basics">
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Pipeline name * (e.g. Ahmedabad 2026)" aria-label="Name (required)" className="h-11" />
+            <Field label="Manager" hint={saved.managerId ? 'You can pick another manager.' : undefined}>
               <select value={managerId} onChange={(e) => setManagerId(e.target.value)} className={SELECT_CLASSES}>
                 {/* The server can change a manager but not remove one. */}
-                {!saved.managerId && <option value="">No manager</option>}
+                {!saved.managerId && <option value="">No manager (optional)</option>}
                 {managers.map((m) => (
                   <option key={m.user_id} value={m.user_id}>
                     {staffName(m)}
@@ -117,62 +112,79 @@ function PipelineForm({ pipeline, team }: { pipeline: Pipeline | null; team: Tea
                   <label
                     key={p.value}
                     className={cn(
-                      'flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border text-[13px] font-medium text-[var(--text-h)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)]',
-                      priority === p.value ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]',
+                      'flex h-10 cursor-pointer items-center justify-center gap-2 rounded-full border text-[13px] font-semibold has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)]',
+                      priority === p.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] text-[var(--text-h)]',
                     )}
                   >
                     <input type="radio" name="priority" className="sr-only" checked={priority === p.value} onChange={() => setPriority(p.value)} />
-                    <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: p.color }} />
+                    <span aria-hidden className="h-2 w-2 rounded-full ring-2 ring-white" style={{ background: p.color }} />
                     {p.label}
                   </label>
                 ))}
               </div>
             </fieldset>
-          </Section>
+          </FormSection>
 
-          <Section title="Staff" hint={`${agentIds.length} selected for this pipeline.`}>
-            {people.length > 6 && <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search staff…" aria-label="Search staff" className="h-11" />}
+          <FormSection icon={Users} title={`Staff · ${agentIds.length} selected`}>
+            {people.length > 6 && <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search staff…" aria-label="Search staff" className="h-10" />}
             {shown.length === 0 ? (
               <p className="text-[13px] text-[var(--text-muted)]">{people.length === 0 ? 'No active staff. Add staff under Admin first.' : 'No staff match.'}</p>
             ) : (
-              <ul className="max-h-72 divide-y divide-[var(--border)] overflow-y-auto rounded-xl border border-[var(--border)]">
-                {shown.map((m) => (
-                  <li key={m.user_id}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2">
-                      <input
-                        type="checkbox"
-                        checked={agentIds.includes(m.user_id)}
-                        onChange={(e) => setAgentIds((ids) => (e.target.checked ? [...ids, m.user_id] : ids.filter((id) => id !== m.user_id)))}
-                        className="h-4 w-4 accent-[var(--accent)]"
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[13.5px] text-[var(--text-h)]">{staffName(m)}</span>
-                      {m.status !== '1' && <span className="text-[11.5px] text-[var(--text-muted)]">Inactive</span>}
-                      {m.is_admin && <span className="text-[11.5px] text-[var(--text-muted)]">Admin</span>}
-                    </label>
-                  </li>
-                ))}
+              <ul className="grid max-h-72 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                {shown.map((m) => {
+                  const on = agentIds.includes(m.user_id)
+                  const tag = [m.is_admin && 'Admin', m.status !== '1' && 'Inactive'].filter(Boolean).join(' · ')
+                  return (
+                    <li key={m.user_id}>
+                      <label
+                        className={cn(
+                          'flex min-h-12 cursor-pointer items-center gap-2.5 rounded-xl border px-2.5 py-1.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)]',
+                          on ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]',
+                        )}
+                      >
+                        <input type="checkbox" className="sr-only" checked={on} onChange={(e) => setAgentIds((ids) => (e.target.checked ? [...ids, m.user_id] : ids.filter((id) => id !== m.user_id)))} />
+                        <span aria-hidden className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[12px] font-bold', on ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-hover)] text-[var(--text-h)]')}>
+                          {on ? <Check size={15} /> : staffName(m).slice(0, 2).toUpperCase()}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-medium text-[var(--text-h)]">{staffName(m)}</span>
+                          {tag && <span className="block text-[11px] text-[var(--text-muted)]">{tag}</span>}
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
               </ul>
             )}
-          </Section>
+          </FormSection>
 
-          <Section title="Lead distribution" hint="How new leads reach your staff.">
+          <FormSection icon={Shuffle} title="Lead distribution">
             <fieldset className="space-y-2">
               <legend className="sr-only">Lead distribution</legend>
-              {DISTRIBUTIONS.filter((d) => d.value !== 'conditional' || saved.distributionMode === 'conditional').map((d) => (
-                <label
-                  key={d.value}
-                  className={cn('flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-3', mode === d.value ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]')}
-                >
-                  <input type="radio" name="distribution" checked={mode === d.value} onChange={() => setMode(d.value)} className="mt-0.5 h-4 w-4 accent-[var(--accent)]" />
-                  <span>
-                    <span className="block text-[13.5px] font-semibold text-[var(--text-h)]">{d.label}</span>
-                    <span className="block text-[12px] text-[var(--text-muted)]">{d.description}</span>
-                  </span>
-                </label>
-              ))}
+              {DISTRIBUTIONS.filter((d) => d.value !== 'conditional' || saved.distributionMode === 'conditional').map((d) => {
+                const Icon = d.value === 'equal' ? Users : d.value === 'on_demand' ? Layers : Shuffle
+                return (
+                  <label
+                    key={d.value}
+                    className={cn(
+                      'flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)]',
+                      mode === d.value ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]',
+                    )}
+                  >
+                    <input type="radio" name="distribution" className="sr-only" checked={mode === d.value} onChange={() => setMode(d.value)} />
+                    <span aria-hidden className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', mode === d.value ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-hover)] text-[var(--text-h)]')}>
+                      <Icon size={16} />
+                    </span>
+                    <span>
+                      <span className="block text-[13.5px] font-semibold text-[var(--text-h)]">{d.label}</span>
+                      <span className="block text-[12px] leading-snug text-[var(--text-muted)]">{d.description}</span>
+                    </span>
+                  </label>
+                )
+              })}
             </fieldset>
             <p className="text-[12px] text-[var(--text-muted)]">Duplicates are checked across all pipelines; a duplicate lead is ignored.</p>
-          </Section>
+          </FormSection>
         </div>
       </div>
 

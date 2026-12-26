@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Check, Download, Pencil, Trash2, Upload, X } from 'lucide-react'
+import { Check, Download, Pencil, Plus, Search, Tag, Trash2, Upload, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
@@ -10,6 +10,8 @@ import { downloadCsv } from '@/lib/csv'
 import { readLabelNames, splitNames } from '@/features/contacts/admin/importRows'
 import { ConfirmDialog, SetupPage } from './setupParts'
 import { useSetupAction } from './useSetupAction'
+
+const pill = 'flex h-10 items-center justify-center gap-1.5 rounded-full bg-[var(--surface-hover)] text-[12.5px] font-semibold text-[var(--text-h)]'
 
 /** The server takes at most this many per request. */
 const MAX_PER_SAVE = 500
@@ -43,34 +45,39 @@ export function LabelsPage() {
   const shown = labels.filter((l) => l.name.toLowerCase().includes(search.trim().toLowerCase()))
 
   return (
-    <SetupPage title="Labels" subtitle="Tags your team puts on contacts." query={query} action={null}>
-      <section className="space-y-3 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
-        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={4} aria-label="New labels" placeholder={'One label per line, or separate with commas\nVIP\nWebinar'} />
-        <div className="flex flex-wrap gap-2">
-          <Button variant="secondary" size="sm" onClick={() => input.current?.click()}>
-            <Upload size={13} /> Upload CSV
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => downloadCsv('labels-template.csv', [['Label'], ['VIP'], ['Webinar']])}>
-            <Download size={13} /> Template
-          </Button>
+    <SetupPage bare title="Labels" subtitle="Tags your team puts on contacts." query={query} action={null}>
+      <section aria-label="Add labels" className="space-y-2 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
+        <h2 className="text-[14px] font-semibold text-[var(--text-h)]">Add labels</h2>
+        <Textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} aria-label="New labels" placeholder={'One label per line, or separate with commas\nVIP\nWebinar'} className="rounded-2xl" />
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => input.current?.click()} className={pill}>
+            <Upload size={14} aria-hidden /> Upload CSV
+          </button>
+          <button type="button" onClick={() => downloadCsv('labels-template.csv', [['Label'], ['VIP'], ['Webinar']])} className={pill}>
+            <Download size={14} aria-hidden /> Template
+          </button>
           <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
         </div>
         {names.length > MAX_PER_SAVE && <p className="text-[12px] text-[var(--error)]">Add at most {MAX_PER_SAVE} labels at a time.</p>}
         <Button
-          className="w-full justify-center"
+          className="h-11 w-full justify-center rounded-full"
           disabled={names.length === 0 || names.length > MAX_PER_SAVE || add.isPending}
           onClick={() => add.mutate(names, { onSuccess: () => setText('') })}
         >
+          <Plus size={16} />
           {add.isPending ? 'Adding…' : `Add ${names.length || ''} label${names.length === 1 ? '' : 's'}`}
         </Button>
-        <p className="text-[12px] text-[var(--text-muted)]">Labels that already exist are not added twice.</p>
+        <p className="text-center text-[11.5px] text-[var(--text-muted)]">Labels that already exist are not added twice.</p>
       </section>
 
-      <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${labels.length} labels…`} aria-label="Search labels" className="h-11" />
+      <div className="relative">
+        <Search size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+        <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={`Search ${labels.length} labels…`} aria-label="Search labels" className="h-11 rounded-full pl-10" />
+      </div>
       {shown.length === 0 ? (
         <p className="py-6 text-center text-[13px] text-[var(--text-muted)]">{labels.length === 0 ? 'No labels yet.' : 'No label matches.'}</p>
       ) : (
-        <ul className="divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+        <ul className="grid gap-1.5 sm:grid-cols-2">
           {shown.map((label) => (
             <LabelRow key={label.id} label={label} onDelete={() => setDeleting(label)} />
           ))}
@@ -96,7 +103,8 @@ function LabelRow({ label, onDelete }: { label: CrmLabel; onDelete: () => void }
   const [editing, setEditing] = useState(false)
   const [name, setName] = useState(label.name)
   const rename = useSetupAction((next: string) => renameLabel(label.id, next), 'Label renamed', REFRESH)
-  const icon = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg hover:bg-[var(--surface-hover)]'
+  const icon = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-full'
+  const row = 'rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]'
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -105,8 +113,8 @@ function LabelRow({ label, onDelete }: { label: CrmLabel; onDelete: () => void }
 
   if (editing) {
     return (
-      <li>
-        <form onSubmit={submit} className="flex items-center gap-1 px-3 py-2">
+      <li className={row}>
+        <form onSubmit={submit} className="flex items-center gap-1.5 px-2 py-1.5">
           <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} aria-label="Label name" autoFocus className="min-w-0 flex-1" />
           <button type="submit" aria-label="Save" disabled={!name.trim() || rename.isPending} className={`${icon} text-[var(--accent-strong)]`}>
             <Check size={16} />
@@ -127,12 +135,15 @@ function LabelRow({ label, onDelete }: { label: CrmLabel; onDelete: () => void }
     )
   }
   return (
-    <li className="flex items-center gap-1 px-3.5 py-1.5">
-      <span className="min-w-0 flex-1 truncate text-[14px] text-[var(--text-h)]">{label.name}</span>
-      <button type="button" aria-label={`Rename ${label.name}`} onClick={() => setEditing(true)} className={`${icon} text-[var(--text-muted)]`}>
+    <li className={`${row} flex items-center gap-2 py-1.5 pl-2.5 pr-2`}>
+      <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+        <Tag size={14} />
+      </span>
+      <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-[var(--text-h)]">{label.name}</span>
+      <button type="button" aria-label={`Rename ${label.name}`} onClick={() => setEditing(true)} className={`${icon} bg-[var(--surface-hover)] text-[var(--text-h)]`}>
         <Pencil size={15} />
       </button>
-      <button type="button" aria-label={`Delete ${label.name}`} onClick={onDelete} className={`${icon} text-[var(--error)]`}>
+      <button type="button" aria-label={`Delete ${label.name}`} onClick={onDelete} className={`${icon} bg-[var(--error-bg)] text-[var(--error)]`}>
         <Trash2 size={15} />
       </button>
     </li>

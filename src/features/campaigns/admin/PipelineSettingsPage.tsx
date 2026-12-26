@@ -1,27 +1,36 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { CheckCircle2, List, Pencil, PhoneCall, XCircle } from 'lucide-react'
+import { CalendarDays, CheckCircle2, Copy, Flag, List, MoreVertical, Pencil, PhoneCall, Shuffle, UserCog, Users, XCircle, type LucideIcon } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import type { PipelineAgent } from '@/api/pipelineApi'
 import { formatDate } from '@/lib/dateFormat'
-import { Section, TeamHeader } from '@/features/team/teamParts'
 import { useSetStaffAvailability, useTeam } from '@/features/team/teamQueries'
 import { errorText, staffName } from '@/features/team/teamUtils'
 import { DISTRIBUTIONS, PRIORITIES, activeMembers, offDetails, routingSentence } from './pipelineText'
 import { usePipeline, usePipelineAgents, useSetPipelineAgent } from './pipelineQueries'
 import { useAuthStore } from '@/store/useAuthStore'
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+function Fact({ icon: Icon, label, value, wide }: { icon: LucideIcon; label: string; value: string; wide?: boolean }) {
   return (
-    <div className="flex items-start justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-[12.5px] text-[var(--text-muted)]">{label}</dt>
-      <dd className="min-w-0 break-words text-right text-[13.5px] font-medium text-[var(--text-h)]">{children}</dd>
+    <div className={`flex min-w-0 items-start gap-2.5 rounded-2xl bg-[var(--surface-hover)] p-2.5 ${wide ? 'col-span-2' : ''}`}>
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--accent-strong)]">
+        <Icon size={15} aria-hidden />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-[11.5px] text-[var(--text-muted)]">{label}</dt>
+        <dd className="break-words text-[13.5px] font-semibold leading-snug text-[var(--text-h)]">{value}</dd>
+      </div>
     </div>
   )
 }
+
+const CARD = 'rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--border)]'
+const ROUND = 'flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--surface)] text-[13.5px] font-semibold text-[var(--text-h)] ring-1 ring-[var(--border)]'
 
 export function PipelineSettingsPage() {
   const { campaignId = '' } = useParams<{ campaignId: string }>()
@@ -30,6 +39,7 @@ export function PipelineSettingsPage() {
   const agents = usePipelineAgents(campaignId)
   const team = useTeam()
   const data = pipeline.data
+  const [showDetails, setShowDetails] = useState(false)
 
   const nameOf = (id: string) => {
     const member = team.data?.find((m) => m.user_id === id)
@@ -43,44 +53,57 @@ export function PipelineSettingsPage() {
   const mode = DISTRIBUTIONS.find((d) => d.value === data?.distribution_mode)
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader
-        title={data?.name ?? 'Pipeline settings'}
-        subtitle="Pipeline settings"
-        backTo="/campaigns"
-        action={
-          data && (
-            <Button onClick={() => navigate(`/campaigns/${campaignId}/edit`)}>
-              <Pencil size={14} /> Edit
-            </Button>
-          )
-        }
-      />
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Pipeline settings" />
       {pipeline.isLoading ? (
         <PageLoader />
       ) : !data ? (
         <p className="px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">{pipeline.error ? errorText(pipeline.error) : 'Pipeline not found.'}</p>
       ) : (
-        <div className="mx-auto grid w-full max-w-5xl gap-4 px-4 pb-10 pt-4 md:px-6 lg:grid-cols-2 lg:items-start">
-          <Section title="About this pipeline" hint="Change these with Edit.">
-            <dl className="divide-y divide-[var(--border)]">
-              <Fact label="Manager">{data.manager_id ? nameOf(data.manager_id) : 'Not set'}</Fact>
-              <Fact label="Priority">{priority?.label ?? data.priority}</Fact>
-              <Fact label="Lead distribution">{mode?.label ?? data.distribution_mode}</Fact>
-              <Fact label="Staff">{agents.isLoading ? '…' : staffNames.length ? staffNames.join(', ') : 'Nobody yet'}</Fact>
-              <Fact label="Leads">{data.lead_count.toLocaleString('en-IN')}</Fact>
-              <Fact label="Duplicates">Checked across all pipelines; ignored</Fact>
-              {data.created_at && <Fact label="Created">{formatDate(data.created_at)}</Fact>}
-            </dl>
-            <Button variant="secondary" className="w-full justify-center" onClick={() => navigate(`/campaigns/${campaignId}/leads`)}>
-              <List size={15} /> View leads
-            </Button>
-            <Button variant="secondary" className="w-full justify-center" onClick={() => navigate(`/campaigns/${campaignId}/call-logs`)}>
-              <PhoneCall size={15} /> Call logs
-            </Button>
-          </Section>
+        <div className="mx-auto grid w-full max-w-5xl gap-3 p-3 pb-10 sm:p-4 lg:grid-cols-2 lg:items-start">
+          <div className="space-y-3">
+            <section className={CARD}>
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <h2 className="break-words text-[18px] font-bold leading-snug text-[var(--text-h)]">{data.name}</h2>
+                  <p className="text-[12.5px] text-[var(--text-muted)]">
+                    {data.lead_count.toLocaleString('en-IN')} lead{data.lead_count === 1 ? '' : 's'}
+                  </p>
+                </div>
+                <button type="button" onClick={() => navigate(`/campaigns/${campaignId}/edit`)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-[13px] font-semibold text-white shadow-sm">
+                  <Pencil size={14} aria-hidden /> Edit
+                </button>
+                <button type="button" onClick={() => setShowDetails(true)} aria-label="Pipeline details" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] ring-1 ring-[var(--border)]">
+                  <MoreVertical size={17} />
+                </button>
+              </div>
+              {/* Only what matters day to day; the rest is behind the three dots. */}
+              <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-[var(--border)] pt-3 text-[13px] font-medium text-[var(--text-h)]">
+                <span className="flex w-full min-w-0 items-start gap-1.5">
+                  <Users size={15} aria-label="Staff" className="mt-0.5 shrink-0 text-[var(--accent-strong)]" />
+                  <span className="min-w-0 break-words">{agents.isLoading ? '…' : staffNames.length ? staffNames.join(', ') : 'No staff yet'}</span>
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <Shuffle size={15} aria-label="Lead distribution" className="shrink-0 text-[var(--accent-strong)]" />
+                  {mode?.label ?? data.distribution_mode}
+                </span>
+              </p>
+            </section>
+            <div className="flex gap-2">
+              <button type="button" className={ROUND} onClick={() => navigate(`/campaigns/${campaignId}/leads`)}>
+                <List size={16} aria-hidden /> View leads
+              </button>
+              <button type="button" className={ROUND} onClick={() => navigate(`/campaigns/${campaignId}/call-logs`)}>
+                <PhoneCall size={16} aria-hidden /> Call logs
+              </button>
+            </div>
+          </div>
 
-          <Section title="Who gets new leads" hint="Old leads stay with the same person.">
+          <section className={`${CARD} space-y-3`}>
+            <div>
+              <h2 className="text-[15px] font-bold text-[var(--text-h)]">Who gets new leads</h2>
+              <p className="text-[12.5px] text-[var(--text-muted)]">Old leads stay with the same person.</p>
+            </div>
             {agents.isLoading ? (
               <PageLoader />
             ) : agents.isError ? (
@@ -93,8 +116,26 @@ export function PipelineSettingsPage() {
             ) : (
               <Receiving pipelineId={campaignId} mode={data.distribution_mode} agents={activeMembers(agents.data ?? [])} />
             )}
-          </Section>
+          </section>
         </div>
+      )}
+      {data && showDetails && (
+        <Dialog open variant="sheet" onClose={() => setShowDetails(false)}>
+          <Dialog.Header>
+            <Dialog.Title>Pipeline details</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setShowDetails(false)} />
+          </Dialog.Header>
+          <Dialog.Body>
+            <dl className="grid grid-cols-2 gap-2">
+              <Fact icon={UserCog} label="Manager" value={data.manager_id ? nameOf(data.manager_id) : 'Not set'} />
+              <Fact icon={Flag} label="Priority" value={priority?.label ?? data.priority} />
+              <Fact icon={Shuffle} label="Lead distribution" value={mode?.label ?? data.distribution_mode} wide />
+              <Fact icon={Users} label="Staff" value={agents.isLoading ? '…' : staffNames.length ? staffNames.join(', ') : 'Nobody yet'} wide />
+              <Fact icon={Copy} label="Duplicates" value="Checked across all pipelines; ignored" wide />
+              {data.created_at && <Fact icon={CalendarDays} label="Created" value={formatDate(data.created_at)} wide />}
+            </dl>
+          </Dialog.Body>
+        </Dialog>
       )}
     </div>
   )
@@ -154,17 +195,17 @@ function Receiving({ pipelineId, mode, agents }: { pipelineId: string; mode: Par
         </span>{' '}
         {routingSentence(mode, receiving)}
       </p>
-      <ul className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
+      <ul className="space-y-2">
         {agents.map((agent) => {
           const name = agent.agent_name || 'Unnamed'
           const getting = agent.takes_new_leads !== false
           const needsConfirm = agent.receives_leads === false || agent.on_leave === true
           return (
-            <li key={agent.agent_id} className="p-3">
+            <li key={agent.agent_id} className="rounded-2xl p-3 ring-1 ring-[var(--border)]">
               <div className="flex items-center gap-3">
-                <Avatar name={name} size={34} />
+                <Avatar name={name} size={40} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13.5px] font-semibold text-[var(--text-h)]">{name}</p>
+                  <p className="truncate text-[14px] font-semibold text-[var(--text-h)]">{name}</p>
                   {getting ? (
                     <p className="flex items-center gap-1 text-[12px] font-medium text-[var(--success)]">
                       <CheckCircle2 size={13} className="shrink-0" /> Getting new leads
@@ -181,7 +222,7 @@ function Receiving({ pipelineId, mode, agents }: { pipelineId: string; mode: Par
                 {confirmId !== agent.agent_id && (
                   <Button
                     variant={getting ? 'secondary' : 'primary'}
-                    className="h-11 w-24 shrink-0 justify-center"
+                    className="h-10 w-24 shrink-0 justify-center rounded-full"
                     disabled={busy || isLocked(agent.agent_id)}
                     onClick={() => void (getting ? turnOff(agent) : needsConfirm ? setConfirmId(agent.agent_id) : turnOn(agent))}
                     aria-label={`Turn ${getting ? 'off' : 'on'} new leads for ${name}`}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
-import { Input } from '@/components/ui/Input'
+import { CalendarField } from '@/components/ui/CalendarField'
 import { useMyActivity } from '@/api/queries'
 import type { CrmStaffActivity } from '@/api/crmApi'
 import { cn } from '@/lib/utils'
@@ -38,7 +38,7 @@ function PersonCard({ person, top }: { person: CrmStaffActivity; top: number }) 
   const [open, setOpen] = useState(false)
   return (
     <li className="self-start rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="block w-full px-3.5 py-3 text-left">
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="block w-full px-3 py-2.5 text-left">
         <span className="flex items-center gap-2.5">
           <Avatar name={person.name} size={32} />
           <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-h)]">{person.name}</span>
@@ -56,7 +56,7 @@ function PersonCard({ person, top }: { person: CrmStaffActivity; top: number }) 
           {groups(person).map((group) => (
             <div key={group.title}>
               <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">{group.title}</p>
-              <dl className="mt-1 grid grid-cols-3 gap-2">
+              <dl className="mt-1 grid grid-cols-3 gap-y-1.5 rounded-xl bg-[var(--surface-hover)] px-2 py-1.5">
                 {group.items.map(([label, value]) => (
                   <div key={label} className="min-w-0">
                     <dd className="font-mono-num text-[14px] font-semibold text-[var(--text-h)]">{value}</dd>
@@ -92,8 +92,8 @@ export function TeamActivitySection() {
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Team activity</h2>
-        <p className="mt-1 text-[12px] text-[var(--text-muted)]">What each person created and completed. Tap a name for the details.</p>
+        <h2 className="text-[14px] font-semibold text-[var(--text-h)]">Team activity</h2>
+        <p className="text-[12px] text-[var(--text-muted)]">What each person created and completed. Tap a name for the details.</p>
       </div>
       <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1">
         {CHOICES.map((c) => (
@@ -104,15 +104,15 @@ export function TeamActivitySection() {
       </div>
       {choice === 'custom' && (
         <div className="grid max-w-sm grid-cols-2 gap-2">
-          <Input type="date" aria-label="From" value={custom.from} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} />
-          <Input type="date" aria-label="To" value={custom.to} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} />
+          <CalendarField label="From" value={custom.from} onChange={(from) => setCustom((c) => ({ ...c, from }))} />
+          <CalendarField label="To" value={custom.to} onChange={(to) => setCustom((c) => ({ ...c, to }))} />
         </div>
       )}
       {!range ? (
         <p className="py-4 text-center text-[13px] text-[var(--text-muted)]">Pick a start day on or before the end day.</p>
       ) : (
         <QueryState query={query} empty={staff.length === 0 ? 'No staff to show.' : null}>
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
             {staff.map((person) => (
               <PersonCard key={person.staff_id} person={person} top={staff[0]?.total_actions ?? 0} />
             ))}

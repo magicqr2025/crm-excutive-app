@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Filter, Repeat } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -35,6 +36,7 @@ export function SubscriptionsPage() {
   const [losing, setLosing] = useState<CrmSubscription | null>(null)
   const [paying, setPaying] = useState<CrmSubscription | null>(null)
   const [salespersonId, setSalespersonId] = useState('')
+  const [showFilter, setShowFilter] = useState(false)
   const [editing, setEditing] = useState<CrmSubscription | null>(null)
   const [cancelling, setCancelling] = useState<CrmSubscription | null>(null)
   const isAdmin = useAuthStore((s) => s.isAdmin)
@@ -59,28 +61,47 @@ export function SubscriptionsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <PageHeader title="Subscriptions" subtitle={`${total} subscription${total === 1 ? '' : 's'}`} />
-      <div className="space-y-2 px-4 pt-3">
-        <SearchBox value={search} onSubmit={setSearch} placeholder="Search by customer or product…" />
-        {isAdmin && <SalespersonFilter value={salespersonId} onChange={setSalespersonId} />}
-        <div className="flex w-full items-center gap-1 overflow-x-auto rounded-lg border border-[var(--border)] p-1 sm:w-auto sm:self-start">
+    <div className="flex h-full flex-col overflow-y-auto">
+      <PageHeader title="Subscriptions" />
+      <div className="mx-auto w-full max-w-6xl space-y-3 px-3 pt-3 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 [&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+            <SearchBox value={search} onSubmit={setSearch} placeholder="Search customer or product…" />
+          </div>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowFilter((v) => !v)}
+              aria-expanded={showFilter}
+              aria-label={salespersonId ? 'Salesperson filter, on' : 'Salesperson filter'}
+              className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${showFilter || salespersonId ? 'bg-[var(--accent)] text-white' : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]'}`}
+            >
+              <Filter size={18} />
+            </button>
+          )}
+        </div>
+        {isAdmin && showFilter && <SalespersonFilter value={salespersonId} onChange={setSalespersonId} />}
+        <div role="tablist" aria-label="Subscription status" className="grid grid-cols-5 border-b border-[var(--border)]">
           {FILTERS.map((f) => (
             <button
               key={f.value}
+              type="button"
+              role="tab"
+              aria-selected={filter === f.value}
               onClick={() => setFilter(f.value)}
-              className={
-                filter === f.value
-                  ? 'flex-1 whitespace-nowrap rounded-md bg-[var(--accent)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)]'
-                  : 'flex-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
-              }
+              className={`-mb-px h-10 whitespace-nowrap border-b-2 text-[13px] font-semibold ${filter === f.value ? 'border-[var(--accent)] text-[var(--accent-strong)]' : 'border-transparent text-[var(--text-muted)]'}`}
             >
               {f.label}
             </button>
           ))}
         </div>
+        {!isLoading && !isError && (
+          <p className="text-[12.5px] font-medium text-[var(--text-muted)]">
+            {total} subscription{total === 1 ? '' : 's'}
+          </p>
+        )}
       </div>
-      <div className="p-4">
+      <div className="mx-auto w-full max-w-6xl px-3 pb-4 pt-2 sm:px-4">
         {isLoading ? (
           <PageLoader />
         ) : isError ? (
@@ -91,9 +112,12 @@ export function SubscriptionsPage() {
             </button>
           </div>
         ) : items.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">No subscriptions here.</p>
+          <div className="flex flex-col items-center gap-2 py-12 text-[13px] text-[var(--text-muted)]">
+            <Repeat size={28} aria-hidden />
+            No subscriptions here.
+          </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((sub) => (
               <SubscriptionCard
                 key={sub.id}

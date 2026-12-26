@@ -1,10 +1,12 @@
 import { Input } from '@/components/ui/Input'
 import { cn } from '@/lib/utils'
-import { RANGE_PRESETS, describeRange, withBasis, type MeetingRangeValue, type RangeBasis } from './meetingRange'
+import { RANGE_PRESETS, withBasis, type MeetingRangeValue, type RangeBasis } from './meetingRange'
 
 interface MeetingRangeBarProps {
   value: MeetingRangeValue
   onChange: (next: MeetingRangeValue) => void
+  /** Shows the choice of which date the range is about (meeting date or created on). */
+  showBasis?: boolean
 }
 
 const BASES: { value: RangeBasis; label: string }[] = [
@@ -12,11 +14,12 @@ const BASES: { value: RangeBasis; label: string }[] = [
   { value: 'created', label: 'Created on' },
 ]
 
-// The page-wide date range, sized for a phone: which date it applies to, a scrolling row of chips,
-// from/to fields for Custom, and a plain sentence saying what's shown.
-export function MeetingRangeBar({ value, onChange }: MeetingRangeBarProps) {
+// The page-wide date range, sized for a phone: a swiping row of chips, from/to fields for Custom and,
+// when asked for, which date it applies to.
+export function MeetingRangeBar({ value, onChange, showBasis = false }: MeetingRangeBarProps) {
   return (
     <div className="space-y-2">
+      {showBasis && (
       <div className="flex items-center gap-2">
         <span className="text-[12px] font-medium text-[var(--text-muted)]">Based on</span>
         <div role="tablist" aria-label="Which date the range applies to" className="flex rounded-lg bg-[var(--surface-hover)] p-0.5">
@@ -37,9 +40,9 @@ export function MeetingRangeBar({ value, onChange }: MeetingRangeBarProps) {
           ))}
         </div>
       </div>
+      )}
 
-      {/* Wraps instead of scrolling sideways, so every chip is visible on a phone. */}
-      <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Date range">
+      <div className="scroll-x-quiet flex items-center gap-1.5" role="tablist" aria-label="Date range">
         {RANGE_PRESETS[value.basis].map((p) => (
           <button
             key={p.value}
@@ -48,10 +51,10 @@ export function MeetingRangeBar({ value, onChange }: MeetingRangeBarProps) {
             aria-selected={value.preset === p.value}
             onClick={() => onChange({ ...value, preset: p.value })}
             className={cn(
-              'h-7 shrink-0 rounded-full border px-2.5 text-[12px] font-medium transition-colors sm:h-8 sm:px-3 sm:text-[12.5px]',
+              'h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-semibold transition-colors',
               value.preset === p.value
-                ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]'
-                : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]',
+                ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
+                : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
             )}
           >
             {p.label}
@@ -80,8 +83,6 @@ export function MeetingRangeBar({ value, onChange }: MeetingRangeBarProps) {
           />
         </div>
       )}
-
-      <p className="text-[12px] text-[var(--text-muted)]">{describeRange(value)}</p>
     </div>
   )
 }

@@ -25,6 +25,7 @@ import { DispositionForm } from '@/features/calling/DispositionForm'
 import { FollowupCallForm } from '@/features/followups/FollowupCallForm'
 import { STATUS_LABEL, STATUS_TONE, formatDate, formatTime } from '@/lib/followupFormat'
 import { LeadHero } from './lead/LeadHero'
+import { UpNext } from './lead/UpNext'
 import { LeadFlagsTab } from '@/features/flagRequests/LeadFlagsTab'
 import { useFlagRequestsList } from '@/features/flagRequests/useFlagRequests'
 import { SendFlagDialog } from '@/features/flagRequests/FlagDialogs'
@@ -35,7 +36,7 @@ import { CallsTab, DealsTab, FollowupsTab, MeetingsTab, OverviewTab, PaymentsTab
 import { CorrectPaymentDialog } from '@/features/payments/admin/CorrectPaymentDialog'
 import { RefundDialog } from '@/features/payments/admin/RefundDialog'
 import type { CrmPayment } from '@/api/crmApi'
-import { AddFollowupDialog, AddMeetingDialog, AddPaymentDialog, DealFormDialog, EditLeadDialog } from './lead/LeadForms'
+import { AddFollowupDialog, AddPaymentDialog, DealFormDialog, EditLeadDialog } from './lead/LeadForms'
 import { formatRupees, leadTotals } from './lead/leadMath'
 import type { LeadField } from '@/features/followups/LeadUpdatePanel'
 import { TasksTab } from './lead/TasksTab'
@@ -175,8 +176,14 @@ export function ContactDetailView({
     navigate(`/tasks/new?${params}`)
   }
 
+  /** A meeting is scheduled on its own page too, for this client; saving comes back here. */
+  function addMeeting() {
+    navigate('/meetings/new', { state: { prefillContact: { id: contactId, name, email: null, phone }, back: location.pathname + location.search } })
+  }
+
   function add(kind: LeadFormKind) {
     if (kind === 'task') return addTask()
+    if (kind === 'meeting') return addMeeting()
     setForm(kind)
   }
 
@@ -194,11 +201,6 @@ export function ContactDetailView({
         requestAnimationFrame(() => callFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
       },
     })
-  }
-
-  function focusNote() {
-    noteRef.current?.focus()
-    noteRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
   }
 
   function saveNote() {
@@ -221,8 +223,7 @@ export function ContactDetailView({
     <>
       <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--bg)]">
         <div className="mx-auto w-full max-w-5xl p-3 sm:p-5">
-
-          <div className="min-w-0 space-y-3 sm:space-y-4">
+          <div className="min-w-0 space-y-2.5 sm:space-y-4">
             <LeadHero
               contactId={contactId}
               name={name}
@@ -239,6 +240,7 @@ export function ContactDetailView({
               stage={stageName}
               status={lead?.lead_status}
               statusColor={lead?.lead_status_color}
+              onEditStatus={lead && leadId ? () => setEditField('status') : undefined}
               ownerName={lead?.assign_staff_name}
               ownerStaffId={owner}
               unassigned={assignToStaffId === null && Boolean(leadId)}
@@ -246,13 +248,16 @@ export function ContactDetailView({
               onCall={call}
               isClaiming={isClaiming}
             >
-              {followupStatus && followupDate && (
+              {/* An open follow-up has its own row below the card. */}
+              {followupStatus && followupDate && !followups.some((f) => f.followup_status !== '2') && (
                 <Badge tone={STATUS_TONE[followupStatus]}>
                   Follow-up {STATUS_LABEL[followupStatus].toLowerCase()} · {formatDate(followupDate)}
                   {followupTime ? ` ${formatTime(followupTime)}` : ''}
                 </Badge>
               )}
             </LeadHero>
+
+            <UpNext followups={followups} meetings={meetings} onFollowups={() => setTab('followup')} onMeeting={(id) => navigate(`/meetings/${id}`)} />
 
             {callLead && (
               <div ref={callFormRef} className="scroll-mt-3 rounded-[var(--radius-card)] border-2 border-[var(--accent-border)] bg-[var(--surface)] p-4">
@@ -304,13 +309,10 @@ export function ContactDetailView({
             <div role="tabpanel">
               {/* Like orm: quick add and the counts belong to Overview only, so no other tab repeats what the tab bar already says. */}
               {tab === 'overview' && (
-                <div className="mb-3 space-y-3 sm:mb-4 sm:space-y-4">
-                  <QuickAddRow onAdd={add} onNote={focusNote} hidden={[...(canAddTask ? [] : ['task' as const]), ...(canPayLink ? [] : ['paylink' as const])]} />
+                <div className="mb-2.5 space-y-2.5 sm:mb-4 sm:space-y-4">
+                  <QuickAddRow onAdd={add} hidden={[...(canAddTask ? [] : ['task' as const]), ...(canPayLink ? [] : ['paylink' as const])]} />
                   {lead && (
                     <LeadInfoTiles
-                      stage={stageName}
-                      status={lead.lead_status}
-                      statusColor={lead.lead_status_color}
                       pipelines={lead.lead_campaigns.map((c) => c.name)}
                       labels={(lead.labels ?? []).map((l) => l.name)}
                       groups={(lead.groups ?? []).map((g) => g.name)}
@@ -325,16 +327,10 @@ export function ContactDetailView({
               {tab === 'overview' && (
                 <OverviewTab
                   calls={callLogs}
-                  meetings={meetings}
                   deals={deals}
                   discussions={discussions}
                   statusName={statusName}
-                  onCall={phone ? call : undefined}
                   onOpenTab={setTab}
-                  onScheduleMeeting={() => setForm('meeting')}
-                  onAddDeal={() => setForm('deal')}
-                  onAddPayment={() => setForm('payment')}
-                  onNote={focusNote}
                   loading={loadingCalls && loadingDeals}
                 />
               )}
@@ -348,7 +344,7 @@ export function ContactDetailView({
               {tab === 'calls' && <CallsTab calls={callLogs} loading={loadingCalls} statusName={statusName} />}
               {tab === 'followup' && <FollowupsTab followups={followups} onAdd={() => setForm('followup')} />}
               {tab === 'meeting' && (
-                <MeetingsTab meetings={meetings} loading={loadingMeetings} userId={userId} isAdmin={isAdmin} onAdd={() => setForm('meeting')} onOpen={(id) => navigate(`/meetings/${id}`)} />
+                <MeetingsTab meetings={meetings} loading={loadingMeetings} userId={userId} isAdmin={isAdmin} onAdd={addMeeting} onOpen={(id) => navigate(`/meetings/${id}`)} />
               )}
               {tab === 'deal' && <DealsTab deals={deals} loading={loadingDeals} onAdd={() => setForm('deal')} onEdit={setEditingDeal} onPay={() => setForm('payment')} />}
               {tab === 'payment' && (
@@ -403,7 +399,6 @@ export function ContactDetailView({
       {lead && contactSheet === 'details' && <EditContactSheet lead={lead} onClose={() => setContactSheet(null)} />}
       {lead && contactSheet === 'alt' && <AltNumberSheet lead={lead} onClose={() => setContactSheet(null)} />}
       <AddFollowupDialog open={form === 'followup'} onClose={() => setForm(null)} contactId={contactId} />
-      <AddMeetingDialog open={form === 'meeting'} onClose={() => setForm(null)} contactId={contactId} />
       <AddPaymentDialog open={form === 'payment'} onClose={() => setForm(null)} contactId={contactId} ownerStaffId={lead?.assign_to_staff_id} />
       {isAdmin && deletingContact && (
         <DeleteContactsDialog contactIds={[contactId]} name={name} onClose={() => setDeletingContact(false)} onDone={() => navigate('/contacts', { replace: true })} />

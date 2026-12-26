@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, BarChart3, Bot, Building2, CalendarClock, CircleDot, FileText, Filter, Flag, FolderKanban, KeyRound, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Mail, Megaphone, MessageCircle, Package, PhoneCall, Plug, ShieldCheck, Sparkles, Tag, Trash2, TrendingUp, UserCircle, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
+import { BarChart3, Bot, Building2, CalendarClock, CircleDot, FileText, Filter, Flag, FolderKanban, KeyRound, LayoutDashboard, LifeBuoy, LineChart, Link2, ListOrdered, Mail, Megaphone, MessageCircle, Package, PhoneCall, Plug, ShieldCheck, Sparkles, Tag, Trash2, TrendingUp, UserCircle, UserCog, Users, Wallet, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { SearchBox } from '@/components/ui/SearchBox'
 
 interface Tile {
   to: string
@@ -11,7 +13,7 @@ interface Tile {
   color: string
 }
 
-// Grouped by what the admin is doing, with the same section + tinted-tile look as Home.
+// Grouped by what the admin is doing, as icons like the Menu page. The hint shows on hover and is searched too.
 const SECTIONS: { title: string; tiles: Tile[] }[] = [
   {
     title: 'Overview',
@@ -84,28 +86,33 @@ const SECTIONS: { title: string; tiles: Tile[] }[] = [
 const tint = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
 export function AdminPage() {
+  const [search, setSearch] = useState('')
+  const term = search.trim().toLowerCase()
+  const sections = SECTIONS.map((sec) => ({ ...sec, tiles: sec.tiles.filter((t) => !term || `${t.label} ${t.hint}`.toLowerCase().includes(term)) })).filter((sec) => sec.tiles.length > 0)
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <PageHeader title="Admin" subtitle="Manage your team and business." />
-      <div className="mx-auto flex w-full max-w-4xl flex-col gap-7 px-4 pb-10 pt-5 md:px-6">
-        {SECTIONS.map((section) => (
-          <section key={section.title} aria-label={section.title} className="flex flex-col gap-3">
-            <h2 className="text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">{section.title}</h2>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Admin" />
+      <div className="mx-auto flex w-full max-w-4xl flex-col gap-2.5 px-3 pb-6 pt-3 md:px-6">
+        <div className="[&>form]:max-w-none">
+          <SearchBox value={search} onSubmit={setSearch} placeholder="Search settings…" />
+        </div>
+        {sections.length === 0 && <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">Nothing matches “{search}”.</p>}
+        {sections.map((section) => (
+          <section key={section.title} aria-label={section.title} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-sm)]">
+            <h2 className="mb-1.5 px-1 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">{section.title}</h2>
+            <div className="grid grid-cols-4 gap-y-2.5 sm:grid-cols-6 lg:grid-cols-8">
               {section.tiles.map(({ to, label, hint, icon: Icon, color }) => (
                 <Link
                   key={to}
                   to={to}
-                  className="group flex items-center gap-3 rounded-2xl bg-[var(--surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none motion-reduce:hover:translate-y-0"
+                  title={hint}
+                  className="flex min-w-0 flex-col items-center gap-1 rounded-xl px-0.5 py-1 text-center transition-transform active:scale-95 focus-visible:outline-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: tint(color, 13), color }}>
-                    <Icon size={20} aria-hidden />
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl" style={{ background: tint(color, 14), color }}>
+                    <Icon size={22} strokeWidth={1.9} aria-hidden />
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14.5px] font-semibold leading-tight text-[var(--text-h)]">{label}</span>
-                    <span className="mt-0.5 block truncate text-[12px] text-[var(--text-muted)]">{hint}</span>
-                  </span>
-                  <ArrowUpRight size={16} aria-hidden className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-h)]" />
+                  <span className="text-[11px] font-medium leading-tight text-[var(--text-h)]">{label}</span>
                 </Link>
               ))}
             </div>
