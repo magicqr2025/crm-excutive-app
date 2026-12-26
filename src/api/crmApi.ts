@@ -17,6 +17,8 @@ function getActiveBusinessId(): string {
 
 export interface CrmMyLeadCampaign {
   id: string
+  /** The id in a form that can't be guessed, for page addresses. */
+  ref?: string
   name: string
   is_paused: boolean
   priority: 'low' | 'medium' | 'high'
@@ -52,6 +54,8 @@ export const CALL_STATUS_FLAG_LABELS: Record<CallStatusFlagKey, string> = {
 
 export interface CrmLead {
   id: string
+  /** The id in a form that can't be guessed, for page addresses. */
+  ref?: string
   contact_id: string
   contact_name: string | null
   contact_email: string | null
@@ -227,6 +231,19 @@ export async function fetchLeadsPage(opts: {
     ...(f.createdTo ? { created_to: f.createdTo } : {}),
   })
   const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
+  return toPageResult(result.data, result.meta)
+}
+
+/** Leads carrying a call flag. The server limits staff to their own leads. */
+export async function fetchFlaggedLeadsPage(opts: { page: number; flagId?: string; search?: string }): Promise<PageResult<CrmLead>> {
+  const params = new URLSearchParams({
+    business_id: getActiveBusinessId(),
+    page: String(opts.page),
+    per_page: String(PAGE_SIZE),
+    ...(opts.flagId ? { flag: opts.flagId } : {}),
+    ...(opts.search ? { search: opts.search } : {}),
+  })
+  const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/flagged-list?${params}`, { headers: authHeaders() })
   return toPageResult(result.data, result.meta)
 }
 
@@ -454,6 +471,8 @@ export interface LeadFlag {
   color: string
   sort_order: number
   active: boolean
+  /** How many leads carry it, when the server sends it. */
+  lead_count?: number
 }
 
 export async function fetchLeadFlags(): Promise<LeadFlag[]> {

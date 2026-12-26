@@ -20,16 +20,18 @@ interface LeadCardProps {
   statusFallback?: string
   /** Hide pipeline chips, e.g. on a page that is already one pipeline. */
   hidePipelines?: boolean
+  /** Drop the status-coloured edge. */
+  plain?: boolean
   /** Extra lines under the chips (follow-up due, etc.). */
   children?: ReactNode
 }
 
 /**
  * The lead card used on Contacts and a pipeline's Leads list.
- * Reads: who + who owns it → status / pipeline / labels → message them (full-width action bar).
+ * Two lines: who, with the message buttons beside them → status / pipeline / labels, with the owner at the end.
  * A div, not a <button>: the WhatsApp links inside can't be nested in one.
  */
-export function LeadCard({ lead, onOpen, selection, locked = false, statusFallback, hidePipelines = false, children }: LeadCardProps) {
+export function LeadCard({ lead, onOpen, selection, locked = false, statusFallback, hidePipelines = false, plain = false, children }: LeadCardProps) {
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const { assignToMe } = useAssignToMe()
   // While its claim runs the lead isn't up to date yet, so it can't be opened.
@@ -53,7 +55,7 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
         if (e.key === 'Enter' && !locked && !claiming) onOpen()
       }}
       className={cn(
-        'group flex h-full flex-col gap-3 rounded-2xl bg-[var(--surface)] p-4 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[transform,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none',
+        'group relative flex h-full flex-col gap-2 overflow-hidden rounded-2xl bg-[var(--surface)] py-2.5 pl-3.5 pr-3 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] transition-[transform,box-shadow] duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] motion-reduce:transition-none',
         locked
           ? 'cursor-default opacity-75'
           : 'cursor-pointer hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)] motion-reduce:hover:translate-y-0',
@@ -61,89 +63,40 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
         claiming && 'cursor-wait opacity-60',
       )}
     >
-      <div className="flex items-start gap-3">
-        <Avatar name={lead.contact_name ?? 'Unknown'} size={42} />
-        <div className="min-w-0 flex-1 pt-0.5">
-          <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-h)]">{lead.contact_name ?? 'Unknown'}</p>
-          <p className="mt-1 font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</p>
+      {status && !plain && <span aria-hidden className="absolute inset-y-0 left-0 w-1" style={{ background: statusColor }} />}
+      <div className="flex items-center gap-2.5">
+        {selection && (
+          <input
+            type="checkbox"
+            checked={selection.checked}
+            onChange={selection.onToggle}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            aria-label={`Select ${lead.contact_name ?? 'contact'}`}
+            className="h-5 w-5 shrink-0 cursor-pointer accent-[var(--accent)]"
+          />
+        )}
+        <Avatar name={lead.contact_name ?? 'Unknown'} size={40} />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-semibold leading-tight text-[var(--text-h)]">{lead.contact_name ?? 'Unknown'}</p>
+          <p className="mt-0.5 font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Owner: avatar + name, or a dashed "Unassigned" pill. */}
-          {lead.assign_to_staff_id ? (
-            <span
-              title={`Assigned to ${lead.assign_staff_name ?? 'staff'}`}
-              className="inline-flex max-w-[110px] items-center gap-1.5 rounded-full bg-[var(--surface-hover)] py-0.5 pl-0.5 pr-2.5 text-[11.5px] font-medium text-[var(--text-h)]"
-            >
-              <Avatar name={lead.assign_staff_name ?? 'Staff'} size={20} />
-              <span className="truncate">{lead.assign_to_staff_id === userId ? 'You' : (lead.assign_staff_name?.split(' ')[0] ?? 'Staff')}</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center rounded-full border border-dashed border-[var(--warning)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--warning)]">
-              Unassigned
-            </span>
-          )}
-          {selection && (
-            <input
-              type="checkbox"
-              checked={selection.checked}
-              onChange={selection.onToggle}
-              onClick={(e) => e.stopPropagation()}
-              onKeyDown={(e) => e.stopPropagation()}
-              aria-label={`Select ${lead.contact_name ?? 'contact'}`}
-              className="h-4 w-4 shrink-0 cursor-pointer accent-[var(--accent)]"
-            />
-          )}
-        </div>
-      </div>
-      {(status || pipelines.length > 0 || labels.length > 0 || tag) && (
-        <div className="flex flex-wrap items-center gap-1.5 text-[11.5px]">
-          {/* Status chip is tinted with the status's own colour; pipeline and labels stay neutral. */}
-          {status && (
-            <span
-              className="inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 font-semibold text-[var(--text-h)]"
-              style={{ background: `color-mix(in srgb, ${statusColor} 16%, transparent)` }}
-            >
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusColor }} />
-              <span className="truncate">{status}</span>
-            </span>
-          )}
-          {pipelines.map((campaign) => (
-            <span key={campaign.id} title="Pipeline" className="inline-flex max-w-full items-center gap-1 rounded-full bg-[var(--surface-hover)] px-2.5 py-1 text-[var(--text)]">
-              <Layers size={11} className="shrink-0 text-[var(--text-muted)]" />
-              <span className="truncate">{campaign.name}</span>
-            </span>
-          ))}
-          {[...labels.map((l) => ({ id: l.id, name: l.name })), ...(tag ? [{ id: 'tag', name: tag }] : [])].map((l) => (
-            <span key={l.id} title="Label" className="inline-flex max-w-full items-center gap-0.5 rounded-full px-1.5 py-1 text-[var(--text-muted)]">
-              <span className="opacity-60">#</span>
-              <span className="truncate">{l.name}</span>
-            </span>
-          ))}
-        </div>
-      )}
-      {children}
-      {/* Action bar pinned to the bottom so every card's buttons line up. */}
-      <div className="mt-auto" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        {locked ? (
-          <p className="flex h-9 items-center justify-center gap-1.5 rounded-xl bg-[var(--surface-hover)] text-[12px] font-medium text-[var(--text-muted)]">
-            <Lock size={13} /> View only — another executive's lead
-          </p>
-        ) : (
-          <div className="flex flex-col gap-2">
+        {!locked && (
+          <div className="flex shrink-0 items-center gap-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
             {!lead.assign_to_staff_id && (
               <button
                 type="button"
                 onClick={() => assignToMe(lead.id)}
                 disabled={claiming}
                 aria-label={`Claim ${lead.contact_name ?? 'lead'}`}
-                className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent)] text-[14px] font-semibold text-white transition-colors hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60"
+                title="Claim"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60"
               >
-                {claiming ? <Spinner size={15} /> : <Hand size={16} />}
-                {claiming ? 'Claiming…' : 'Claim'}
+                {claiming ? <Spinner size={13} /> : <Hand size={15} />}
               </button>
             )}
             <LeadWhatsAppButtons
-              size="bar"
+              size="sm"
               contactId={lead.contact_id}
               phone={lead.contact_phone}
               countryCode={lead.contact_country_code}
@@ -152,6 +105,42 @@ export function LeadCard({ lead, onOpen, selection, locked = false, statusFallba
           </div>
         )}
       </div>
+      <div className="flex flex-wrap items-center gap-1 text-[11px]">
+          {/* Status chip is tinted with the status's own colour; pipeline and labels stay neutral. */}
+          {status && (
+            <span
+              className="inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-0.5 font-semibold text-[var(--text-h)]"
+              style={{ background: `color-mix(in srgb, ${statusColor} 16%, transparent)` }}
+            >
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusColor }} />
+              <span className="truncate">{status}</span>
+            </span>
+          )}
+          {pipelines.map((campaign) => (
+            <span key={campaign.id} title="Pipeline" className="inline-flex max-w-full items-center gap-1 rounded-md bg-[var(--surface-hover)] px-2 py-0.5 text-[var(--text)]">
+              <Layers size={10} className="shrink-0 text-[var(--text-muted)]" />
+              <span className="truncate">{campaign.name}</span>
+            </span>
+          ))}
+          {[...labels.map((l) => ({ id: l.id, name: l.name })), ...(tag ? [{ id: 'tag', name: tag }] : [])].map((l) => (
+            <span key={l.id} title="Label" className="inline-flex max-w-full items-center rounded-md bg-[var(--surface-hover)] px-2 py-0.5 text-[var(--text-muted)]">
+              <span className="truncate">#{l.name}</span>
+            </span>
+          ))}
+          {/* Who holds it, or why it can't be opened. */}
+          <span className="ml-auto inline-flex min-w-0 items-center gap-1.5 pl-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+            {locked && <Lock size={12} className="shrink-0" aria-label="View only: another executive's lead" />}
+            {lead.assign_to_staff_id ? (
+              <span title={`Assigned to ${lead.assign_staff_name ?? 'staff'}`} className="inline-flex min-w-0 items-center gap-1">
+                <Avatar name={lead.assign_staff_name ?? 'Staff'} size={18} />
+                <span className="truncate">{lead.assign_to_staff_id === userId ? 'You' : (lead.assign_staff_name?.split(' ')[0] ?? 'Staff')}</span>
+              </span>
+            ) : (
+              <span className="font-semibold text-[var(--warning)]">Unassigned</span>
+            )}
+          </span>
+        </div>
+      {children}
     </div>
   )
 }

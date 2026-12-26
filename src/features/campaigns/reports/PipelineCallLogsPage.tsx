@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowDownLeft, ArrowUpRight, ExternalLink, PhoneMissed } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ExternalLink, Filter, PhoneMissed } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { CalendarField } from '@/components/ui/CalendarField'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { Dialog } from '@/components/ui/Dialog'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
-import { Input } from '@/components/ui/Input'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { PageLoader } from '@/components/ui/Spinner'
 import { fetchTeamCalls, type CallFilters, type CallResult, type CallSummary, type TeamCall } from '@/api/pipelineReportsApi'
@@ -13,10 +16,8 @@ import { formatDate } from '@/lib/dateFormat'
 import { usePagedList } from '@/lib/usePagedList'
 import { cn } from '@/lib/utils'
 import { pct, rangeForPreset, talkTime, toDay } from '@/features/performance/performanceUtils'
-import { chipClass } from '@/features/reports/reportStyles'
-import { TeamHeader } from '@/features/team/teamParts'
 import { useTeam } from '@/features/team/teamQueries'
-import { SELECT_CLASSES, errorText, staffName } from '@/features/team/teamUtils'
+import { errorText, staffName } from '@/features/team/teamUtils'
 import { usePipeline } from '../admin/pipelineQueries'
 
 function quickRanges() {
@@ -39,9 +40,13 @@ function ResultBadge({ outcome }: { outcome: TeamCall['outcome'] }) {
 }
 
 function TypeIcon({ type }: { type: TeamCall['call_type'] }) {
-  if (type === 'incoming') return <ArrowDownLeft size={14} aria-label="Incoming" className="shrink-0 text-[var(--accent)]" />
-  if (type === 'missed') return <PhoneMissed size={14} aria-label="Missed" className="shrink-0 text-[var(--error)]" />
-  return <ArrowUpRight size={14} aria-label="Outgoing" className="shrink-0 text-[var(--accent-strong)]" />
+  const [Icon, label, color] =
+    type === 'incoming' ? [ArrowDownLeft, 'Incoming', '#2563eb'] : type === 'missed' ? [PhoneMissed, 'Missed', '#dc2626'] : [ArrowUpRight, 'Outgoing', '#059669']
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `${color}1f`, color }}>
+      <Icon size={17} aria-label={label} />
+    </span>
+  )
 }
 
 /** Every call the team made in one pipeline, newest first. */
@@ -51,6 +56,7 @@ export function PipelineCallLogsPage() {
   const pipeline = usePipeline(campaignId)
   const { data: team = [] } = useTeam()
   const [opened, setOpened] = useState<TeamCall | null>(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   // Filters live in the address, so opening a contact and coming back keeps them.
   const filters: CallFilters = {
@@ -83,52 +89,30 @@ export function PipelineCallLogsPage() {
   const totals = summary?.totals
   const mostCalls = Math.max(1, ...(summary?.by_staff ?? []).map((r) => r.calls))
   const filtered = Object.values(filters).some(Boolean)
+  // What the filter button holds; the search box shows its own text.
+  const filtersOn = [filters.staffId, filters.result, filters.from || filters.to].filter(Boolean).length
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title="Call Logs" subtitle={pipeline.data?.name ?? 'Pipeline'} backTo={`/campaigns/${campaignId}/leads`} />
-      <div className="mx-auto w-full max-w-5xl space-y-4 px-4 pb-10 pt-4 md:px-6">
-        <section className="space-y-3 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
-          <div className="[&>form]:max-w-none">
-            <SearchBox value={filters.search} onSubmit={(q) => patch({ q: q.slice(0, 100) })} placeholder="Name, number or what was discussed" />
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Call logs" />
+      <div className="mx-auto w-full max-w-5xl space-y-3 px-3 pb-10 pt-3 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 [&>form]:max-w-none [&_input]:rounded-full">
+            <SearchBox value={filters.search} onSubmit={(q) => patch({ q: q.slice(0, 100) })} placeholder="Name, number or discussion" />
           </div>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <select aria-label="Staff member" value={filters.staffId} onChange={(e) => patch({ staff: e.target.value })} className={SELECT_CLASSES}>
-              <option value="">Everyone</option>
-              {team.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {staffName(m)}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Result" value={filters.result} onChange={(e) => patch({ result: e.target.value })} className={SELECT_CLASSES}>
-              <option value="">All results</option>
-              <option value="connected">Connected</option>
-              <option value="not_connected">Not connected</option>
-              <option value="unreviewed">Not reviewed</option>
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
-            {/* Picking one end fills the other, because the server needs both. */}
-            <Input type="date" aria-label="From date" value={filters.from} onChange={(e) => patch({ from: e.target.value, to: e.target.value ? filters.to || e.target.value : '' })} />
-            <Input type="date" aria-label="To date" value={filters.to} onChange={(e) => patch({ to: e.target.value, from: e.target.value ? filters.from || e.target.value : '' })} />
-          </div>
-          <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1">
-            {quickRanges().map((r) => {
-              const on = filters.from === r.from && filters.to === r.to
-              return (
-                <button key={r.label} type="button" aria-pressed={on} onClick={() => patch(on ? { from: '', to: '' } : { from: r.from, to: r.to })} className={chipClass(on)}>
-                  {r.label}
-                </button>
-              )
-            })}
-            {filtered && (
-              <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className={chipClass(false)}>
-                Reset
-              </button>
-            )}
-          </div>
-        </section>
+          <button type="button" onClick={() => setFiltersOpen(true)} aria-label="Filter calls" className={cn('relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1', filtersOn ? 'bg-[var(--accent-bg)] text-[var(--accent-strong)] ring-[var(--accent-border)]' : 'bg-[var(--surface)] text-[var(--text-h)] ring-[var(--border)]')}>
+            <Filter size={17} />
+            {filtersOn > 0 && <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--accent)] text-[10px] font-bold text-white">{filtersOn}</span>}
+          </button>
+        </div>
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="min-w-0 truncate text-[13px] font-semibold text-[var(--text-h)]">{pipeline.data?.name ?? 'Pipeline'}</p>
+          {filtered && (
+            <button type="button" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="shrink-0 text-[12.5px] font-semibold text-[var(--accent-strong)]">
+              Reset
+            </button>
+          )}
+        </div>
 
         {backwards ? (
           <p className="py-6 text-center text-[13px] text-[var(--error)]">The start day is after the end day.</p>
@@ -140,17 +124,19 @@ export function PipelineCallLogsPage() {
           </p>
         ) : (
           <>
-            <dl className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+            <dl className="grid grid-cols-4 gap-1 rounded-3xl bg-[var(--surface)] p-2 shadow-sm ring-1 ring-[var(--border)]">
               {[
-                { label: 'Calls', value: (totals?.calls ?? 0).toLocaleString(), sub: `${totals?.unreviewed ?? 0} not reviewed` },
-                { label: 'Connected', value: (totals?.connected ?? 0).toLocaleString(), sub: `${pct(totals?.connected ?? 0, totals?.calls ?? 0)}% of calls` },
-                { label: 'Not connected', value: (totals?.not_connected ?? 0).toLocaleString(), sub: '' },
-                { label: 'Talk time', value: talkTime(totals?.total_seconds ?? 0), sub: totals?.calls ? `${talkTime(Math.round(totals.total_seconds / totals.calls))} per call` : '' },
+                { label: 'Calls', value: (totals?.calls ?? 0).toLocaleString(), sub: `${totals?.unreviewed ?? 0} not reviewed`, color: 'var(--text-h)' },
+                { label: 'Connected', value: (totals?.connected ?? 0).toLocaleString(), sub: `${pct(totals?.connected ?? 0, totals?.calls ?? 0)}% of calls`, color: 'var(--success)' },
+                { label: 'Not connected', value: (totals?.not_connected ?? 0).toLocaleString(), sub: '', color: 'var(--error)' },
+                { label: 'Talk time', value: talkTime(totals?.total_seconds ?? 0), sub: totals?.calls ? `${talkTime(Math.round(totals.total_seconds / totals.calls))} per call` : '', color: 'var(--accent-strong)' },
               ].map((t) => (
-                <div key={t.label} className="rounded-xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
-                  <dt className="text-[11.5px] text-[var(--text-muted)]">{t.label}</dt>
-                  <dd className="font-mono-num text-[20px] font-semibold text-[var(--text-h)]">{t.value}</dd>
-                  <dd className="text-[11px] text-[var(--text-muted)]">{t.sub}</dd>
+                <div key={t.label} className="min-w-0 px-0.5 py-1.5 text-center">
+                  <dd className="break-words text-[17px] font-bold tabular-nums leading-tight" style={{ color: t.color }}>
+                    {t.value}
+                  </dd>
+                  <dt className="mt-0.5 text-[11px] font-semibold leading-tight text-[var(--text-h)]">{t.label}</dt>
+                  <dd className="text-[10.5px] leading-tight text-[var(--text-muted)]">{t.sub}</dd>
                 </div>
               ))}
             </dl>
@@ -168,10 +154,11 @@ export function PipelineCallLogsPage() {
                           disabled={!row.staff_id}
                           aria-pressed={on}
                           onClick={() => patch({ staff: on ? '' : row.staff_id! })}
-                          className={cn('block w-full rounded-xl p-3 text-left ring-1', on ? 'bg-[var(--accent-bg)] ring-[var(--accent)]' : 'bg-[var(--surface)] ring-[var(--border)]')}
+                          className={cn('block w-full rounded-2xl p-3 text-left ring-1', on ? 'bg-[var(--accent-bg)] ring-[var(--accent)]' : 'bg-[var(--surface)] ring-[var(--border)]')}
                         >
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-[13.5px] font-semibold text-[var(--text-h)]">{row.staff_name}</span>
+                          <span className="flex items-center gap-2">
+                            <Avatar name={row.staff_name} size={28} />
+                            <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-h)]">{row.staff_name}</span>
                             <span className="shrink-0 font-mono-num text-[13.5px] font-semibold text-[var(--text-h)]">{row.calls} calls</span>
                           </span>
                           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]">
@@ -194,19 +181,21 @@ export function PipelineCallLogsPage() {
               {list.items.length === 0 ? (
                 <p className="py-6 text-center text-[13px] text-[var(--text-muted)]">{filtered ? 'No calls match these filters.' : 'No calls yet in this pipeline.'}</p>
               ) : (
-                <ul className="divide-y divide-[var(--border)] rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+                <ul className="space-y-2">
                   {list.items.map((call) => (
                     <li key={call.id}>
-                      <button type="button" onClick={() => setOpened(call)} className="block w-full px-3.5 py-3 text-left hover:bg-[var(--surface-hover)]">
-                        <span className="flex items-center gap-2">
-                          <TypeIcon type={call.call_type} />
-                          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--text-h)]">{call.contact_name ?? 'Unknown'}</span>
-                          <ResultBadge outcome={call.outcome} />
+                      <button type="button" onClick={() => setOpened(call)} className="flex w-full items-start gap-3 rounded-2xl bg-[var(--surface)] p-3 text-left ring-1 ring-[var(--border)]">
+                        <TypeIcon type={call.call_type} />
+                        <span className="min-w-0 flex-1">
+                          <span className="flex items-center gap-2">
+                            <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-[var(--text-h)]">{call.contact_name ?? 'Unknown'}</span>
+                            <ResultBadge outcome={call.outcome} />
+                          </span>
+                          <span className="mt-0.5 block truncate text-[12px] text-[var(--text-muted)]">
+                            {[call.staff_name ?? '—', when(call.occurred_at), call.duration_seconds != null ? talkTime(call.duration_seconds) : null].filter(Boolean).join(' · ')}
+                          </span>
+                          <span className="mt-1 line-clamp-2 break-words text-[13px] text-[var(--text)]">{call.remark || call.reason || 'No discussion noted'}</span>
                         </span>
-                        <span className="mt-1 block truncate text-[12px] text-[var(--text-muted)]">
-                          {[call.staff_name ?? '—', when(call.occurred_at), call.duration_seconds != null ? talkTime(call.duration_seconds) : null].filter(Boolean).join(' · ')}
-                        </span>
-                        <span className="mt-0.5 line-clamp-2 break-words text-[12.5px] text-[var(--text)]">{call.remark || call.reason || 'No discussion noted'}</span>
                       </button>
                     </li>
                   ))}
@@ -217,6 +206,45 @@ export function PipelineCallLogsPage() {
           </>
         )}
       </div>
+      {filtersOpen && (
+        <Dialog open variant="sheet" onClose={() => setFiltersOpen(false)}>
+          <Dialog.Header>
+            <Dialog.Title>Filter calls</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setFiltersOpen(false)} />
+          </Dialog.Header>
+          <Dialog.Body className="min-h-96 space-y-3">
+            <ChoiceField label="Staff member" value={filters.staffId ?? ''} options={[{ value: '', label: 'Everyone' }, ...team.map((m) => ({ value: m.user_id, label: staffName(m) }))]} onChange={(staff) => patch({ staff })} />
+            <ChoiceField
+              label="Result"
+              value={filters.result ?? ''}
+              options={[{ value: '', label: 'All results' }, { value: 'connected', label: 'Connected' }, { value: 'not_connected', label: 'Not connected' }, { value: 'unreviewed', label: 'Not reviewed' }]}
+              onChange={(result) => patch({ result })}
+            />
+            <div className="grid grid-cols-3 gap-2">
+              {quickRanges().map((r) => {
+                const on = filters.from === r.from && filters.to === r.to
+                return (
+                  <button key={r.label} type="button" aria-pressed={on} onClick={() => patch(on ? { from: '', to: '' } : { from: r.from, to: r.to })} className={cn('min-h-10 rounded-full px-2 text-[12.5px] font-semibold ring-1', on ? 'bg-[var(--accent)] text-white ring-[var(--accent)]' : 'text-[var(--text-h)] ring-[var(--border)]')}>
+                    {r.label}
+                  </button>
+                )
+              })}
+            </div>
+            {/* Picking one end fills the other, because the server needs both. */}
+            <div className="grid grid-cols-2 gap-2">
+              <CalendarField label="From date" value={filters.from ?? ''} onChange={(from) => patch({ from, to: from ? filters.to || from : '' })} />
+              <CalendarField label="To date" value={filters.to ?? ''} onChange={(to) => patch({ to, from: to ? filters.from || to : '' })} />
+            </div>
+            {backwards && <p className="text-[12.5px] text-[var(--error)]">The start day is after the end day.</p>}
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button variant="secondary" className="mr-auto" disabled={!filtersOn} onClick={() => patch({ staff: '', result: '', from: '', to: '' })}>
+              Clear
+            </Button>
+            <Button onClick={() => setFiltersOpen(false)}>Done</Button>
+          </Dialog.Footer>
+        </Dialog>
+      )}
       {opened && <CallDetail call={opened} onClose={() => setOpened(null)} />}
     </div>
   )

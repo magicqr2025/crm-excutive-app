@@ -1,7 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { KeyRound } from 'lucide-react'
+import { Check, KeyRound, ShieldCheck, ToggleRight, User } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
+import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { Field, Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -10,9 +13,9 @@ import { useAuthStore } from '@/store/useAuthStore'
 import type { TeamMember, TeamRole } from '@/api/teamApi'
 import { ReassignLeadsDialog } from './ReassignLeadsDialog'
 import { StaffPipelines } from './StaffPipelines'
-import { AccessChoice, PasswordInput, SaveBar, Section, TeamHeader, ToggleRow } from './teamParts'
+import { AccessChoice, PasswordInput, Section, TeamHeader, ToggleRow } from './teamParts'
 import { useRoles, useSetStaffAvailability, useTeam, useUpdateStaff } from './teamQueries'
-import { EMAIL_PATTERN, MIN_PASSWORD, SELECT_CLASSES, errorText, staffName } from './teamUtils'
+import { EMAIL_PATTERN, MIN_PASSWORD, errorText, staffName } from './teamUtils'
 
 export function StaffEditPage() {
   const { staffId = '' } = useParams<{ staffId: string }>()
@@ -24,8 +27,8 @@ export function StaffEditPage() {
   const ownerLocked = !!member?.is_owner && member.user_id !== userId && team.data?.find((m) => m.user_id === userId)?.is_owner !== true
 
   return (
-    <div className="flex h-full flex-col">
-      <TeamHeader title={member ? `Edit ${staffName(member)}` : 'Edit staff'} subtitle="Details, role and access." backTo="/admin/staff" />
+    <div className="flex h-full flex-col bg-[var(--bg)]">
+      <TeamHeader title="Edit staff" backTo="/admin/staff" />
       {team.isLoading || roles.isLoading ? (
         <PageLoader label="Loading staff…" />
       ) : ownerLocked ? (
@@ -152,8 +155,21 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
     <>
       <form onSubmit={(e) => void save(e)} noValidate autoComplete="off" className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
-            <Section title="Profile" hint="Their details and sign-in.">
+          <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 sm:px-4 [&_input:not([type=checkbox])]:rounded-2xl">
+            {/* Who is being edited, as saved. */}
+            <div className="flex items-center gap-3 rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--border)]">
+              <Avatar name={staffName(member)} size={52} />
+              <div className="min-w-0 flex-1">
+                <p className="break-words text-[17px] font-bold leading-snug text-[var(--text-h)]">{staffName(member)}</p>
+                <p className="truncate text-[12.5px] text-[var(--text-muted)]">{saved.email}</p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  <Badge tone={saved.active ? 'success' : 'error'}>{saved.active ? 'Active' : 'Inactive'}</Badge>
+                  <Badge tone="neutral">{isOwner ? 'Owner' : saved.isAdmin ? 'Admin' : member.user_role_type_name || 'No role'}</Badge>
+                </div>
+              </div>
+            </div>
+
+            <Section title="Profile" hint="Their details and sign-in." icon={<User size={18} />}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Full name *" error={changed.name ? nameError : undefined}>
                   <Input value={fullName} onChange={(e) => setFullName(e.target.value)} className="h-11" />
@@ -200,13 +216,13 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                   </div>
                 </Field>
               ) : (
-                <Button type="button" variant="outline" onClick={() => setChangingPassword(true)}>
+                <Button type="button" variant="outline" className="h-11 w-full justify-center gap-1.5 rounded-full" onClick={() => setChangingPassword(true)}>
                   <KeyRound size={14} /> Set new password
                 </Button>
               )}
             </Section>
 
-            <Section title="Access" hint="What this person can see and do.">
+            <Section title="Access" hint="What this person can see and do." icon={<ShieldCheck size={18} />}>
               {isOwner ? (
                 <p className="rounded-lg bg-[var(--surface-hover)] px-3 py-2.5 text-[12.5px] text-[var(--text-muted)]">Business owner: always has full access.</p>
               ) : (
@@ -220,20 +236,16 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                 </>
               )}
               {!isAdmin && (
-                <Field label="Role">
-                  <select value={roleId} onChange={(e) => setRoleId(e.target.value)} className={SELECT_CLASSES}>
-                    {!saved.roleId && <option value="">No role</option>}
-                    {roles.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.role}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <ChoiceField
+                  label="Role"
+                  value={roleId}
+                  options={[...(!saved.roleId ? [{ value: '', label: 'No role' }] : []), ...roles.map((r) => ({ value: r.id, label: r.role }))]}
+                  onChange={setRoleId}
+                />
               )}
             </Section>
 
-            <Section title="Account" hint="Sign-in and new leads.">
+            <Section title="Account" hint="Sign-in and new leads." icon={<ToggleRight size={18} />}>
               <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)]">
                 <ToggleRow
                   title="Active account"
@@ -260,14 +272,22 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
           </div>
         </div>
 
-        <SaveBar note={changeCount === 0 ? 'No changes yet' : `${changeCount} unsaved change${changeCount === 1 ? '' : 's'}`}>
-          <Button type="button" variant="secondary" onClick={done} disabled={saving}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={!valid || saving || changeCount === 0}>
-            {saving ? 'Saving…' : 'Save changes'}
-          </Button>
-        </SaveBar>
+        <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+          <div className="mx-auto w-full max-w-3xl">
+            <p className={`mb-1.5 text-center text-[12px] font-medium ${changeCount ? 'text-[var(--accent-strong)]' : 'text-[var(--text-muted)]'}`}>
+              {changeCount === 0 ? 'No changes yet' : `${changeCount} unsaved change${changeCount === 1 ? '' : 's'}`}
+            </p>
+            <div className="flex gap-2">
+              <Button type="button" variant="secondary" className="h-12 flex-1 justify-center rounded-full" onClick={done} disabled={saving}>
+                Cancel
+              </Button>
+              <Button type="submit" className="h-12 flex-[2] justify-center gap-1.5 rounded-full" disabled={!valid || saving || changeCount === 0}>
+                <Check size={17} aria-hidden />
+                {saving ? 'Saving…' : 'Save changes'}
+              </Button>
+            </div>
+          </div>
+        </div>
       </form>
 
       {leadsMessage !== null && (

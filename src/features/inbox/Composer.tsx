@@ -149,7 +149,7 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, conta
 
   return (
     // Lifted above the page while the attach tray is open, so its backdrop catches taps elsewhere.
-    <div className={cn('shrink-0 border-t border-[var(--border)] bg-[var(--surface)]', attachOpen && 'relative z-30 isolate')}>
+    <div className={cn('shrink-0 bg-[var(--bg)]', attachOpen && 'relative z-30 isolate')}>
       {!sessionOpen && (
         <div className="flex items-start gap-2 border-b border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-[12px] text-[var(--warning)]">
           <AlertTriangle size={14} className="mt-0.5 shrink-0" />
@@ -194,8 +194,8 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, conta
 
       {sessionOpen ? (
         // WhatsApp-style: one rounded box with the tools inside it, and a round send button beside it.
-        <div className="flex items-end gap-2 px-2 py-2">
-          <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-[22px] bg-[var(--bg)] px-1 ring-1 ring-[var(--border)] transition-shadow focus-within:ring-2 focus-within:ring-[var(--accent)]">
+        <div className="flex items-end gap-1.5 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5">
+          <div className="flex min-h-11 min-w-0 flex-1 items-end rounded-[22px] bg-[var(--surface)] px-1 shadow-[0_1px_2px_rgba(15,11,31,0.14)] transition-shadow focus-within:ring-2 focus-within:ring-[var(--accent)]">
             <PillButton label="Quick replies" onClick={() => setQuickOpen(true)} disabled={isSending}>
               <MessageSquareText size={21} />
             </PillButton>
@@ -232,7 +232,7 @@ export function Composer({ sessionOpen, isSending, onSend, onSendTemplate, conta
           </button>
         </div>
       ) : (
-        <div className="flex items-end gap-2 p-3">
+        <div className="flex items-end gap-2 border-t border-[var(--border)] bg-[var(--surface)] p-3">
           <button
             type="button"
             onClick={() => setQuickOpen(true)}

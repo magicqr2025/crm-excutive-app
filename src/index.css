@@ -10,9 +10,9 @@
   --paper: #ffffff;
   --line: #e6e2f3;
 
-  --text: #4a4566;
-  --text-h: #1d1638;
-  --text-muted: #7c7798;
+  --text: #27233d;
+  --text-h: #0f0b1f;
+  --text-muted: #55506e;
 
   --bg: #f6f4fd;
   --page-bg: #f6f4fd;
@@ -57,9 +57,9 @@
   --radius-card: 1rem;
   --rail-width: 5.5rem;
 
-  --font-display: 'Space Grotesk', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-body: 'IBM Plex Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --font-display: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-body: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --sans: var(--font-body);
 
   color-scheme: light;
@@ -73,9 +73,9 @@
   --paper: #1a1628;
   --line: #2f2a45;
 
-  --text: #aaa5c4;
-  --text-h: #efedf8;
-  --text-muted: #77718f;
+  --text: #d3d0e4;
+  --text-h: #f7f6fc;
+  --text-muted: #a5a0bd;
 
   --bg: #100d1c;
   --page-bg: #100d1c;
@@ -182,7 +182,7 @@
     font-family: var(--font-display);
   }
   .font-mono-num {
-    font-family: var(--font-mono);
+    font-family: var(--font-body);
     font-variant-numeric: tabular-nums;
     font-weight: 500;
   }
@@ -239,4 +239,10 @@
   background-color: var(--bg);
   background-image: radial-gradient(color-mix(in srgb, var(--accent) 14%, transparent) 1px, transparent 1.2px);
   background-size: 18px 18px;
+}
+
+/* A visually hidden tick box must stay inside its own label. Otherwise the browser scrolls the whole app to
+   reach it when it gets focus, leaving the screen shifted up with a blank space under the footer. */
+label:has(> input.sr-only) {
+  position: relative;
 }

@@ -4,18 +4,27 @@ import { ArrowLeft, Building2, Check, ImagePlus, Loader2, Plus, X } from 'lucide
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Field, Textarea } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { useCreateTask, useStaffList, useTask, useTaskTypes, useUpdateTask } from '@/api/queries'
 import type { CrmContact, CrmTask, StaffMember, TaskPriority, TaskType } from '@/api/crmApi'
 import { useAuthStore } from '@/store/useAuthStore'
 import { TaskContactField } from './TaskContactField'
-import { ActionButton, FactCell } from './TaskCardParts'
+import { ActionButton } from './TaskCardParts'
 import { useImageUploader } from './taskImages'
+import { DescriptionEditor } from './DescriptionEditor'
+import { CalendarField } from '@/components/ui/CalendarField'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { DEFAULT_TASK_TYPE, TASK_PRIORITY_OPTIONS, TASK_STATUS_LABEL, TASK_STATUS_TONE, getTaskPermissions, staffLabel, taskTypeOptions, toDatetimeLocalValue } from './taskUi'
+import { canGoBack } from '@/lib/history'
 
 const MAX_TASK_IMAGES = 5
+const MAX_DESCRIPTION = 5000
+// A due date picked without a time is taken as the end of the working day.
+const DEFAULT_DUE_TIME = '18:00'
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, h) => ({ value: String(h).padStart(2, '0'), label: `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}` }))
+const FIVE_MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, '0'))
 
 /**
  * New task, a copy of one (?copy=<id>), or an edit (/tasks/:id/edit). A new task opened from a lead's page
@@ -152,7 +161,8 @@ function TaskForm({
     const done = {
       onSuccess: (task: CrmTask) => {
         show({ title: editing ? 'Task updated' : 'Task created', tone: 'success' })
-        navigate(returnTo ?? `/tasks/${task.id}`, { replace: true })
+        if (returnTo && canGoBack()) navigate(-1)
+        else navigate(returnTo ?? `/tasks/${task.id}`, { replace: true })
       },
       onError: (err: unknown) => show({ title: err instanceof Error ? err.message : 'Could not save the task', tone: 'error' }),
     }
@@ -191,7 +201,12 @@ function TaskForm({
   }
 
   const backTo = returnTo ?? (editing && source ? `/tasks/${source.id}` : '/tasks')
-  const cell = 'h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13.5px] text-[var(--text-h)]'
+  const goBack = () => (returnTo && canGoBack() ? navigate(-1) : navigate(backTo))
+  const dueDate = deadline.slice(0, 10)
+  const dueHour = deadline.slice(11, 13)
+  const dueMinute = deadline.slice(14, 16)
+  // A saved time between the five-minute steps stays listed.
+  const minutes = dueMinute && !FIVE_MINUTES.includes(dueMinute) ? [...FIVE_MINUTES, dueMinute].sort() : FIVE_MINUTES
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
@@ -199,7 +214,7 @@ function TaskForm({
         title={editing ? 'Edit task' : source ? 'Duplicate task' : 'New task'}
         subtitle={editing ? `Task #${source?.id}` : 'Whatever needs doing'}
         action={
-          <Button size="sm" variant="secondary" onClick={() => navigate(backTo)}>
+          <Button size="sm" variant="secondary" onClick={goBack}>
             <ArrowLeft size={14} /> Back
           </Button>
         }
@@ -214,42 +229,52 @@ function TaskForm({
               {editing && source && <Badge tone={TASK_STATUS_TONE[source.status]}>{TASK_STATUS_LABEL[source.status]}</Badge>}
             </div>
 
-            <Field label="Task *" hint="Whatever needs doing — e.g. “Send quotation for 50 units”.">
+            <Field label="Task title *">
               <Textarea
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 rows={2}
                 maxLength={500}
-                className="font-display text-[18px] font-semibold leading-snug"
+                placeholder="e.g. Send quotation for 50 units"
+                className="rounded-2xl text-[16px] font-semibold leading-snug"
               />
             </Field>
+
+            <div>
+              <p className="mb-1.5 text-[13px] font-medium text-[var(--text-h)]">Description</p>
+              <DescriptionEditor value={remark} onChange={setRemark} maxLength={MAX_DESCRIPTION} />
+            </div>
 
             <Field label="Priority">
               <PrioritySelect value={priority} onChange={setPriority} />
             </Field>
 
-            <div className="grid divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-              <FactCell label="Assigned to">
-                <select aria-label="Assign to" value={assignee} onChange={(e) => setAssignee(e.target.value)} className={cell}>
-                  {candidates.map((s) => (
-                    <option key={s.user_id} value={s.user_id}>
-                      {`${staffLabel(staff, s.user_id)}${s.user_id === userId ? ' (me)' : ''}`}
-                    </option>
-                  ))}
-                </select>
-              </FactCell>
-              <FactCell label="Due">
-                <Input aria-label="Deadline" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} className="h-10 text-[13.5px]" />
-              </FactCell>
-              <FactCell label="Project">
-                <select aria-label="Project" value={taskType} onChange={(e) => setTaskType(e.target.value)} className={cell}>
-                  {typeChoices.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </FactCell>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <ChoiceField
+                label="Assigned to"
+                value={assignee}
+                options={candidates.map((s) => ({ value: s.user_id, label: `${staffLabel(staff, s.user_id)}${s.user_id === userId ? ' (me)' : ''}` }))}
+                onChange={setAssignee}
+              />
+              <ChoiceField label="Project" value={taskType} options={typeChoices} onChange={setTaskType} />
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[13px] font-medium text-[var(--text-h)]">Due</p>
+                {deadline && (
+                  <button type="button" onClick={() => setDeadline('')} className="flex h-8 items-center gap-1 rounded-full bg-[var(--error-bg)] px-3 text-[12.5px] font-semibold text-[var(--error)]">
+                    <X size={13} aria-hidden /> Clear
+                  </button>
+                )}
+              </div>
+              <CalendarField label="Date" value={dueDate} onChange={(date) => setDeadline(`${date}T${deadline.slice(11, 16) || DEFAULT_DUE_TIME}`)} />
+              {dueDate && (
+                <div className="grid grid-cols-2 gap-2">
+                  <ChoiceField label="Hour" value={dueHour} options={HOUR_OPTIONS} onChange={(hour) => setDeadline(`${dueDate}T${hour}:${dueMinute}`)} />
+                  <ChoiceField label="Minute" value={dueMinute} options={minutes.map((m) => ({ value: m, label: `${m} min` }))} onChange={(minute) => setDeadline(`${dueDate}T${dueHour}:${minute}`)} />
+                </div>
+              )}
             </div>
 
             {!editing ? (
@@ -269,21 +294,6 @@ function TaskForm({
                 </div>
               )
             )}
-
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-hover)] px-4 py-3">
-              <label htmlFor="task-remark" className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
-                Remark
-              </label>
-              <textarea
-                id="task-remark"
-                value={remark}
-                onChange={(e) => setRemark(e.target.value)}
-                rows={3}
-                maxLength={2000}
-                placeholder="Optional — extra detail for whoever does it."
-                className="block max-h-48 min-h-[64px] w-full resize-none bg-transparent text-[13.5px] leading-relaxed text-[var(--text)] outline-none [field-sizing:content] placeholder:text-[var(--text-muted)]"
-              />
-            </div>
 
             <div>
               <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
@@ -389,7 +399,7 @@ function TaskForm({
           </div>
 
           <div className="grid grid-cols-2 gap-2 border-t border-[var(--border)] p-4 sm:p-5">
-            <ActionButton icon={<X size={15} />} onClick={() => navigate(backTo)}>
+            <ActionButton icon={<X size={15} />} onClick={goBack}>
               Cancel
             </ActionButton>
             <ActionButton tone="primary" icon={saving ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} disabled={!valid || saving || uploader.uploading} onClick={submit}>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { LucideIcon } from 'lucide-react'
+import { ArrowUpRight, type LucideIcon } from 'lucide-react'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { pct, rupees } from '@/features/performance/performanceUtils'
@@ -10,7 +10,7 @@ import type { ReportStatus } from './performanceData'
 
 export function Panel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex h-full min-w-0 flex-col gap-3 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
+    <section className="flex h-full min-w-0 flex-col gap-2.5 rounded-2xl bg-[var(--surface)] p-3.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
       <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold text-[var(--text-h)]">{title}</h2>
         {action}
@@ -22,31 +22,38 @@ export function Panel({ title, action, children }: { title: string; action?: Rea
 
 /** A headline number. It is a link only where another page shows what it counts. */
 export function Headline({ icon: Icon, label, value, hint, change, alert, to, color = 'var(--accent)' }: { icon: LucideIcon; label: string; value: string; hint: string; change?: number | null; alert?: boolean; to?: string; color?: string }) {
+  const tint = alert ? 'var(--error)' : color
   const body = (
     <>
-      <span className="flex h-9 w-9 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${alert ? 'var(--error)' : color} 13%, transparent)`, color: alert ? 'var(--error)' : color }}>
-        <Icon size={17} aria-hidden />
+      <span className="flex items-center gap-2">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white" style={{ background: tint }}>
+          <Icon size={15} aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--text-muted)]">{label}</span>
+        {to && <ArrowUpRight size={13} aria-hidden className="shrink-0 text-[var(--text-muted)]" />}
       </span>
-      <span className="mt-3 block truncate text-[12.5px] font-medium text-[var(--text-muted)]">{label}</span>
-      <span className="mt-1 flex flex-wrap items-baseline gap-x-2">
-        <span className="font-mono-num text-[26px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-h)]">{value}</span>
+      <span className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <span className="font-mono-num text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-h)]">{value}</span>
         {change !== undefined && change !== null && change !== 0 && (
-          <span className={cn('text-[11.5px] font-semibold', change > 0 ? 'text-[var(--success)]' : 'text-[var(--error)]')}>
+          <span className={cn('rounded-full px-1.5 py-0.5 text-[11px] font-semibold', change > 0 ? 'bg-[color-mix(in_srgb,var(--success)_14%,transparent)] text-[var(--success)]' : 'bg-[color-mix(in_srgb,var(--error)_14%,transparent)] text-[var(--error)]')}>
             {change > 0 ? '+' : ''}
             {Math.round(change)}%
           </span>
         )}
       </span>
-      <span className={cn('mt-0.5 block text-[11.5px]', alert ? 'font-medium text-[var(--error)]' : 'text-[var(--text-muted)]')}>{hint}</span>
+      <span className={cn('mt-0.5 block text-[11px] leading-snug', alert ? 'font-medium text-[var(--error)]' : 'text-[var(--text-muted)]')}>{hint}</span>
     </>
   )
-  const box = 'block min-w-0 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]'
+  const box = 'block min-w-0 rounded-2xl p-3 ring-1 ring-[var(--border)] transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]'
+  const style = { background: `linear-gradient(160deg, var(--surface) 40%, color-mix(in srgb, ${tint} 10%, var(--surface)))` }
   return to ? (
-    <Link to={to} className={cn(box, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]')}>
+    <Link to={to} style={style} className={cn(box, 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]')}>
       {body}
     </Link>
   ) : (
-    <div className={box}>{body}</div>
+    <div className={box} style={style}>
+      {body}
+    </div>
   )
 }
 

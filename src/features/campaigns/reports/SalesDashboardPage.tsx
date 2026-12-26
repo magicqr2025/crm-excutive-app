@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlarmClock, ArrowUpRight, CalendarClock, CheckCircle2, CircleAlert, IndianRupee, SlidersHorizontal, UserX, Users, Video } from 'lucide-react'
+import { AlarmClock, ArrowUpRight, CalendarClock, CheckCircle2, ChevronDown, CircleAlert, IndianRupee, SlidersHorizontal, UserX, Users, Video, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -11,7 +11,7 @@ import { fetchOpenFollowups, fetchReportLeads } from '@/api/pipelineReportsApi'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { pct, rupees } from '@/features/performance/performanceUtils'
-import { TeamHeader } from '@/features/team/teamParts'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useTeam } from '@/features/team/teamQueries'
 import { SELECT_CLASSES, errorText, staffName } from '@/features/team/teamUtils'
 import { changePct, dashboardNumbers, type DashboardFilters } from './dashboardData'
@@ -53,6 +53,7 @@ export function SalesDashboardPage() {
       { replace: true },
     )
 
+  const [showFilters, setShowFilters] = useState(false)
   const pipelines = useMyLeadCampaigns()
   const leads = useQuery({ queryKey: ['pipeline-report-leads', filters.staffId], queryFn: () => fetchReportLeads(filters.staffId) })
   const payments = useQuery({ queryKey: ['pipeline-report-payments'], queryFn: async () => (await fetchPayments()).payments })
@@ -132,7 +133,7 @@ export function SalesDashboardPage() {
   }
 
   const stageStatuses = (statuses.data ?? []).filter((s) => s.stage_id === filters.stageId)
-  const filtered = Object.values(filters).some(Boolean)
+  const activeFilters = Object.values(filters).filter(Boolean).length
   const backwards = !!filters.from && !!filters.to && filters.from > filters.to
   const select = (label: string, value: string, key: string, first: string, options: { id: string; name: string }[], extra: Record<string, string> = {}, disabled = false): ReactNode => (
     <select aria-label={label} value={value} disabled={disabled} onChange={(e) => patch({ [key]: e.target.value, ...extra })} className={cn(SELECT_CLASSES, 'disabled:opacity-60')}>
@@ -147,31 +148,46 @@ export function SalesDashboardPage() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title="Sales Dashboard" subtitle="Your pipelines at a glance." backTo="/campaigns" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 pb-10 pt-5 md:px-6">
-        <section aria-label="Filters" className="space-y-3 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
-              <SlidersHorizontal size={14} aria-hidden /> Filters
-            </p>
-            {filtered && (
-              <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-                Reset
-              </Button>
+      <PageHeader title="Sales Dashboard" />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-8 pt-3 md:gap-4 md:px-6">
+        <section aria-label="Filters" className="space-y-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters((v) => !v)}
+              className={cn(
+                'flex h-10 flex-1 items-center gap-2 rounded-full px-4 text-[13px] font-medium ring-1 transition-colors',
+                showFilters || activeFilters ? 'bg-[var(--accent)] text-white ring-[var(--accent)]' : 'bg-[var(--surface)] text-[var(--text-h)] ring-[var(--border)]',
+              )}
+            >
+              <SlidersHorizontal size={15} aria-hidden />
+              <span className="flex-1 text-left">Filters{activeFilters ? ` · ${activeFilters} on` : ''}</span>
+              <span className={cn('text-[12px]', showFilters || activeFilters ? 'text-white/80' : 'text-[var(--text-muted)]')}>{periodText}</span>
+              <ChevronDown size={15} aria-hidden className={cn('transition-transform', showFilters && 'rotate-180')} />
+            </button>
+            {activeFilters > 0 && (
+              <button type="button" aria-label="Reset filters" title="Reset filters" onClick={() => setParams(new URLSearchParams(), { replace: true })} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--error)] ring-1 ring-[var(--border)]">
+                <X size={16} />
+              </button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {select('Pipeline', filters.pipelineId, 'pipeline', 'All pipelines', all.map((p) => ({ id: p.id, name: p.name })))}
-            {select('Staff member', filters.staffId, 'staff', 'All staff', team.map((m) => ({ id: m.user_id, name: staffName(m) })))}
-            {select('Lead stage', filters.stageId, 'stage', 'All stages', (stages.data ?? []).map((s) => ({ id: s.id, name: s.lead_stage })), { status: '' })}
-            {select('Lead status', filters.statusId, 'status', filters.stageId ? 'All statuses' : 'Choose a stage first', stageStatuses.map((s) => ({ id: s.id, name: s.lead_status })), {}, !filters.stageId)}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:max-w-sm">
-              <Input type="date" aria-label="From date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} />
-              <Input type="date" aria-label="To date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} />
+          {showFilters && (
+            <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)] lg:grid-cols-4">
+              {select('Pipeline', filters.pipelineId, 'pipeline', 'All pipelines', all.map((p) => ({ id: p.id, name: p.name })))}
+              {select('Staff member', filters.staffId, 'staff', 'All staff', team.map((m) => ({ id: m.user_id, name: staffName(m) })))}
+              {select('Lead stage', filters.stageId, 'stage', 'All stages', (stages.data ?? []).map((s) => ({ id: s.id, name: s.lead_stage })), { status: '' })}
+              {select('Lead status', filters.statusId, 'status', filters.stageId ? 'All statuses' : 'Choose a stage first', stageStatuses.map((s) => ({ id: s.id, name: s.lead_status })), {}, !filters.stageId)}
+              <label className="min-w-0 space-y-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+                From
+                <Input type="date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} />
+              </label>
+              <label className="min-w-0 space-y-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+                To
+                <Input type="date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} />
+              </label>
             </div>
-          </div>
+          )}
         </section>
 
         {backwards ? (
@@ -189,7 +205,7 @@ export function SalesDashboardPage() {
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 md:gap-3 lg:grid-cols-4">
               <Headline
                 icon={Users}
                 color="#4f46e5"
@@ -218,10 +234,10 @@ export function SalesDashboardPage() {
               />
             </div>
 
-            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+            <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-2">
               <Panel title="Pipeline stages">
                 <p className="text-[12px] text-[var(--text-muted)]">
-                  {filters.stageId ? 'Leads in the chosen stage.' : 'Each main stage counts the leads that reached it or went further.'} Tap a stage to see how many are in each of its statuses now.
+                  {filters.stageId ? 'Leads in the chosen stage.' : 'Leads that reached each stage or went further.'} Tap a stage for its statuses.
                 </p>
                 <StageFunnel rows={data.funnel} total={summary.total} statuses={statuses.data ?? []} byStatus={data.byStatus} />
               </Panel>
@@ -230,7 +246,7 @@ export function SalesDashboardPage() {
               </Panel>
             </div>
 
-            <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-stretch gap-3 lg:grid-cols-3">
               <Panel title={`Needs attention${actions.length ? ` (${actions.length})` : ''}`}>
                 {actions.length === 0 ? (
                   <p className="py-4 text-center text-[13px] text-[var(--text-muted)]">Nothing needs attention right now.</p>
@@ -273,10 +289,13 @@ export function SalesDashboardPage() {
                       return (
                         <li key={p.id}>
                           <Link to={`/campaigns/${p.id}/leads`} className="group flex items-center gap-3 py-2.5 hover:bg-[var(--surface-hover)]">
+                            <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full" style={{ background: `conic-gradient(var(--success) ${conversion(n) * 3.6}deg, var(--surface-hover) 0)` }}>
+                              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--surface)] text-[10.5px] font-semibold text-[var(--text-h)]">{conversion(n)}%</span>
+                            </span>
                             <span className="min-w-0 flex-1">
                               <span className="block truncate text-[13.5px] font-semibold text-[var(--text-h)]">{p.name}</span>
                               <span className="block text-[12px] text-[var(--text-muted)]">
-                                {n.total} leads · {conversion(n)}% converted · {rupees(n.revenue)}
+                                {n.total} leads · {rupees(n.revenue)}<span className="sr-only"> · {conversion(n)}% converted</span>
                               </span>
                             </span>
                             <ArrowUpRight size={15} aria-hidden className="shrink-0 text-[var(--text-muted)] transition-colors group-hover:text-[var(--text-h)]" />

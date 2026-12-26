@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { CircleDot, Pencil, Plus, Power } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -8,7 +8,7 @@ import { useLeadStageTypes, useLeadStatuses } from '@/api/queries'
 import type { CrmLeadStageType, CrmLeadStatus } from '@/api/crmApi'
 import { createStatus, updateStatus } from '@/api/leadSetupApi'
 import { STAGE_COLORS } from '@/features/performance/PerformanceParts'
-import { SELECT_CLASSES } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { cn } from '@/lib/utils'
 import { ColorPicker, ConfirmDialog, SetupPage } from './setupParts'
 import { PALETTE } from './palette'
@@ -33,12 +33,13 @@ export function LeadStatusPage() {
 
   return (
     <SetupPage
+      bare
       title="Lead Status"
       subtitle="The statuses your team puts on leads, by stage."
       query={query}
       action={
-        <Button onClick={() => setEditing('new')} disabled={!stages.data?.length}>
-          <Plus size={15} /> Add status
+        <Button className="h-11 w-full justify-center rounded-full" onClick={() => setEditing('new')} disabled={!stages.data?.length}>
+          <Plus size={16} /> Add status
         </Button>
       }
     >
@@ -46,14 +47,12 @@ export function LeadStatusPage() {
         const items = (statuses.data ?? []).filter((s) => s.stage_id === stage.id).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0))
         const stageColor = STAGE_COLORS[stage.lead_stage] ?? 'var(--accent)'
         return (
-          <section key={stage.id} aria-label={stage.lead_stage} className="overflow-hidden rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-            <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-3">
-              <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${stageColor} 13%, transparent)`, color: stageColor }}>
-                <CircleDot size={18} />
-              </span>
-              <h2 className="min-w-0 flex-1 truncate text-[15px] font-semibold text-[var(--text-h)]">{stage.lead_stage}</h2>
-              <span className="shrink-0 rounded-full bg-[var(--surface-hover)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--text-muted)]">
-                <span className="font-mono-num">{items.length}</span> status{items.length === 1 ? '' : 'es'}
+          <section key={stage.id} aria-label={stage.lead_stage} className="overflow-hidden rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
+            <div className="flex items-center gap-2 px-3 py-2" style={{ background: `color-mix(in srgb, ${stageColor} 10%, transparent)` }}>
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: stageColor }} />
+              <h2 className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-h)]">{stage.lead_stage}</h2>
+              <span className="shrink-0 text-[12px] font-semibold text-[var(--text-muted)]">
+                {items.length} status{items.length === 1 ? '' : 'es'}
               </span>
             </div>
             {items.length === 0 ? (
@@ -64,29 +63,30 @@ export function LeadStatusPage() {
                   const off = s.status === '0'
                   const color = s.color || PALETTE[0]
                   return (
-                    <li key={s.id} className="flex flex-col gap-2.5 px-4 py-3 sm:flex-row sm:items-center sm:gap-3">
-                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                        <span aria-hidden className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', off && 'opacity-40')} style={{ background: `color-mix(in srgb, ${color} 16%, transparent)` }}>
-                          <span className="h-3 w-3 rounded-full" style={{ background: color }} />
-                        </span>
+                    <li key={s.id} className="flex items-center gap-2 py-1.5 pl-3 pr-2">
+                      <span aria-hidden className={cn('h-3.5 w-3.5 shrink-0 rounded-full', off && 'opacity-40')} style={{ background: color }} />
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
                         <span className={cn('min-w-0 truncate text-[14px] font-medium', off ? 'text-[var(--text-muted)]' : 'text-[var(--text-h)]')}>{s.lead_status}</span>
                         {s.is_default && <Badge tone="accent">Default</Badge>}
                         {off && <Badge tone="neutral">Off</Badge>}
                       </div>
-                      <div className="flex shrink-0 flex-wrap gap-2 sm:justify-end">
-                        <Button variant="secondary" size="sm" onClick={() => setEditing(s)}>
-                          <Pencil size={13} /> Edit
-                        </Button>
-                        {off ? (
-                          <Button variant="secondary" size="sm" disabled={change.isPending} onClick={() => change.mutate({ id: s.id, active: true })}>
-                            <Power size={13} /> Turn on
-                          </Button>
-                        ) : (
-                          <Button variant="ghost" size="sm" onClick={() => setTurningOff(s)}>
-                            <Power size={13} /> Turn off
-                          </Button>
-                        )}
-                      </div>
+                      <button type="button" onClick={() => setEditing(s)} aria-label={`Edit ${s.lead_status}`} title="Edit" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]">
+                        <Pencil size={16} aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={!off}
+                        aria-label={`${s.lead_status}: ${off ? 'turn on' : 'turn off'}`}
+                        title={off ? 'Turn on' : 'Turn off'}
+                        disabled={change.isPending}
+                        onClick={() => (off ? change.mutate({ id: s.id, active: true }) : setTurningOff(s))}
+                        className="flex h-10 w-12 shrink-0 items-center justify-center disabled:opacity-60"
+                      >
+                        <span aria-hidden className={cn('flex h-6 w-11 items-center rounded-full p-0.5', off ? 'bg-[var(--border)]' : 'bg-[var(--success)]')}>
+                          <span className={cn('h-5 w-5 rounded-full bg-white shadow transition-transform', !off && 'translate-x-5')} />
+                        </span>
+                      </button>
                     </li>
                   )
                 })}
@@ -141,19 +141,11 @@ function StatusDialog({ status, stages, onClose }: { status: CrmLeadStatus | nul
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <Dialog.Body className="space-y-4">
           <Field label="Name *">
-            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="h-11 rounded-2xl" />
           </Field>
-          <Field label="Stage">
-            <select value={stageId} onChange={(e) => setStageId(e.target.value)} className={SELECT_CLASSES}>
-              {stages.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.lead_stage}
-                </option>
-              ))}
-            </select>
-          </Field>
+          <ChoiceField label="Stage" value={stageId} options={stages.map((s) => ({ value: s.id, label: s.lead_stage }))} onChange={setStageId} />
           <Field label="Order" hint="Lower numbers come first.">
-            <Input type="number" inputMode="numeric" min="1" value={sequence} onChange={(e) => setSequence(e.target.value)} className="h-11" />
+            <Input type="number" inputMode="numeric" min="1" value={sequence} onChange={(e) => setSequence(e.target.value)} className="h-11 rounded-2xl" />
           </Field>
           <Field label="Colour">
             <ColorPicker value={color} onChange={setColor} />

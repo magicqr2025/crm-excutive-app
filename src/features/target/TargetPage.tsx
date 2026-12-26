@@ -2,15 +2,12 @@ import { useState } from 'react'
 import { Target } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { PageLoader } from '@/components/ui/Spinner'
-import { Input } from '@/components/ui/Input'
 import { useMyTarget } from '@/api/queries'
 import { useAuthStore } from '@/store/useAuthStore'
+import { MonthPicker } from './MonthPicker'
 import { TargetView } from './TargetView'
 
 const MONTHS = Array.from({ length: 12 }, (_, i) => new Date(2000, i, 1).toLocaleDateString(undefined, { month: 'long' }))
-
-const SELECT_CLASSES =
-  'h-10 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-h)] outline-none transition-colors focus:border-[var(--accent-border)]'
 
 export function TargetPage() {
   const now = new Date()
@@ -21,27 +18,20 @@ export function TargetPage() {
   const monthLabel = `${MONTHS[month - 1]} ${year}`
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <PageHeader
-        title="My target"
-        subtitle="Your monthly target, pay and incentive."
-        action={
-          <div className="flex w-full items-center gap-2 sm:w-auto">
-            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={`${SELECT_CLASSES} min-w-0 flex-1`} aria-label="Month">
-              {MONTHS.map((m, i) => (
-                <option key={m} value={i + 1}>
-                  {m}
-                </option>
-              ))}
-            </select>
-            <div className="w-24 shrink-0">
-              <Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || now.getFullYear())} aria-label="Year" />
-            </div>
-          </div>
-        }
-      />
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="My target" />
 
-      <div className="px-4 pb-6 pt-4 md:px-6">
+      <div className="px-3 pb-6 pt-3 md:px-6">
+        <div className="mx-auto mb-2.5 w-full max-w-4xl">
+          <MonthPicker
+            month={month}
+            year={year}
+            onChange={(m, y) => {
+              setMonth(m)
+              setYear(y)
+            }}
+          />
+        </div>
         {isLoading ? (
           <PageLoader label="Loading your target…" />
         ) : target ? (

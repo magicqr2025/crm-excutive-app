@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarOff, Globe, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarClock, CalendarOff, Globe, Info, Pencil, Plus, Trash2 } from 'lucide-react'
 import { deleteSchedule, fetchSchedules, type Schedule } from '@/api/availabilityApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -36,10 +36,13 @@ export function AvailabilityPanel() {
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-10 pt-3 md:px-6">
-        <p className="text-[12.5px] text-[var(--text-muted)]">Booking links offer times from these hours. Changing hours changes what customers can book on every link that uses them.</p>
-        <Button className="h-11 w-full justify-center gap-1.5 sm:w-auto" onClick={() => setEditing('new')}>
-          <Plus size={16} /> New availability
+        <Button className="h-12 w-full justify-center gap-1.5 rounded-full" onClick={() => setEditing('new')}>
+          <Plus size={17} /> New availability
         </Button>
+        <p className="flex items-start gap-2 px-1 text-[12.5px] text-[var(--text-muted)]">
+          <Info size={14} className="mt-0.5 shrink-0" aria-hidden />
+          Booking links offer times from these hours. Changing hours changes what customers can book on every link that uses them.
+        </p>
 
         {query.isLoading ? (
           <PageLoader />
@@ -57,33 +60,38 @@ export function AvailabilityPanel() {
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {schedules.map((s) => (
-              <li key={s.id} className="flex min-w-0 flex-col rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-                <div className="flex items-start gap-1 py-2 pl-3.5 pr-1.5">
+              <li key={s.id} className="flex min-w-0 flex-col rounded-3xl bg-[var(--surface)] shadow-sm ring-1 ring-[var(--border)]">
+                <div className="flex items-center gap-2.5 p-3.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]" aria-hidden>
+                    <CalendarClock size={18} />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words text-[14.5px] font-semibold text-[var(--text-h)]">{s.name}</p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--text-muted)]">
-                      <Globe size={12} aria-hidden /> {s.timezone}
+                    <p className="flex flex-wrap items-center gap-1.5 text-[15px] font-semibold text-[var(--text-h)]">
+                      <span className="break-words">{s.name}</span>
                       {s.is_default && <Badge tone="accent">Default</Badge>}
                     </p>
+                    <p className="flex items-center gap-1 text-[12px] text-[var(--text-muted)]">
+                      <Globe size={12} aria-hidden /> {s.timezone}
+                    </p>
                   </div>
-                  <Button variant="ghost" className="h-11 w-11 shrink-0 justify-center p-0" onClick={() => setEditing(s.id)} aria-label={`Edit ${s.name}`}>
+                  <button type="button" onClick={() => setEditing(s.id)} aria-label={`Edit ${s.name}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] ring-1 ring-[var(--border)]">
                     <Pencil size={15} />
-                  </Button>
-                  <Button variant="ghost" className="h-11 w-11 shrink-0 justify-center p-0 text-[var(--error)]" onClick={() => setDeleting(s)} aria-label={`Delete ${s.name}`}>
+                  </button>
+                  <button type="button" onClick={() => setDeleting(s)} aria-label={`Delete ${s.name}`} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--error-bg)] text-[var(--error)]">
                     <Trash2 size={15} />
-                  </Button>
+                  </button>
                 </div>
-                <dl className="border-t border-[var(--border)] px-3.5 py-2">
+                <dl className="space-y-1 border-t border-[var(--border)] p-3.5">
                   {hoursSummary(s.rules).map((line) => (
-                    <div key={line.day} className="flex gap-3 py-0.5 text-[12.5px]">
-                      <dt className="w-9 shrink-0 font-medium text-[var(--text-h)]">{line.day}</dt>
-                      <dd className="min-w-0 tabular-nums text-[var(--text-muted)]">{line.text}</dd>
+                    <div key={line.day} className="flex items-center gap-3 text-[13px]">
+                      <dt className="w-12 shrink-0 rounded-full bg-[var(--surface-hover)] py-0.5 text-center text-[12px] font-semibold text-[var(--text-h)]">{line.day}</dt>
+                      <dd className="min-w-0 font-medium tabular-nums text-[var(--text-h)]">{line.text}</dd>
                     </div>
                   ))}
                 </dl>
                 {s.overrides.length > 0 && (
-                  <p className="flex items-center gap-1.5 border-t border-[var(--border)] px-3.5 py-2 text-[12px] text-[var(--text-muted)]">
-                    <CalendarOff size={12} aria-hidden /> {s.overrides.length} special date{s.overrides.length === 1 ? '' : 's'}
+                  <p className="flex items-center gap-1.5 border-t border-[var(--border)] px-3.5 py-2.5 text-[12.5px] text-[var(--text-h)]">
+                    <CalendarOff size={13} aria-hidden /> {s.overrides.length} special date{s.overrides.length === 1 ? '' : 's'}
                   </p>
                 )}
               </li>

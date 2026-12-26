@@ -2,7 +2,7 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarClock, CheckSquare, Filter, MailPlus, Plus, X } from 'lucide-react'
+import { CalendarClock, CheckSquare, Filter, X } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { SearchBox } from '@/components/ui/SearchBox'
@@ -17,23 +17,13 @@ import { NO_LEAD_FILTERS, activeFilterCount, type CampaignLeadFilters } from '@/
 import { useLeadFilterChips } from './useLeadFilterChips'
 import { CONTACT_TABS, contactsQuery, type ContactsTab } from './contactFilters'
 import { useToast } from '@/components/ui/useToast'
-import { BulkEmailDialog } from './BulkEmailDialog'
-import { AddNewLeadDialog } from './AddNewLeadDialog'
 import { LeadCard } from './LeadCard'
-import { FlagRequestList } from '@/features/flagRequests/FlagRequestList'
+import { FlagViews } from '@/features/flagRequests/FlagViews'
 import { useFlagRequestsList } from '@/features/flagRequests/useFlagRequests'
 import { BulkActionBar } from './admin/BulkActions'
 import { ImportExportButtons } from './admin/ImportExportButtons'
 
 const MAX_BULK_SELECT = 500
-
-const TAB_HINTS: Record<ContactsTab, string> = {
-  all: "Your contacts plus unassigned ones. Other executives' contacts are not shown.",
-  unassigned: 'Contacts nobody owns yet. Call or assign one to make it yours.',
-  followup_today: 'Contacts with a follow-up due today — call these first.',
-  overdue: 'Contacts whose follow-up date has passed and is not done yet.',
-  meeting_today: 'Contacts with a meeting today.',
-}
 
 const TAB_EMPTY: Record<ContactsTab, string> = {
   all: 'No contacts yet.',
@@ -55,10 +45,8 @@ export function ContactsPage() {
   const navigate = useNavigate()
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const [search, setSearch] = useState('')
-  const [addLeadOpen, setAddLeadOpen] = useState(false)
-  // Leads ticked for a bulk email; kept while scrolling and across tabs/searches.
+  // Leads an admin has ticked for the bulk actions; kept while scrolling and across tabs/searches.
   const [selected, setSelected] = useState<Map<string, CrmLead>>(new Map())
-  const [bulkEmailOpen, setBulkEmailOpen] = useState(false)
   const [selectingAll, setSelectingAll] = useState(false)
   const { show } = useToast()
   // "Unassigned" = leads nobody has taken yet (e.g. new Facebook/WhatsApp leads); first to call or assign gets it.
@@ -119,7 +107,7 @@ export function ContactsPage() {
       }
       const picked = all.slice(0, MAX_BULK_SELECT)
       setSelected(new Map(picked.map((l) => [l.id, l])))
-      if (all.length > MAX_BULK_SELECT) show({ title: `Selected the first ${MAX_BULK_SELECT} — a bulk email is limited to ${MAX_BULK_SELECT} recipients` })
+      if (all.length > MAX_BULK_SELECT) show({ title: `Selected the first ${MAX_BULK_SELECT} — that is the most at one time` })
     } catch (err) {
       show({ title: err instanceof Error ? err.message : 'Could not select all contacts', tone: 'error' })
     } finally {
@@ -137,34 +125,29 @@ export function ContactsPage() {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <PageHeader
-        title="Contacts"
-        subtitle={isAdmin ? "Every contact in the business — tap one to see its history." : "Your contacts plus unassigned ones — tap one to see its history."}
-        action={
+    <div className="flex h-full flex-col overflow-y-auto">
+      <PageHeader title="Contacts" />
+      <div className="mx-auto w-full max-w-5xl space-y-3 p-3 sm:p-4">
+        {!showFlags && (
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setBulkEmailOpen(true)}>
-              <MailPlus size={14} />
-              Bulk email
-            </Button>
-            <Button size="sm" onClick={() => setAddLeadOpen(true)}>
-              <Plus size={14} />
-              Add New Lead
-            </Button>
-          </div>
-        }
-      />
-      {addLeadOpen && <AddNewLeadDialog onClose={() => setAddLeadOpen(false)} />}
-      <BulkEmailDialog
-        open={bulkEmailOpen}
-        onClose={() => setBulkEmailOpen(false)}
-        selectedLeads={[...selected.values()]}
-        onQueued={() => setSelected(new Map())}
-      />
-      <div className="space-y-4 p-4">
-        {isAdmin && <ImportExportButtons />}
+            <div className="min-w-0 flex-1 [&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+              <SearchBox value={search} onSubmit={setSearch} placeholder="Search by name or phone…" />
+            </div>
+            <button
+              type="button"
+              onClick={() => setFilterOpen(true)}
+              aria-label={filterCount > 0 ? `Filter contacts, ${filterCount} on` : 'Filter contacts'}
+              className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full ${filterCount > 0 ? 'bg-[var(--accent)] text-[var(--ink)]' : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]'}`}
+            >
+              <Filter size={18} />
+              {filterCount > 0 && (
+                <span className="absolute -right-1 -top-1 min-w-5 rounded-full bg-[var(--error)] px-1 text-center text-[11px] font-bold leading-5 text-white">{filterCount}</span>
+              )}
+            </button>
+        </div>
+        )}
         {/* One row; on a phone it swipes sideways — fade + arrows show there's more. */}
-        <SwipeRow activeKey={showFlags ? 'flags' : view} ariaLabel="Contact views" className="flex w-fit max-w-full gap-0.5 rounded-lg border border-[var(--border)] p-0.5">
+        <SwipeRow activeKey={showFlags ? 'flags' : view} ariaLabel="Contact views" className="flex w-fit max-w-full gap-2">
           {CONTACT_TABS.map(({ value: v, label }) => {
             const n = counts?.[v]
             // Unassigned and Overdue get a coloured count when there are any; the rest a plain one.
@@ -176,8 +159,8 @@ export function ContactsPage() {
                 role="tab"
                 aria-selected={!showFlags && view === v}
                 onClick={() => switchView(v)}
-                className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[11.5px] font-medium sm:px-2.5 sm:text-[12px] ${
-                  !showFlags && view === v ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
+                className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold ${
+                  !showFlags && view === v ? 'bg-[var(--accent)] text-[var(--ink)]' : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
                 }`}
               >
                 {label}
@@ -204,8 +187,8 @@ export function ContactsPage() {
             role="tab"
             aria-selected={showFlags}
             onClick={() => setParams({ tab: 'flags' }, { replace: true })}
-            className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 py-1 text-[11.5px] font-medium sm:px-2.5 sm:text-[12px] ${
-              showFlags ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
+            className={`flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-semibold ${
+              showFlags ? 'bg-[var(--accent)] text-[var(--ink)]' : 'border border-[var(--border)] bg-[var(--surface)] text-[var(--text)]'
             }`}
           >
             Flags
@@ -213,29 +196,9 @@ export function ContactsPage() {
           </button>
         </SwipeRow>
         {showFlags ? (
-          <FlagRequestList />
+          <FlagViews />
         ) : (
           <>
-        <p className="text-[11px] text-[var(--text-muted)]">{isAdmin && view === 'all' ? 'All contacts in the business (you have admin access).' : TAB_HINTS[view]}</p>
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <SearchBox value={search} onSubmit={setSearch} placeholder="Search by name or phone…" />
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => setFilterOpen(true)}
-            aria-label="Filter contacts"
-            className="relative h-10 shrink-0 gap-1.5"
-          >
-            <Filter size={15} />
-            <span className="max-sm:hidden">Filter</span>
-            {filterCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-[var(--error)] px-1 text-center text-[10px] font-semibold leading-4 text-white">
-                {filterCount}
-              </span>
-            )}
-          </Button>
-        </div>
         <CampaignLeadFilterDialog
           open={filterOpen}
           onClose={() => setFilterOpen(false)}
@@ -280,22 +243,22 @@ export function ContactsPage() {
               <Button size="sm" variant="secondary" onClick={() => setSelected(new Map())}>
                 Clear
               </Button>
-              <Button size="sm" onClick={() => setBulkEmailOpen(true)}>
-                <MailPlus size={14} />
-                Send email
-              </Button>
             </div>
           </div>
         )}
 
-        {contacts.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13px] font-semibold text-[var(--text-h)]">
+            {matchCount} {matchCount === 1 ? 'contact' : 'contacts'}
+          </p>
+          {isAdmin && contacts.length > 0 && (
             <Button size="sm" variant="outline" onClick={() => void selectAll()} disabled={selectingAll}>
               <CheckSquare size={14} />
-              {selectingAll ? 'Selecting…' : `Select all ${Math.min(matchCount, MAX_BULK_SELECT)}`}
+              {selectingAll ? 'Selecting…' : 'Select all'}
             </Button>
-          </div>
-        )}
+          )}
+        </div>
+        {isAdmin && <ImportExportButtons />}
 
         {isLoading ? (
           <PageLoader />
@@ -304,9 +267,9 @@ export function ContactsPage() {
             {search ? `No results for “${search}”.` : chips.length > 0 ? 'No contacts match these filters.' : TAB_EMPTY[view]}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {contacts.map((lead) => (
-              <LeadCard key={lead.id} lead={lead} onOpen={() => navigate(`/contacts/${lead.id}`)} selection={{ checked: selected.has(lead.id), onToggle: () => toggleLead(lead) }}>
+              <LeadCard key={lead.id} lead={lead} onOpen={() => navigate(`/contacts/${lead.id}`)} selection={isAdmin ? { checked: selected.has(lead.id), onToggle: () => toggleLead(lead) } : undefined}>
                 {(() => {
                   // Built from your own follow-ups, so it would be misleading on other staff's contacts: hidden for admins.
                   const fu = isAdmin ? undefined : openFollowups?.get(lead.contact_id)

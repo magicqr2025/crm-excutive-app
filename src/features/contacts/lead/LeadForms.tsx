@@ -8,7 +8,6 @@ import { useActiveProducts, useCreateDeal, useCreateFollowup, useStaffList, useU
 import type { CrmDeal, DealStatus } from '@/api/crmApi'
 import { FollowupWhenPicker, initialWhen, resolveWhen, whenIsValid, type When } from '@/features/followups/FollowupWhenPicker'
 import { useLeadUpdate, useSaveLeadChanges, type LeadField } from '@/features/followups/LeadUpdatePanel'
-import { MeetingCreateForm } from '@/features/meetings/MeetingCreateForm'
 import { SELECT_CLASS } from '@/features/meetings/meetingUi'
 import { RecordPaymentForm } from '@/features/payments/RecordPaymentForm'
 import { DEAL_STATUS_LABEL } from './leadConstants'
@@ -223,24 +222,6 @@ function DealForm({ contactId, deal, onClose }: { contactId: string; deal: CrmDe
 }
 
 /* ---------------- Meeting ---------------- */
-
-export function AddMeetingDialog({ open, onClose, contactId }: { open: boolean; onClose: () => void; contactId: string }) {
-  return (
-    <Dialog open={open} onClose={onClose}>
-      {open && (
-        <>
-          <Dialog.Header>
-            <Dialog.Title>Schedule meeting</Dialog.Title>
-            <Dialog.CloseButton onClose={onClose} />
-          </Dialog.Header>
-          <Dialog.Body>
-            <MeetingCreateForm contactId={contactId} onDone={onClose} />
-          </Dialog.Body>
-        </>
-      )}
-    </Dialog>
-  )
-}
 
 /* ---------------- Payment ---------------- */
 

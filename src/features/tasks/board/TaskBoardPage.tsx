@@ -1,22 +1,24 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueries, useQueryClient } from '@tanstack/react-query'
-import { ArrowRightLeft, CalendarClock, List, NotebookPen, Plus } from 'lucide-react'
+import { ArrowRightLeft, CalendarClock, Check, ChevronDown, FolderKanban, List, NotebookPen, Plus, Users } from 'lucide-react'
 import { fetchTasksPage, moveTask, type CrmTask, type StaffMember } from '@/api/crmApi'
 import { useStaffList, useTaskTypes } from '@/api/queries'
 import { RaisedBadge } from '@/components/shared/RaisePriority'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { Avatar } from '@/components/ui/Avatar'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
-import { chipClass } from '@/features/reports/reportStyles'
+import { NewProjectForm } from '../NewProjectForm'
+import { cn } from '@/lib/utils'
 import { errorText } from '@/features/team/teamUtils'
 import { useAuthStore, useCan, useIsAdminOrManager } from '@/store/useAuthStore'
 import { SubtaskProgressLine } from '../TaskSubtasks'
-import { SELECT_CLASS, TASK_PRIORITY_OPTIONS, TASK_PRIORITY_TONE, formatDeadline, isTaskOverdue, staffLabel, taskTypeLabel } from '../taskUi'
+import { TASK_PRIORITY_OPTIONS, TASK_PRIORITY_TONE, formatDeadline, isTaskOverdue, staffLabel, taskTypeLabel } from '../taskUi'
 import { buildColumns, columnFor, moveTargets, PHASES, type BoardColumn } from './boardRules'
 
 const COLUMN_LIMIT = 100
@@ -91,66 +93,57 @@ export function TaskBoardPage() {
   for (const task of tasks) byColumn.get(columnFor(task, columns).key)?.push(task)
 
   const [moving, setMoving] = useState<CrmTask | null>(null)
+  const [picking, setPicking] = useState<'project' | 'staff' | null>(null)
   const here = `/tasks/board${params.size ? `?${params}` : ''}`
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)]">
-      <PageHeader
-        title="Task Board"
-        subtitle={projectName ? taskTypeLabel(projectName) : 'All projects'}
-        action={
-          <div className="flex items-center gap-1.5">
-            <Button size="sm" variant="secondary" onClick={() => navigate('/tasks')} aria-label="Task list" title="Task list">
-              <List size={15} />
-            </Button>
-            {canAdd && (
-              <Button size="sm" className="gap-1" onClick={() => navigate(`/tasks/new?${new URLSearchParams({ return: here, ...(projectName ? { type: projectName } : {}) })}`)}>
-                <Plus size={14} /> New
-              </Button>
-            )}
-          </div>
-        }
-      />
+      <PageHeader title="Task Board" />
 
-      <div className="shrink-0 space-y-2 px-4 pt-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={projectName} onChange={(e) => setParam('type', e.target.value)} aria-label="Project" className={`${SELECT_CLASS} min-w-0 flex-1 basis-40`}>
-            <option value="">All projects</option>
-            <option value="general">General</option>
-            {types.map((t) => (
-              <option key={t.id} value={t.name}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          {seesAll && (
-            <select value={assigneeId} onChange={(e) => setParam('staff', e.target.value)} aria-label="Assigned to" className={`${SELECT_CLASS} min-w-0 flex-1 basis-40`}>
-              <option value="">Anyone</option>
-              {staff.map((s) => (
-                <option key={s.user_id} value={s.user_id}>
-                  {staffLabel(staff, s.user_id)}
-                </option>
-              ))}
-            </select>
-          )}
-          {project && canNotes && (
-            <Button variant="secondary" className="h-10 gap-1.5" onClick={() => navigate(`/tasks/projects/${project.id}/notes`, { state: { from: here } })}>
-              <NotebookPen size={15} /> Notes
-            </Button>
+      <div className="shrink-0 space-y-2.5 px-3 pt-3 sm:px-4">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 [&_input]:rounded-full">
+            <SearchBox value={search} onSubmit={(q) => setParam('q', q)} placeholder="Search by task or client…" />
+          </div>
+          <button type="button" onClick={() => navigate('/tasks')} aria-label="Task list" title="Task list" className={cn(round, 'bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]')}>
+            <List size={17} />
+          </button>
+          {canAdd && (
+            <button type="button" onClick={() => navigate(`/tasks/new?${new URLSearchParams({ return: here, ...(projectName ? { type: projectName } : {}) })}`)} aria-label="New task" title="New task" className={cn(round, 'bg-[var(--accent)] text-white shadow-sm')}>
+              <Plus size={19} />
+            </button>
           )}
         </div>
-        {seesAll && !assigneeId && (
-          <div className="flex gap-1.5" role="group" aria-label="Whose tasks">
-            <button type="button" aria-pressed={mine} onClick={() => setParam('scope', '')} className={chipClass(mine)}>
-              My tasks
-            </button>
-            <button type="button" aria-pressed={!mine} onClick={() => setParam('scope', 'all')} className={chipClass(!mine)}>
-              All tasks
-            </button>
+        <div className={cn('grid gap-2', seesAll && 'grid-cols-2')}>
+          <PickButton icon={<FolderKanban size={15} />} label={projectName ? taskTypeLabel(projectName) : 'All projects'} onClick={() => setPicking('project')} />
+          {seesAll && <PickButton icon={<Users size={15} />} label={assigneeId ? staffLabel(staff, assigneeId) : 'All staff'} onClick={() => setPicking('staff')} />}
+        </div>
+        {((seesAll && !assigneeId) || (project && canNotes)) && (
+          <div className="flex items-center justify-between gap-2">
+            {seesAll && !assigneeId ? (
+              <div className="flex rounded-full bg-[var(--surface-hover)] p-1" role="group" aria-label="Whose tasks">
+                {(
+                  [
+                    ['', 'My tasks', mine],
+                    ['all', 'All tasks', !mine],
+                  ] as const
+                ).map(([value, label, on]) => (
+                  <button key={label} type="button" aria-pressed={on} onClick={() => setParam('scope', value)} className={cn('h-8 rounded-full px-3.5 text-[13px] font-semibold', on ? 'bg-[var(--surface)] text-[var(--accent-strong)] shadow-sm' : 'text-[var(--text-muted)]')}>
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <span />
+            )}
+            {project && canNotes && (
+              <button type="button" onClick={() => navigate(`/tasks/projects/${project.id}/notes`, { state: { from: here } })} className="flex h-10 items-center gap-1.5 rounded-full bg-[var(--surface)] px-3.5 text-[13px] font-semibold text-[var(--text-h)] ring-1 ring-[var(--border)]">
+                <NotebookPen size={15} /> Notes
+              </button>
+            )}
           </div>
         )}
-        <SearchBox value={search} onSubmit={(q) => setParam('q', q)} placeholder="Search by task or client…" />
-        <p className="text-[11.5px] text-[var(--text-muted)]">
+        <p className="px-1 text-[11.5px] text-[var(--text-muted)]">
           Completed shows tasks created in the last {COMPLETED_DAYS} days.{capped ? ` Each status loads up to ${COLUMN_LIMIT}; use the list for the rest.` : ''}
         </p>
       </div>
@@ -171,7 +164,7 @@ export function TaskBoardPage() {
           {columns.map((column) => {
             const items = byColumn.get(column.key) ?? []
             return (
-              <section key={column.key} aria-label={column.label} className="flex w-[84%] max-w-[340px] shrink-0 snap-center flex-col rounded-2xl bg-[var(--surface-hover)] sm:w-72">
+              <section key={column.key} aria-label={column.label} className="flex w-[84%] max-w-[340px] shrink-0 snap-center flex-col overflow-hidden rounded-3xl border-t-4 bg-[var(--surface-hover)] sm:w-72" style={{ borderTopColor: column.color }}>
                 <h2 className="flex shrink-0 items-center gap-2 px-3 py-2.5 text-[13px] font-semibold text-[var(--text-h)]">
                   <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
                   <span className="min-w-0 truncate">{column.label}</span>
@@ -195,36 +188,103 @@ export function TaskBoardPage() {
         </div>
       )}
 
+      {picking === 'project' && (
+        <PickSheet
+          title="Project"
+          value={projectName}
+          options={[{ value: '', label: 'All projects' }, { value: 'general', label: 'General' }, ...types.map((t) => ({ value: t.name, label: t.name }))]}
+          onPick={(v) => setParam('type', v)}
+          onClose={() => setPicking(null)}
+        >
+          {/* Projects are an admin's to make, the same as on the Admin → Projects page. */}
+          {isAdmin && <NewProjectForm onCreated={(name) => { setParam('type', name); setPicking(null) }} onManage={() => navigate('/admin/projects')} />}
+        </PickSheet>
+      )}
+      {picking === 'staff' && (
+        <PickSheet
+          title="Staff"
+          value={assigneeId}
+          options={[{ value: '', label: 'All staff' }, ...staff.map((s) => ({ value: s.user_id, label: staffLabel(staff, s.user_id) }))]}
+          onPick={(v) => setParam('staff', v)}
+          onClose={() => setPicking(null)}
+        />
+      )}
+
       {moving && <MoveDialog task={moving} from={columnFor(moving, columns)} targets={moveTargets(moving, columns, userId, isAdmin)} onClose={() => setMoving(null)} />}
     </div>
   )
 }
 
+const round = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full'
+
+function PickButton({ icon, label, onClick }: { icon: ReactNode; label: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex h-11 min-w-0 items-center gap-2 rounded-full bg-[var(--surface)] px-3.5 text-[13px] font-semibold text-[var(--text-h)] ring-1 ring-[var(--border)]">
+      <span className="shrink-0 text-[var(--accent-strong)]">{icon}</span>
+      <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+      <ChevronDown size={15} aria-hidden className="shrink-0 text-[var(--text-muted)]" />
+    </button>
+  )
+}
+
+function PickSheet({ title, value, options, onPick, onClose, children }: { title: string; value: string; options: { value: string; label: string }[]; onPick: (value: string) => void; onClose: () => void; children?: ReactNode }) {
+  return (
+    <Dialog open variant="sheet" onClose={onClose} className="sm:max-w-sm">
+      <Dialog.Header>
+        <Dialog.Title>{title}</Dialog.Title>
+        <Dialog.CloseButton onClose={onClose} />
+      </Dialog.Header>
+      <Dialog.Body className="space-y-1">
+        {options.map((o) => (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={value === o.value}
+            onClick={() => {
+              onPick(o.value)
+              onClose()
+            }}
+            className={cn('flex min-h-12 w-full items-center justify-between gap-2 rounded-2xl px-3.5 text-left text-[14px] font-medium text-[var(--text-h)]', value === o.value ? 'bg-[var(--accent-bg)]' : 'hover:bg-[var(--surface-hover)]')}
+          >
+            <span className="min-w-0 break-words">{o.label}</span>
+            {value === o.value && <Check size={16} className="shrink-0 text-[var(--accent-strong)]" />}
+          </button>
+        ))}
+      </Dialog.Body>
+      {children && <div className="border-t border-[var(--border)] px-5 py-3">{children}</div>}
+    </Dialog>
+  )
+}
+
 function BoardCard({ task, staff, onOpen, onMove }: { task: CrmTask; staff: StaffMember[]; onOpen: () => void; onMove?: () => void }) {
   const overdue = isTaskOverdue(task)
+  const assignee = staffLabel(staff, task.assign_to_staff_id)
   return (
-    <li className={`rounded-xl border bg-[var(--surface)] shadow-[var(--shadow-sm)] ${overdue || task.raised ? 'border-[var(--error)]' : 'border-[var(--border)]'}`}>
-      <button type="button" onClick={onOpen} className="block w-full space-y-1.5 rounded-t-xl p-3 text-left hover:bg-[var(--surface-hover)]">
-        <span className="line-clamp-3 break-words text-[13.5px] font-medium text-[var(--text-h)]">{task.title}</span>
+    <li className={`rounded-2xl border bg-[var(--surface)] shadow-[var(--shadow-sm)] ${overdue || task.raised ? 'border-[var(--error)]' : 'border-[var(--border)]'}`}>
+      <button type="button" onClick={onOpen} className="block w-full space-y-2 rounded-t-2xl p-3 text-left">
+        <span className="line-clamp-3 break-words text-[14px] font-semibold text-[var(--text-h)]">{task.title}</span>
         <span className="flex flex-wrap items-center gap-1">
           <Badge tone="neutral">{taskTypeLabel(task.task_type)}</Badge>
           <Badge tone={TASK_PRIORITY_TONE[task.priority]}>{TASK_PRIORITY_OPTIONS.find((o) => o.value === task.priority)?.label ?? task.priority}</Badge>
           {overdue && <Badge tone="error">Overdue</Badge>}
           <RaisedBadge raised={task.raised} />
         </span>
+        <SubtaskProgressLine task={task} />
         {task.deadline && (
-          <span className={`flex items-center gap-1 text-[11.5px] ${overdue ? 'font-semibold text-[var(--error)]' : 'text-[var(--text-muted)]'}`}>
-            <CalendarClock size={11} /> Due {formatDeadline(task.deadline)}
+          <span className={`flex items-center gap-1.5 text-[12px] ${overdue ? 'font-semibold text-[var(--error)]' : 'text-[var(--text-muted)]'}`}>
+            <CalendarClock size={13} className="shrink-0" /> Due {formatDeadline(task.deadline)}
           </span>
         )}
-        <SubtaskProgressLine task={task} />
-        <span className="block truncate text-[11.5px] text-[var(--text-muted)]">{staffLabel(staff, task.assign_to_staff_id)}</span>
       </button>
-      {onMove && (
-        <button type="button" onClick={onMove} className="flex h-10 w-full items-center justify-center gap-1.5 rounded-b-xl border-t border-[var(--border)] text-[12.5px] font-medium text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]">
-          <ArrowRightLeft size={13} /> Move to
-        </button>
-      )}
+      <div className="flex items-center gap-2 border-t border-[var(--border)] py-1.5 pl-3 pr-1.5">
+        <Avatar name={assignee} size={24} />
+        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[var(--text-h)]">{assignee}</span>
+        {onMove && (
+          <button type="button" onClick={onMove} className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-bg)] px-3 text-[12.5px] font-semibold text-[var(--accent-strong)]">
+            <ArrowRightLeft size={13} /> Move to
+          </button>
+        )}
+      </div>
     </li>
   )
 }

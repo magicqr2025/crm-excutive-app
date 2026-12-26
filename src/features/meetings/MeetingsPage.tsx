@@ -1,28 +1,22 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Link2, Plus, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Link2, Plus, SlidersHorizontal } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
-import { Button } from '@/components/ui/Button'
-import { Field } from '@/components/ui/Input'
-import { ContactPicker } from '@/components/ui/ContactPicker'
 import { useMeetingsPage } from '@/api/queries'
 import { useAuthStore } from '@/store/useAuthStore'
-import type { CrmContact, MeetingView } from '@/api/crmApi'
+import type { MeetingView } from '@/api/crmApi'
 import { MeetingCard } from './MeetingCard'
-import { MeetingCreateForm } from './MeetingCreateForm'
 import { MeetingStatCards, MEETING_VIEW_LABEL } from './MeetingStatCards'
 import { UnclaimedBookingsPanel } from './UnclaimedBookingsPanel'
-import { DEFAULT_MEETING_RANGE, allCardFor, rangeBounds, type MeetingRangeValue } from './meetingRange'
+import { DEFAULT_MEETING_RANGE, allCardFor, describeRange, rangeBounds, type MeetingRangeValue } from './meetingRange'
 import { MeetingRangeBar } from './MeetingRangeBar'
 
 type SourceFilter = '' | 'booking' | 'manual'
 
 export function MeetingsPage() {
-  const location = useLocation()
-  const prefillContact = (location.state as { prefillContact?: CrmContact } | null)?.prefillContact ?? null
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   // Which stat card is selected ('all' = no card filter), the page-wide date range and the source filter.
@@ -58,75 +52,62 @@ export function MeetingsPage() {
   const allCard = allCardFor(range)
   const userId = useAuthStore((s) => s.user?.id ?? '')
   const isAdmin = useAuthStore((s) => s.isAdmin)
-  const [formOpen, setFormOpen] = useState(Boolean(prefillContact))
-  const [contact, setContact] = useState<CrmContact | null>(prefillContact)
-
   const filtered = Boolean(search || source)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const tool = 'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border'
+  const plain = 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]'
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <PageHeader
-        title="Meetings"
-        subtitle={`${view === 'all' ? 'All' : MEETING_VIEW_LABEL[view]} meetings`}
-        action={
-          <div className="flex items-center gap-2">
-            <Button size="sm" variant="secondary" onClick={() => navigate('/meetings/links')} className="gap-1.5">
-              <Link2 size={14} /> <span className="max-sm:hidden">Booking links</span>
-            </Button>
-            <Button size="sm" onClick={() => setFormOpen((v) => !v)} className="gap-1.5">
-              {formOpen ? <X size={14} /> : <Plus size={14} />}
-              {formOpen ? 'Close' : 'Schedule'}
-            </Button>
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Meetings" />
+      <div className="space-y-2.5 p-3 sm:p-4">
+        <div className="flex items-center gap-1.5">
+          <div className="min-w-0 flex-1 [&>form]:max-w-none">
+            <SearchBox value={search} onSubmit={setSearch} placeholder="Search meetings…" />
           </div>
-        }
-      />
-      <div className="p-4">
-        <UnclaimedBookingsPanel />
-        {formOpen && (
-          <div className="mb-4 space-y-3 rounded-2xl border border-[var(--border)] p-4">
-            <Field label="Contact">
-              <ContactPicker value={contact} onChange={setContact} />
-            </Field>
-            <MeetingCreateForm
-              contactId={contact?.id ?? null}
-              onDone={() => {
-                setContact(null)
-                setFormOpen(false)
-              }}
-            />
-          </div>
-        )}
-
-        <MeetingStatCards
-          view={view}
-          counts={counts}
-          onSelect={setView}
-          allCard={allCard}
-        />
-
-        <div className="mb-4 space-y-2">
-          <MeetingRangeBar value={range} onChange={setRange} />
-          <div className="flex items-center gap-2">
-            <div className="min-w-0 flex-1">
-              <SearchBox value={search} onSubmit={setSearch} placeholder="Search by contact or type…" />
-            </div>
-            <select
-              aria-label="Source"
-              value={source}
-              onChange={(e) => setSource(e.target.value as SourceFilter)}
-              className="h-10 shrink-0 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--text-h)]"
-            >
-              <option value="">All sources</option>
-              <option value="booking">Booked online</option>
-              <option value="manual">Added manually</option>
-            </select>
-          </div>
-          {search && !isLoading && (
-            <p className="text-[12px] text-[var(--text-muted)]">
-              {total} {total === 1 ? 'result' : 'results'} for “{search}”
-            </p>
-          )}
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-label="Filters"
+            title="Filters"
+            className={`${tool} ${filtersOpen || source || range.basis !== 'meeting' ? 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : plain}`}
+          >
+            <SlidersHorizontal size={16} />
+          </button>
+          <button type="button" onClick={() => navigate('/meetings/links')} aria-label="Booking links" title="Booking links" className={`${tool} ${plain}`}>
+            <Link2 size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/meetings/new')}
+            aria-label="Schedule a meeting"
+            title="Schedule a meeting"
+            className={`${tool} border-[var(--accent)] bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)]`}
+          >
+            <Plus size={18} />
+          </button>
         </div>
+        <UnclaimedBookingsPanel />
+        <MeetingStatCards view={view} counts={counts} onSelect={setView} allCard={allCard} />
+        <MeetingRangeBar value={range} onChange={setRange} showBasis={filtersOpen} />
+        {filtersOpen && (
+          <select
+            aria-label="Source"
+            value={source}
+            onChange={(e) => setSource(e.target.value as SourceFilter)}
+            className="h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] text-[var(--text-h)]"
+          >
+            <option value="">All sources</option>
+            <option value="booking">Booked online</option>
+            <option value="manual">Added manually</option>
+          </select>
+        )}
+        {!isLoading && (
+          <p className="text-[12px] font-medium text-[var(--text-muted)]">
+            {search ? `${total} ${total === 1 ? 'result' : 'results'} for “${search}”` : describeRange(range)}
+          </p>
+        )}
 
         {isLoading ? (
           <PageLoader />
@@ -135,7 +116,7 @@ export function MeetingsPage() {
             {filtered ? 'No meetings match your search or filters.' : `No ${view === 'all' ? '' : `${MEETING_VIEW_LABEL[view].toLowerCase()} `}meetings in this range. Try a wider range.`}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {meetings.map((meeting) => (
               <MeetingCard key={meeting.id} meeting={meeting} userId={userId} isAdmin={isAdmin} showContact onOpen={() => navigate(`/meetings/${meeting.id}`)} />
             ))}

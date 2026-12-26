@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Plus, Upload, X } from 'lucide-react'
 import { botLabel, fetchBots, type Bot } from '@/api/botsApi'
@@ -41,11 +41,15 @@ const HEADERS: { value: HeaderFormat; label: string }[] = [
   { value: 'DOCUMENT', label: 'PDF' },
 ]
 
-const BACK = '/admin/templates'
+const LIST = '/admin/templates'
+
+/** The templates list, unless another screen sent us here and wants us back. */
+const useBack = () => (useLocation().state as { returnTo?: string } | null)?.returnTo ?? LIST
 
 /** Admin: write a WhatsApp template and send it to WhatsApp for approval. */
 export function CreateTemplatePage() {
   const navigate = useNavigate()
+  const back = useBack()
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const bots = useQuery({ queryKey: ['bots', businessId], queryFn: fetchBots })
   const connected = (bots.data ?? []).filter((b) => b.meta)
@@ -56,7 +60,7 @@ export function CreateTemplatePage() {
       <PageHeader
         title="New template"
         action={
-          <Button size="sm" variant="secondary" onClick={() => navigate(BACK)}>
+          <Button size="sm" variant="secondary" onClick={() => navigate(back)}>
             <ArrowLeft size={14} /> Back
           </Button>
         }
@@ -74,6 +78,7 @@ export function CreateTemplatePage() {
 
 function TemplateForm({ bots }: { bots: Bot[] }) {
   const navigate = useNavigate()
+  const back = useBack()
   const { show } = useToast()
   const queryClient = useQueryClient()
   const businessId = useAuthStore((s) => s.activeBusinessId)
@@ -101,7 +106,7 @@ function TemplateForm({ bots }: { bots: Bot[] }) {
     onSuccess: async () => {
       show({ title: 'Template sent to WhatsApp for approval', tone: 'success' })
       await Promise.all(['templates', 'inbox-templates'].map((key) => queryClient.invalidateQueries({ queryKey: [key] })))
-      navigate(BACK, { replace: true })
+      navigate(back, { replace: true })
     },
     onError: (e) => {
       setConfirming(false)
@@ -149,7 +154,7 @@ function TemplateForm({ bots }: { bots: Bot[] }) {
         title="New template"
         subtitle="WhatsApp reviews it before it can be sent."
         action={
-          <Button size="sm" variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))}>
+          <Button size="sm" variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(back))}>
             <ArrowLeft size={14} /> Back
           </Button>
         }
@@ -310,7 +315,7 @@ function TemplateForm({ bots }: { bots: Bot[] }) {
         </ConfirmDialog>
       )}
       {leaving && (
-        <ConfirmDialog title="Discard this template?" confirmLabel="Discard" busy={false} onConfirm={() => navigate(BACK)} onClose={() => setLeaving(false)}>
+        <ConfirmDialog title="Discard this template?" confirmLabel="Discard" busy={false} onConfirm={() => navigate(back)} onClose={() => setLeaving(false)}>
           <p>What you have written will be lost.</p>
         </ConfirmDialog>
       )}

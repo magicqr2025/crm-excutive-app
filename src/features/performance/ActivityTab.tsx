@@ -105,7 +105,7 @@ function GroupCard({ group, stats }: { group: Group; stats: Stats }) {
         {group.metrics.map((m) => {
           const zero = m.count(stats) === 0
           return (
-            <div key={m.label} title={m.hint} className="min-w-0 px-4 py-3.5">
+            <div key={m.label} title={m.hint} className="min-w-0 px-3 py-2.5 text-center">
               <dd className={cn('font-display text-[22px] font-semibold leading-none tabular-nums', zero ? 'text-[var(--text-muted)]/50' : 'text-[var(--text-h)]')}>
                 {m.value(stats)}
               </dd>
@@ -132,15 +132,15 @@ export function ActivityTab({ range, staffId }: { range: { from: string; to: str
   if (isError) return <p className="py-8 text-center text-[13px] text-[var(--error)]">{error instanceof Error ? error.message : "Couldn't load the activity."}</p>
   if (!stats) return <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">No activity to show for this period.</p>
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-card)] border border-[var(--accent-border)] bg-[var(--accent-bg)] px-5 py-4">
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 rounded-2xl bg-[linear-gradient(120deg,var(--accent),var(--accent-strong))] px-4 py-3 text-white shadow-[var(--shadow-sm)]">
         <div>
-          <p className="text-[12px] font-medium text-[var(--text-muted)]">Total actions</p>
-          <p className="font-display text-[34px] font-semibold leading-tight tabular-nums text-[var(--accent-strong)]">{num(stats.total_actions)}</p>
+          <p className="text-[12px] font-medium text-white/85">Total actions</p>
+          <p className="font-display text-[34px] font-semibold leading-tight tabular-nums">{num(stats.total_actions)}</p>
         </div>
-        <p className="max-w-[16rem] text-[12px] text-[var(--text-muted)]">Everything you created and completed in this period — calls, follow-ups, meetings, tasks and sales.</p>
+        <p className="max-w-[12rem] text-right text-[11.5px] leading-snug text-white/85">Everything you created and completed in this period — calls, follow-ups, meetings, tasks and sales.</p>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
         {GROUPS.map((g) => (
           <GroupCard key={g.title} group={g} stats={stats} />
         ))}

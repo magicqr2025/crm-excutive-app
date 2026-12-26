@@ -9,7 +9,7 @@ const SHOWN = 3
 
 /**
  * Home: the first few flags still waiting for an answer (staff: their own; admins and managers: everyone's), with
- * "View more" to the Contacts page's Flags tab. Hidden when nothing is waiting.
+ * "View more" to the Flags page. Hidden when nothing is waiting.
  */
 export function HomeFlags() {
   const seesAll = useIsAdminOrManager()
@@ -48,7 +48,7 @@ export function HomeFlags() {
           })}
         </ul>
         <Link
-          to="/contacts?tab=flags"
+          to="/flags?view=sent"
           className="flex h-11 items-center justify-center gap-1.5 border-t border-[var(--border)] text-[13px] font-semibold text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]"
         >
           View more <ArrowRight size={14} />

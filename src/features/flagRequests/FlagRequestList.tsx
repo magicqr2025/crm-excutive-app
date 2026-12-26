@@ -1,8 +1,8 @@
 import { useState } from 'react'
+import { Check, Clock, Flag, PhoneOff } from 'lucide-react'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { PageLoader } from '@/components/ui/Spinner'
-import { SwipeRow } from '@/components/ui/SwipeRow'
 import type { FlagRequestStatus } from '@/api/flagRequestsApi'
 import { useIsAdminOrManager } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
@@ -10,11 +10,16 @@ import { FlagRequestCard } from './FlagRequestCard'
 import { STATUS_LABEL } from './flagRequestText'
 import { useFlagRequestsList } from './useFlagRequests'
 
-const STATUSES: FlagRequestStatus[] = ['waiting', 'not_talked', 'talked']
+const FILTERS: { value: FlagRequestStatus | undefined; icon: typeof Flag; color: string }[] = [
+  { value: 'waiting', icon: Clock, color: 'var(--warning)' },
+  { value: 'not_talked', icon: PhoneOff, color: 'var(--error)' },
+  { value: 'talked', icon: Check, color: 'var(--success)' },
+  { value: undefined, icon: Flag, color: 'var(--accent)' },
+]
 
 /**
- * The Contacts page's Flags tab: search, status filter and the flags themselves. Admins and managers see all;
- * staff see the ones on their own leads.
+ * Flags sent to staff and their answers. Admins and managers see
+ * all; staff see the ones on their own leads.
  */
 export function FlagRequestList() {
   const seesAll = useIsAdminOrManager()
@@ -33,52 +38,58 @@ export function FlagRequestList() {
 
   return (
     <div className="space-y-3">
-      <SearchBox value={search} onSubmit={runSearch} placeholder="Search name, number or email" />
-      <SwipeRow activeKey={status ?? 'all'} ariaLabel="Filter by status" className="flex w-fit max-w-full gap-0.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-0.5">
-        {[undefined, ...STATUSES].map((s) => (
-          <button
-            key={s ?? 'all'}
-            type="button"
-            role="tab"
-            aria-selected={status === s}
-            onClick={() => setStatus(s)}
-            className={cn(
-              'flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[12.5px] font-medium',
-              status === s ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-muted)]',
-            )}
-          >
-            {s ? STATUS_LABEL[s] : 'All'}
-            {s && summary && (
-              <span className={cn('rounded-full px-1.5 text-[11px] font-semibold tabular-nums', status === s ? 'bg-white/25' : 'bg-[var(--surface-hover)] text-[var(--text-h)]')}>
-                {summary[s]}
-              </span>
-            )}
-          </button>
-        ))}
-      </SwipeRow>
-
-      {isLoading ? (
-        <PageLoader />
-      ) : isError ? (
-        <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">Could not load the flags. Check your connection and try again.</p>
-      ) : items.length === 0 ? (
-        <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">
-          {search
-            ? `No flag matches “${search}”.`
-            : status === 'waiting'
-              ? 'Nothing waiting for an answer.'
-              : seesAll
-                ? 'No flags here. Open a contact and tap “Send flag”.'
-                : 'No flags here.'}
-        </p>
-      ) : (
-        <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
-          {items.map((request) => (
-            <FlagRequestCard key={request.id} request={request} />
-          ))}
+        <div role="tablist" aria-label="Filter by status" className="grid grid-cols-4 gap-2">
+          {FILTERS.map(({ value, icon: Icon, color }) => {
+            const on = status === value
+            const count = summary && (value ? summary[value] : summary.waiting + summary.not_talked + summary.talked)
+            return (
+              <button
+                key={value ?? 'all'}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                onClick={() => setStatus(value)}
+                className={cn(
+                  'flex min-w-0 flex-col items-center gap-0.5 rounded-2xl border px-1 py-2',
+                  on ? 'border-[var(--accent)] bg-[var(--accent-bg)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface)]',
+                )}
+              >
+                <span className="flex items-center gap-1.5">
+                  <Icon size={15} aria-hidden style={{ color }} />
+                  <span className="font-mono-num text-[17px] font-semibold text-[var(--text-h)]">{count ?? '–'}</span>
+                </span>
+                <span className="whitespace-nowrap text-[11.5px] font-semibold text-[var(--text-h)]">{value ? STATUS_LABEL[value] : 'All'}</span>
+              </button>
+            )
+          })}
         </div>
-      )}
-      <InfiniteScrollFooter hasNextPage={Boolean(hasNextPage)} isFetchingNextPage={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
+        <div className="[&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+          <SearchBox value={search} onSubmit={runSearch} placeholder="Search name, number or email" />
+        </div>
+
+        {isLoading ? (
+          <PageLoader />
+        ) : isError ? (
+          <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">Could not load the flags. Check your connection and try again.</p>
+        ) : items.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-[13px] text-[var(--text-muted)]">
+            <Flag size={28} aria-hidden />
+            {search
+              ? `No flag matches “${search}”.`
+              : status === 'waiting'
+                ? 'Nothing waiting for an answer.'
+                : seesAll
+                  ? 'No flags here. Open a contact and tap “Send flag”.'
+                  : 'No flags here.'}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 items-start gap-2.5 md:grid-cols-2">
+            {items.map((request) => (
+              <FlagRequestCard key={request.id} request={request} />
+            ))}
+          </div>
+        )}
+        <InfiniteScrollFooter hasNextPage={Boolean(hasNextPage)} isFetchingNextPage={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
     </div>
   )
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { ArrowLeft, Check } from 'lucide-react'
 import * as api from '@/api/taskNotesApi'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
-import { Field, Input } from '@/components/ui/Input'
 import { RichTextEditor } from '@/components/ui/RichTextEditor'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
@@ -53,27 +53,29 @@ export function NoteEditorDialog({ note, projectId, queryKey, onClose }: NoteEdi
 
   return (
     <Dialog open onClose={close}>
-      <Dialog.Header>
-        <Dialog.Title>{note ? 'Edit note' : 'New note'}</Dialog.Title>
-        <Dialog.CloseButton onClose={close} />
+      <Dialog.Header className="justify-start gap-2.5 px-3 py-3">
+        <button type="button" onClick={close} aria-label="Back" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] ring-1 ring-[var(--border)]">
+          <ArrowLeft size={18} />
+        </button>
+        <Dialog.Title className="text-[17px] font-bold">{note ? 'Edit note' : 'New note'}</Dialog.Title>
       </Dialog.Header>
-      <Dialog.Body className="space-y-4">
-        <Field label="Title">
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="e.g. Kick-off meeting" className="h-11" />
-        </Field>
-        <div className="space-y-1.5">
-          <p className="text-[13px] font-medium text-[var(--text-h)]">Note</p>
-          <div className="[&_.rich-text]:min-h-[220px]">
-            <RichTextEditor value={body} onChange={setBody} placeholder="Write the note…" />
-          </div>
-          {tooLong && <p className="text-[12.5px] text-[var(--error)]">This note is too long. Shorten it, or split it into two.</p>}
+      <Dialog.Body className="flex flex-col gap-3 bg-[var(--bg)] px-3 py-3">
+        <label className="block shrink-0 rounded-3xl bg-[var(--surface)] px-4 py-3 ring-1 ring-[var(--border)] focus-within:ring-2 focus-within:ring-[var(--accent)]">
+          <span className="block text-[11.5px] font-semibold text-[var(--accent-strong)]">Title</span>
+          <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="e.g. Kick-off meeting" className="mt-0.5 w-full bg-transparent text-[18px] font-bold text-[var(--text-h)] outline-none placeholder:font-medium placeholder:text-[var(--text-muted)]" />
+        </label>
+        {/* The shared editor, dressed for a full page: rounded, bigger tools and a tall writing area. */}
+        <div className="flex min-h-[320px] flex-1 flex-col [&>div]:flex [&>div]:flex-1 [&>div]:flex-col [&>div]:rounded-3xl [&>div>div:first-child]:justify-between [&>div>div:first-child]:bg-[var(--surface-hover)] [&>div>div:first-child]:px-2 [&>div>div:first-child]:py-1.5 [&>div>div:first-child>button]:h-9 [&>div>div:first-child>button]:w-8 [&>div>div:first-child>button]:rounded-xl [&>div>div:last-child]:flex [&>div>div:last-child]:flex-1 [&>div>div:last-child]:flex-col [&_.rich-text]:flex-1 [&_.rich-text]:px-4 [&_.rich-text]:py-3 [&_.rich-text]:text-[15px]">
+          <RichTextEditor value={body} onChange={setBody} placeholder="Write the note…" />
         </div>
+        {tooLong && <p className="shrink-0 px-1 text-[12.5px] text-[var(--error)]">This note is too long. Shorten it, or split it into two.</p>}
       </Dialog.Body>
-      <Dialog.Footer>
-        <Button variant="secondary" onClick={close} disabled={save.isPending}>
+      <Dialog.Footer className="px-3 py-3">
+        <Button variant="secondary" className="h-12 flex-1 justify-center rounded-full" onClick={close} disabled={save.isPending}>
           Cancel
         </Button>
-        <Button onClick={() => save.mutate()} disabled={!valid || !dirty || save.isPending}>
+        <Button className="h-12 flex-[2] justify-center gap-1.5 rounded-full" onClick={() => save.mutate()} disabled={!valid || !dirty || save.isPending}>
+          <Check size={17} aria-hidden />
           {save.isPending ? 'Saving…' : note ? 'Save changes' : 'Add note'}
         </Button>
       </Dialog.Footer>

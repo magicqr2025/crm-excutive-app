@@ -1,38 +1,26 @@
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { ArrowRightLeft, CalendarClock, Check, X } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/useToast'
-import {
-  useCancelMeeting,
-  useCompleteMeeting,
-  useRescheduleMeeting,
-  useStaffList,
-  useTransferMeeting,
-} from '@/api/queries'
+import { useCancelMeeting } from '@/api/queries'
 import type { CrmMeeting } from '@/api/crmApi'
 import type { MeetingPermissions } from './meetingUi'
-import { CompleteMeetingDialog } from './CompleteMeetingDialog'
 import { CancelMeetingDialog } from './CancelMeetingDialog'
-import { RescheduleMeetingDialog } from './RescheduleMeetingDialog'
-import { TransferMeetingDialog } from './TransferMeetingDialog'
-
-type DialogKind = 'complete' | 'cancel' | 'reschedule' | 'transfer' | null
 
 interface MeetingActionsProps {
   meeting: CrmMeeting
   can: MeetingPermissions
+  /** The buttons sit straight in the parent's row (the menu on a list card). */
+  compact?: boolean
 }
 
-export function MeetingActions({ meeting, can }: MeetingActionsProps) {
-  const [dialog, setDialog] = useState<DialogKind>(null)
+export function MeetingActions({ meeting, can, compact = false }: MeetingActionsProps) {
+  const [cancelling, setCancelling] = useState(false)
+  const navigate = useNavigate()
   const { show } = useToast()
-  const { data: staff = [] } = useStaffList()
-  const complete = useCompleteMeeting()
   const cancel = useCancelMeeting()
-  const reschedule = useRescheduleMeeting()
-  const transfer = useTransferMeeting()
 
-  const close = () => setDialog(null)
+  const close = () => setCancelling(false)
   const outcome = (success: string, failure: string) => ({
     onSuccess: () => {
       show({ title: success, tone: 'success' as const })
@@ -45,58 +33,33 @@ export function MeetingActions({ meeting, can }: MeetingActionsProps) {
 
   return (
     // Dialogs render in a portal but React events still bubble to the card, so stop them here.
-    <div className="mt-2 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-      {can.complete && (
-        <Button size="sm" onClick={() => setDialog('complete')}>
-          <Check size={13} /> Complete
-        </Button>
-      )}
-      {can.reschedule && (
-        <Button size="sm" variant="secondary" onClick={() => setDialog('reschedule')}>
-          <CalendarClock size={13} /> Reschedule
-        </Button>
-      )}
-      {can.transfer && (
-        <Button size="sm" variant="secondary" onClick={() => setDialog('transfer')}>
-          <ArrowRightLeft size={13} /> Transfer
-        </Button>
-      )}
-      {can.cancel && (
-        <Button size="sm" variant="ghost" onClick={() => setDialog('cancel')} className="text-[var(--error)]">
-          <X size={13} /> Cancel
-        </Button>
-      )}
+    <div className={compact ? 'contents' : 'mt-2 flex flex-wrap gap-1.5'} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+      {[
+        { kind: 'complete' as const, label: 'Complete', icon: Check, tone: 'bg-[var(--success-bg)] text-[var(--success)]' },
+        { kind: 'reschedule' as const, label: 'Reschedule', icon: CalendarClock, tone: 'bg-[var(--accent-bg)] text-[var(--accent-strong)]' },
+        { kind: 'transfer' as const, label: 'Transfer', icon: ArrowRightLeft, tone: 'bg-[var(--surface-hover)] text-[var(--text-h)]' },
+        { kind: 'cancel' as const, label: 'Cancel', icon: X, tone: 'bg-[var(--error-bg)] text-[var(--error)]' },
+      ]
+        .filter((a) => can[a.kind])
+        .map(({ kind, label, icon: Icon, tone }) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => (kind === 'cancel' ? setCancelling(true) : navigate(`/meetings/${meeting.id}/${kind}`))}
+            aria-label={label}
+            title={label}
+            className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-semibold ${tone}`}
+          >
+            <Icon size={16} />
+            {label}
+          </button>
+        ))}
 
-      <CompleteMeetingDialog
-        open={dialog === 'complete'}
-        onClose={close}
-        meeting={meeting}
-        staff={staff}
-        isSaving={complete.isPending}
-        onSubmit={(input) => complete.mutate({ id: meeting.id, input }, outcome('Meeting completed', 'Failed to complete meeting'))}
-      />
       <CancelMeetingDialog
-        open={dialog === 'cancel'}
+        open={cancelling}
         onClose={close}
         isSaving={cancel.isPending}
         onSubmit={(input) => cancel.mutate({ id: meeting.id, input }, outcome('Meeting cancelled', 'Failed to cancel meeting'))}
-      />
-      <RescheduleMeetingDialog
-        open={dialog === 'reschedule'}
-        onClose={close}
-        currentTime={meeting.meeting_time}
-        isSaving={reschedule.isPending}
-        onSubmit={(meetingTime) =>
-          reschedule.mutate({ id: meeting.id, meetingTime }, outcome('Meeting rescheduled', 'Failed to reschedule meeting'))
-        }
-      />
-      <TransferMeetingDialog
-        open={dialog === 'transfer'}
-        onClose={close}
-        staff={staff}
-        currentAssigneeId={meeting.assign_to_staff_id ?? meeting.created_by}
-        isSaving={transfer.isPending}
-        onSubmit={(input) => transfer.mutate({ id: meeting.id, input }, outcome('Meeting transferred', 'Failed to transfer meeting'))}
       />
     </div>
   )

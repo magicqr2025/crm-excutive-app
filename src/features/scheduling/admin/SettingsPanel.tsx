@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AtSign, CalendarCheck, Link2 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { updateSchedulingProfile, type CalendarStatus } from '@/api/availabilityApi'
 import type { SchedulingProfile } from '@/api/schedulingApi'
@@ -82,23 +83,23 @@ function SettingsForm({ profile, calendar }: { profile: SchedulingProfile; calen
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-3 md:px-6">
-          <Section title="Business booking address" hint="Part of every booking link in your business.">
+          <Section icon={<Link2 size={18} />} title="Business booking address" hint="Part of every booking link in your business.">
             <Field label="Address" hint={preview(draft.slug, slug)} error={slugProblem}>
-              <Input value={draft.slug} onChange={(e) => setDraft((d) => ({ ...d, slug: e.target.value }))} maxLength={60} placeholder="your-business" className="h-11" autoCapitalize="none" />
+              <Input value={draft.slug} onChange={(e) => setDraft((d) => ({ ...d, slug: e.target.value }))} maxLength={60} placeholder="your-business" className="h-11 rounded-2xl" autoCapitalize="none" />
             </Field>
           </Section>
 
-          <Section title="Your booking name" hint="Your own name in your booking links.">
+          <Section icon={<AtSign size={18} />} title="Your booking name" hint="Your own name in your booking links.">
             <Field label="Username" hint={preview(draft.username, username)} error={usernameProblem}>
-              <Input value={draft.username} onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))} maxLength={60} placeholder={toAddress(userName) || 'your-name'} className="h-11" autoCapitalize="none" />
+              <Input value={draft.username} onChange={(e) => setDraft((d) => ({ ...d, username: e.target.value }))} maxLength={60} placeholder={toAddress(userName) || 'your-name'} className="h-11 rounded-2xl" autoCapitalize="none" />
             </Field>
             <Field label="Display name" hint="The name people see when they book.">
-              <Input value={draft.displayName} onChange={(e) => setDraft((d) => ({ ...d, displayName: e.target.value }))} maxLength={80} placeholder={userName || 'Your name'} className="h-11" />
+              <Input value={draft.displayName} onChange={(e) => setDraft((d) => ({ ...d, displayName: e.target.value }))} maxLength={80} placeholder={userName || 'Your name'} className="h-11 rounded-2xl" />
             </Field>
           </Section>
 
-          <Section title="Google Calendar" hint="Adds each booking to a calendar with a Google Meet link.">
-            <p className="text-[13.5px] text-[var(--text)]">
+          <Section icon={<CalendarCheck size={18} />} title="Google Calendar" hint="Adds each booking to a calendar with a Google Meet link.">
+            <p className={`rounded-2xl px-3.5 py-2.5 text-[13.5px] font-medium text-[var(--text-h)] ${calendar?.connected && !calendar.needs_reconnect ? 'bg-[color-mix(in_oklab,var(--success)_14%,var(--surface))]' : 'bg-[var(--surface-hover)]'}`}>
               {!calendar
                 ? 'Checking…'
                 : !calendar.connected

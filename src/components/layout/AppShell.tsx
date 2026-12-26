@@ -1,15 +1,18 @@
 import { Suspense, useEffect, useState } from 'react'
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { LogOut, Megaphone, CalendarClock, Sun, Moon, Menu, X, Handshake, CalendarCheck, Wallet, Users, Settings, MessagesSquare, Target, Home, Bell, ShieldCheck, Building2, ChevronsUpDown } from 'lucide-react'
-import { grantsAny, useAuthStore } from '@/store/useAuthStore'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LogOut, Megaphone, CalendarClock, Sun, Moon, Menu, X, Handshake, CalendarCheck, Wallet, Users, Settings, MessagesSquare, Target, Home, Bell, ShieldCheck, Building2, ChevronsUpDown, UserPlus, ArrowLeft } from 'lucide-react'
+import { grantsAny, useAuthStore, useCanAccess } from '@/store/useAuthStore'
 import { useThemeStore } from '@/store/useThemeStore'
+import { usePageTitleStore } from '@/store/usePageTitleStore'
 import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { RouteFetchBar } from '@/components/layout/RouteFetchBar'
 import { PlanBanner } from '@/components/layout/PlanBanner'
+import { BottomBar } from '@/components/layout/BottomBar'
 import { BusinessSwitchDialog } from '@/components/layout/BusinessSwitchDialog'
 import { cn } from '@/lib/utils'
+import { canGoBack } from '@/lib/history'
 import { APP_VERSION } from '@/config/appVersion'
 import { startDeviceCallSync } from '@/features/callLogs/deviceCallSync'
 import { useUnreadNotificationCount } from '@/api/queries'
@@ -34,28 +37,50 @@ const NAV_ITEMS: { to: string; label: string; icon: typeof Home; feature?: strin
   { to: '/settings/call-recording', label: 'Recording', icon: Settings },
 ]
 
-function LiveDot({ size = 6 }: { size?: number }) {
-  return (
-    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
-      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--success)] opacity-75 motion-reduce:animate-none" />
-      <span className="relative inline-flex h-full w-full rounded-full bg-[var(--success)]" />
-    </span>
-  )
-}
-
-function useClock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(id)
-  }, [])
-  return now
-}
-
 export function AppShell() {
   const navigate = useNavigate()
+  const { pathname, state: routeState } = useLocation()
+  const canAddContact = useCanAccess('leads')
+  // The phone's bottom bar is for the top-level pages; a chat, a form or one record gets the whole screen.
+  const onPipeline = /^\/campaigns\/[^/]+\/leads$/.test(pathname)
+  // Always there, except inside a chat, where the message box needs the bottom of the screen.
+  const showBottomBar = !/^\/(inbox|team-chat)\/[^/]+$/.test(pathname)
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
+  // One contact's page: the header shows Back instead of the menu button.
+  const onContact = /^\/contacts\/(?!new$)[^/]+$/.test(pathname)
+  const onNewMeeting = pathname === '/meetings/new'
+  const onMeeting = /^\/meetings\/(?!new$|links$)[^/]+$/.test(pathname)
+  const onDeal = /^\/deals\/(?!new$)[^/]+$/.test(pathname)
+  const onNewDeal = pathname === '/deals/new'
+  const onNewFollowup = pathname === '/followups/new'
+  const onProjectNotes = /^\/tasks\/projects\/[^/]+\/notes$/.test(pathname)
+  const onTask = /^\/tasks\/(?!new$|board$)[^/]+$/.test(pathname)
+  const onNewPayment = pathname === '/payments/new'
+  const onPayment = /^\/payments\/(?!new$)[^/]+$/.test(pathname)
+  const onPending = pathname.startsWith('/payments/pending/')
+  const onPerformance = pathname === '/campaigns/performance'
+  const onSales = pathname === '/campaigns/dashboard'
+  const onPipelineForm = /^\/campaigns\/(new|[^/]+\/edit)$/.test(pathname)
+  const onUpload = /^\/campaigns\/[^/]+\/upload$/.test(pathname)
+  const onNewTicket = pathname === '/tickets/new'
+  const onPipelineSettings = /^\/campaigns\/[^/]+\/settings$/.test(pathname)
+  const onPipelineCalls = /^\/campaigns\/[^/]+\/call-logs$/.test(pathname)
+  const onAddExisting = /^\/campaigns\/[^/]+\/add-existing$/.test(pathname)
+  const onTicket = /^\/tickets\/(?!new$)[^/]+$/.test(pathname)
+  // Where the header's Back button leads; null shows the menu button instead.
+  const onOverview = pathname === '/admin/overview'
+  const meetingTask = /^\/meetings\/(?!links\/)[^/]+\/(edit|complete|reschedule|transfer)$/.exec(pathname)?.[1]
+  const onTeamPerformance = pathname === '/admin/performance'
+  const onStaffReport = /^\/admin\/performance\/[^/]+$/.test(pathname)
+  const onStaffList = pathname === '/admin/staff'
+  const onLeadStatus = pathname === '/admin/lead-status'
+  const onLabels = pathname === '/admin/labels'
+  const onProducts = pathname === '/admin/products'
+  const onBookingLinks = pathname === '/meetings/links'
+  const onBroadcasts = pathname === '/admin/broadcasts'
+  const backTo = onAddExisting ? `${pathname.slice(0, -'/add-existing'.length)}/leads` : onPipelineCalls ? `${pathname.slice(0, -'/call-logs'.length)}/leads` : onPipelineSettings ? '/campaigns' : onNewTicket ? '/tickets' : onProjectNotes ? '/tasks/board' : onTask ? '/tasks' : onNewFollowup ? '/followups' : onBroadcasts ? '/admin' : onBookingLinks ? '/meetings' : onProducts ? '/admin' : onLabels ? '/admin' : onLeadStatus ? '/admin' : onStaffList ? '/admin' : onStaffReport ? '/admin/performance' + window.location.search.replace('tab=achievements', 'view=salary') : onTeamPerformance ? '/admin' : meetingTask ? pathname.replace(/\/[^/]+$/, '') : onOverview ? '/admin' : onContact ? '/contacts' : onPipeline ? '/campaigns' : onNewMeeting ? ((routeState as { back?: string } | null)?.back ?? '/meetings') : onMeeting ? '/meetings' : onDeal || onNewDeal ? '/deals' : onNewPayment || onPayment || onPending ? '/payments' : onPerformance || onSales ? '/campaigns' : onPipelineForm ? (pathname === '/campaigns/new' ? '/campaigns' : pathname.replace(/edit$/, 'settings')) : onUpload ? pathname.replace(/upload$/, 'leads') : onTicket ? '/tickets' : null
+  const pageTitle = onAddExisting ? 'Add existing leads' : onPipelineCalls ? 'Call logs' : onPipelineSettings ? 'Pipeline settings' : onNewTicket ? 'New ticket' : onProjectNotes ? 'Project notes' : onTask ? 'Task details' : onNewFollowup ? 'New follow-up' : onBroadcasts ? 'Broadcasts' : onProducts ? 'Products' : onLabels ? 'Labels' : onLeadStatus ? 'Lead Status' : onStaffList ? 'Staff' : onTeamPerformance ? 'Team Performance' : meetingTask ? { edit: 'Edit meeting', complete: 'Complete meeting', reschedule: 'Reschedule meeting', transfer: 'Transfer meeting' }[meetingTask] : onOverview ? 'Business Overview' : onContact ? 'Contact details' : onNewMeeting ? 'New meeting' : onMeeting ? 'Meeting details' : onDeal ? 'Deal details' : onNewDeal ? 'New deal' : onNewPayment ? 'Log payment' : onPayment ? 'Payment details' : onPending ? 'Pending payment' : onPerformance ? 'Campaign Performance' : onSales ? 'Sales Dashboard' : onUpload ? 'Bulk upload' : onTicket ? 'Ticket details' : onPipelineForm ? (pathname === '/campaigns/new' ? 'New pipeline' : 'Edit pipeline') : pathname === '/home' ? 'Dashboard' : pathname === '/menu' ? 'Menu' : pathname === '/inbox' ? 'Inbox' : pathname === '/contacts/new' ? 'New contact' : pathname === '/campaigns' ? (isAdmin ? 'Pipelines' : 'My Pipelines') : null
   const permissions = useAuthStore((s) => s.permissions)
   const navItems = NAV_ITEMS.filter((item) => isAdmin || (!item.adminOnly && (!item.feature || grantsAny(permissions, item.feature))))
   // The owner's business name, with a switcher when there is more than one. Staff see neither.
@@ -68,10 +93,18 @@ export function AppShell() {
   const logout = useAuthStore((s) => s.logout)
   const theme = useThemeStore((s) => s.theme)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
-  const now = useClock()
+  const userName = user?.name ?? 'Executive'
+  const roleLabel = isAdmin ? 'Admin' : user?.role?.trim() || 'Staff'
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
+
+  // An open WhatsApp chat has its own header, so the app's one steps aside (as in WhatsApp).
+  const inChat = /^\/(inbox|team-chat)\/[^/]+$/.test(pathname)
+
+  // Pages with a fixed name above; every other page sends its own.
+  const sentTitle = usePageTitleStore((s) => s.title)
+  const headerTitle = pageTitle ?? sentTitle
 
   usePushNotifications()
   useInboxSound()
@@ -102,7 +135,10 @@ export function AppShell() {
         className="hidden shrink-0 flex-col items-center border-r border-[var(--border)] bg-[var(--surface)] py-4 md:flex"
         style={{ width: 'var(--rail-width)' }}
       >
-        <img src="/logo.png" alt="Staff Crm" className="mb-6 h-9 w-9 rounded-full" />
+        <img src="/logo.png" alt="Staff Crm" className="mb-3 h-9 w-9 rounded-full" />
+        <span title={`${userName} · ${roleLabel}`} className="mb-4 shrink-0">
+          <Avatar name={userName} size={34} />
+        </span>
         {/* Scrolls on a short screen, so no item (or the logout button below) is cut off. */}
         <nav className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto px-2 [scrollbar-width:none]">
           {navItems.map(({ to, label, icon: Icon }) => (
@@ -129,6 +165,18 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-2 flex w-full shrink-0 flex-col items-center gap-1 border-t border-[var(--border)] pt-2">
+          <LeaveToggle variant="rail" />
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]"
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => setConfirmLogoutOpen(true)}
@@ -140,17 +188,35 @@ export function AppShell() {
       </aside>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 items-center justify-between border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+        {!inChat && (
+        <header className="relative z-20 flex min-h-[60px] shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2 shadow-[0_6px_16px_-10px_rgba(15,11,31,0.3)] sm:px-4">
           <div className="flex min-w-0 items-center gap-2.5">
+            {backTo && (
+              <button
+                type="button"
+                // Back to wherever this page was opened from; the fixed address is only for a freshly opened one.
+                onClick={() => (!onPipeline && canGoBack() ? navigate(-1) : navigate(backTo))}
+                aria-label="Back"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
+              >
+                <ArrowLeft size={20} />
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)] md:hidden"
+              aria-label="Open menu"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-h)] hover:bg-[var(--surface-hover)] md:hidden"
+              hidden={Boolean(backTo)}
             >
-              <Menu size={18} />
+              <Menu size={20} />
             </button>
-            <Avatar name={user?.name ?? 'Executive'} size={26} />
-            <p className="truncate text-[13px] font-medium text-[var(--text-h)]">{user?.name ?? 'Executive'}</p>
+            {headerTitle && (
+              <div className="min-w-0">
+                <p className="truncate font-display text-[17.5px] font-bold leading-tight text-[var(--text-h)]">{headerTitle}</p>
+                {pathname === '/home' && <p className="truncate text-[11.5px] leading-tight text-[var(--text-muted)]">{roleLabel}</p>}
+              </div>
+            )}
             {/* Tablet and desktop; on a phone this lives in the side menu. */}
             {isOwner && businessName && (
               <button
@@ -166,38 +232,35 @@ export function AppShell() {
               </button>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-3">
-            <LeaveToggle />
-            <span className="hidden font-mono-num text-[12px] text-[var(--text-muted)] sm:inline">
-              {now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-            </span>
-            <span className="flex items-center gap-1.5 font-mono-num text-[10.5px] font-semibold tracking-wide text-[var(--success)]">
-              <LiveDot />
-              LIVE
-            </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+          {canAddContact && pathname !== '/contacts/new' && (
             <button
               type="button"
-              onClick={() => navigate('/notifications')}
-              title="Notifications"
-              className="relative flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]"
+              onClick={() => navigate('/contacts/new')}
+              title="Add new contact"
+              aria-label="Add new contact"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--ink)] hover:bg-[var(--accent-strong)]"
             >
-              <Bell size={15} />
-              {unreadCount > 0 && (
-                <span className="absolute -right-1 -top-1 min-w-[15px] rounded-full bg-[var(--error)] px-1 text-center text-[9.5px] font-semibold leading-[15px] text-white">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
+              <UserPlus size={18} />
             </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]"
-            >
-              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
-            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => navigate('/notifications')}
+            title="Notifications"
+            aria-label="Notifications"
+            className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
+          >
+            <Bell size={19} />
+            {unreadCount > 0 && (
+              <span className="absolute right-0 top-0 min-w-[16px] rounded-full bg-[var(--error)] px-1 text-center text-[9.5px] font-semibold leading-4 text-white">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
           </div>
         </header>
+        )}
         <RouteFetchBar />
         <NotificationPopups />
         <PlanBanner />
@@ -213,6 +276,7 @@ export function AppShell() {
             <Outlet />
           </Suspense>
         </main>
+        {showBottomBar && <BottomBar />}
       </div>
 
       {drawerOpen && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setDrawerOpen(false)} />}
@@ -234,6 +298,13 @@ export function AppShell() {
           >
             <X size={16} />
           </button>
+        </div>
+        <div className="mb-1 flex items-center gap-3 rounded-xl bg-[var(--surface-hover)] px-3 py-2.5">
+          <Avatar name={userName} size={38} />
+          <div className="min-w-0">
+            <p className="truncate text-[14px] font-semibold leading-tight text-[var(--text-h)]">{userName}</p>
+            <p className="truncate text-[12px] text-[var(--text-muted)]">{roleLabel}</p>
+          </div>
         </div>
         {isOwner && businessName && (
           <button
@@ -278,6 +349,25 @@ export function AppShell() {
             </NavLink>
           ))}
         </nav>
+        <div className="mt-2 shrink-0 space-y-1 border-t border-[var(--border)] pt-2">
+          <LeaveToggle variant="menu" />
+          <button
+            type="button"
+            role="switch"
+            aria-checked={theme === 'dark'}
+            onClick={toggleTheme}
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-[13.5px] font-medium text-[var(--text)] hover:bg-[var(--surface-hover)]"
+          >
+            <Moon size={17} aria-hidden className="text-[var(--text-muted)]" />
+            <span className="flex-1 text-left">Dark mode</span>
+            <span
+              aria-hidden
+              className={cn('relative inline-flex h-4 w-7 items-center rounded-full transition-colors', theme === 'dark' ? 'bg-[var(--accent)]' : 'bg-[var(--border)]')}
+            >
+              <span className={cn('inline-block h-3 w-3 rounded-full bg-white transition-transform', theme === 'dark' ? 'translate-x-3.5' : 'translate-x-0.5')} />
+            </span>
+          </button>
+        </div>
         <button
           type="button"
           onClick={() => {

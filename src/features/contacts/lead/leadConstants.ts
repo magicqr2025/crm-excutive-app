@@ -14,7 +14,7 @@ export const LEAD_TAB_LABEL: Record<LeadTab, string> = {
   flags: 'Flags',
   timeline: 'Activity',
   calls: 'Call Log',
-  followup: 'Followup',
+  followup: 'Follow-up',
   tasks: 'Tasks',
   meeting: 'Meeting',
   deal: 'Deal',

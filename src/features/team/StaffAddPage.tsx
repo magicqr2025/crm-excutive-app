@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Check, Copy, RefreshCw } from 'lucide-react'
+import { Check, Copy, RefreshCw, ShieldCheck, User, UserPlus } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { Field, Input } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
-import { AccessChoice, PasswordInput, SaveBar, Section, TeamHeader } from './teamParts'
+import { AccessChoice, PasswordInput, Section, TeamHeader } from './teamParts'
 import { useCreateStaff, useRoles } from './teamQueries'
-import { EMAIL_PATTERN, MIN_PASSWORD, SELECT_CLASSES, errorText, generatePassword } from './teamUtils'
+import { EMAIL_PATTERN, MIN_PASSWORD, errorText, generatePassword } from './teamUtils'
 
 interface Created {
   id: string
@@ -18,8 +20,8 @@ interface Created {
 export function StaffAddPage() {
   const [created, setCreated] = useState<Created | null>(null)
   return (
-    <div className="flex h-full flex-col">
-      <TeamHeader title="Add staff" subtitle="Create a login for a teammate." backTo="/admin/staff" />
+    <div className="flex h-full flex-col bg-[var(--bg)]">
+      <TeamHeader title="Add staff" backTo="/admin/staff" />
       {created ? <CreatedPanel created={created} onAddAnother={() => setCreated(null)} /> : <AddForm onCreated={setCreated} />}
     </div>
   )
@@ -79,8 +81,8 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
   return (
     <form onSubmit={submit} noValidate autoComplete="off" className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
-          <Section title="Profile" hint="Their details and sign-in.">
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 sm:px-4 [&_input:not([type=checkbox])]:rounded-2xl">
+          <Section title="Profile" hint="Their details and sign-in." icon={<User size={18} />}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Full name *" error={shown('name')}>
                 <Input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="e.g. Riya Sharma" className="h-11" />
@@ -93,7 +95,7 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
               <Input type="email" inputMode="email" autoComplete="off" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@company.com" className="h-11" />
             </Field>
             <Field label="Password *" hint={`At least ${MIN_PASSWORD} characters. You can copy it after adding them.`} error={shown('password')}>
-              <div className="flex gap-2">
+              <div className="flex flex-col gap-2">
                 <PasswordInput
                   show={showPassword}
                   onShowChange={setShowPassword}
@@ -109,7 +111,7 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
                 <Button
                   type="button"
                   variant="secondary"
-                  className="h-11 shrink-0"
+                  className="h-11 w-full justify-center gap-1.5 rounded-full"
                   onClick={() => {
                     setPassword(generatePassword())
                     setPasswordTyped(true)
@@ -123,32 +125,39 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
             </Field>
           </Section>
 
-          <Section title="Access" hint="What this person can see and do.">
+          <Section title="Access" hint="What this person can see and do." icon={<ShieldCheck size={18} />}>
             <AccessChoice isAdmin={isAdmin} onChange={setIsAdmin} />
             {(!isAdmin || (triedSave && !roleId)) && (
-              <Field label="Role *" error={shown('role')}>
-                <select value={roleId} onChange={(e) => setPickedRoleId(e.target.value)} className={SELECT_CLASSES}>
-                  {roles.length === 0 && <option value="">{loadingRoles ? 'Loading roles…' : 'No roles available'}</option>}
-                  {roles.map((r) => (
-                    <option key={r.id} value={r.id}>
-                      {r.role}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <div>
+                <ChoiceField
+                  label="Role *"
+                  value={roleId}
+                  options={roles.length === 0 ? [{ value: '', label: loadingRoles ? 'Loading roles…' : 'No roles available' }] : roles.map((r) => ({ value: r.id, label: r.role }))}
+                  onChange={setPickedRoleId}
+                />
+                {shown('role') && <p className="mt-1 text-[12px] text-[var(--error)]">{shown('role')}</p>}
+              </div>
             )}
           </Section>
         </div>
       </div>
 
-      <SaveBar note={triedSave && !valid ? <span className="font-medium text-[var(--error)]">Fix the highlighted fields.</span> : 'They can sign in as soon as they are added.'}>
-        <Button type="button" variant="secondary" onClick={() => navigate('/admin/staff')} disabled={create.isPending}>
-          Cancel
-        </Button>
-        <Button type="submit" disabled={create.isPending}>
-          {create.isPending ? 'Adding…' : 'Add staff'}
-        </Button>
-      </SaveBar>
+      <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+        <div className="mx-auto w-full max-w-3xl">
+          <p className={`mb-1.5 text-center text-[12px] font-medium ${triedSave && !valid ? 'text-[var(--error)]' : 'text-[var(--text-muted)]'}`} aria-live="polite">
+            {triedSave && !valid ? 'Fix the highlighted fields.' : 'They can sign in as soon as they are added.'}
+          </p>
+          <div className="flex gap-2">
+            <Button type="button" variant="secondary" className="h-12 flex-1 justify-center rounded-full" onClick={() => navigate('/admin/staff')} disabled={create.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" className="h-12 flex-[2] justify-center gap-1.5 rounded-full" disabled={create.isPending}>
+              <UserPlus size={17} aria-hidden />
+              {create.isPending ? 'Adding…' : 'Add staff'}
+            </Button>
+          </div>
+        </div>
+      </div>
     </form>
   )
 }
@@ -171,37 +180,35 @@ function CreatedPanel({ created, onAddAnother }: { created: Created; onAddAnothe
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-xl px-4 py-6">
-        <div className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-          <div className="border-b border-[var(--border)] p-4">
-            <h2 className="text-[16px] font-semibold text-[var(--text-h)]">{created.name} is added</h2>
+      <div className="mx-auto w-full max-w-xl px-3 py-4 sm:px-4">
+        <div className="rounded-3xl bg-[var(--surface)] p-4 shadow-sm ring-1 ring-[var(--border)]">
+          <div className="flex flex-col items-center text-center">
+            <Avatar name={created.name} size={56} />
+            <h2 className="mt-2 text-[17px] font-bold text-[var(--text-h)]">{created.name} is added</h2>
             <p className="text-[12.5px] text-[var(--text-muted)]">Send them these sign-in details. The password isn’t shown again.</p>
           </div>
-          <dl className="space-y-3 p-4 text-[13.5px]">
+          <dl className="mt-4 space-y-2">
             {[
               { label: 'Link', value: link },
               { label: 'Email', value: created.email },
               { label: 'Password', value: created.password },
             ].map((row) => (
-              <div key={row.label}>
-                <dt className="text-[12px] text-[var(--text-muted)]">{row.label}</dt>
-                <dd className="select-all break-all font-mono-num text-[var(--text-h)]">{row.value}</dd>
+              <div key={row.label} className="rounded-2xl bg-[var(--surface-hover)] px-3.5 py-2.5">
+                <dt className="text-[11.5px] text-[var(--text-muted)]">{row.label}</dt>
+                <dd className="select-all break-all font-mono-num text-[14px] font-semibold text-[var(--text-h)]">{row.value}</dd>
               </div>
             ))}
           </dl>
-          <div className="flex flex-col gap-2 border-t border-[var(--border)] p-4">
-            <Button className="justify-center" onClick={() => void copy()}>
-              {copied ? <Check size={15} /> : <Copy size={15} />}
+          <div className="mt-4 flex flex-col gap-2">
+            <Button className="h-12 justify-center gap-1.5 rounded-full" onClick={() => void copy()}>
+              {copied ? <Check size={16} /> : <Copy size={16} />}
               {copied ? 'Copied' : 'Copy sign-in details'}
             </Button>
             <div className="grid grid-cols-2 gap-2">
-              <Button variant="secondary" className="justify-center" onClick={onAddAnother}>
+              <Button variant="secondary" className="h-11 justify-center rounded-full" onClick={onAddAnother}>
                 Add another
               </Button>
-              <Link
-                to="/admin/staff"
-                className="flex h-10 items-center justify-center rounded-lg border border-[var(--border)] text-sm font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
-              >
+              <Link to="/admin/staff" className="flex h-11 items-center justify-center rounded-full border border-[var(--border)] text-sm font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
                 Back to staff
               </Link>
             </div>

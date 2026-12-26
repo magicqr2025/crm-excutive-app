@@ -14,17 +14,21 @@ export function SetupPage({
   action,
   query,
   children,
+  bare,
 }: {
   title: string
   subtitle: string
   action: ReactNode
   query: { isLoading: boolean; isError: boolean; error: unknown; refetch: () => unknown }
   children: ReactNode
+  /** The app header already shows the title and Back, so only the action sits above the list. */
+  bare?: boolean
 }) {
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title={title} subtitle={subtitle} backTo="/admin" action={action} />
-      <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-10 pt-4 md:px-6">
+      {!bare && <TeamHeader title={title} subtitle={subtitle} backTo="/admin" action={action} />}
+      <div className={cn('mx-auto w-full max-w-3xl space-y-3 pb-8 md:px-6', bare ? 'px-3 pt-3' : 'px-4 pt-4')}>
+        {bare && action}
         {query.isLoading ? (
           <PageLoader />
         ) : query.isError ? (
