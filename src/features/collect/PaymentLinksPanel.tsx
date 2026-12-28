@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Plus, Power, QrCode, ShieldCheck } from 'lucide-react'
+import { Check, ChevronDown, Plus, Power, QrCode, ShieldCheck } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -8,9 +8,9 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import type { PaymentLinkRow, PaymentLinkState, PaymentLinkStatus } from '@/api/collectApi'
 import { PaymentLinkDialog } from '@/features/contacts/lead/PaymentLinkDialog'
-import { chipClass } from '@/features/reports/reportStyles'
 import { errorText } from '@/features/team/teamUtils'
 import { formatDate } from '@/lib/dateFormat'
+import { cn } from '@/lib/utils'
 import { usePaymentLinksPage, useTogglePaymentLink } from './collectQueries'
 import { LinkShare } from './LinkShare'
 import { ReviewPaymentDialog } from './ReviewPaymentDialog'
@@ -40,6 +40,7 @@ const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'nu
 export function PaymentLinksPanel({ filter, onFilter }: { filter: PaymentLinkStatus | ''; onFilter: (filter: PaymentLinkStatus | '') => void }) {
   const { show } = useToast()
   const [creating, setCreating] = useState(false)
+  const [filtering, setFiltering] = useState(false)
   const [sharing, setSharing] = useState<PaymentLinkRow | null>(null)
   const [reviewing, setReviewing] = useState<PaymentLinkRow | null>(null)
   const { items, summary, isLoading, isError, error, hasNextPage, isFetchingNextPage, fetchNextPage } = usePaymentLinksPage(filter || undefined)
@@ -62,17 +63,50 @@ export function PaymentLinksPanel({ filter, onFilter }: { filter: PaymentLinkSta
 
   return (
     <div className="space-y-3">
-      <Button className="w-full justify-center gap-1.5 sm:w-auto" onClick={() => setCreating(true)}>
-        <Plus size={16} /> New payment link
-      </Button>
-      <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1" aria-label="Filter links">
-        {FILTERS.map((f) => (
-          <button key={f.value || 'all'} type="button" aria-pressed={filter === f.value} onClick={() => onFilter(f.value)} className={chipClass(filter === f.value)}>
-            {f.label}
-            {f.value === 'submitted' && awaiting > 0 ? ` (${awaiting})` : ''}
-          </button>
-        ))}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setFiltering(true)}
+          aria-label="Filter links"
+          aria-haspopup="dialog"
+          className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-3 text-[13.5px] font-medium text-[var(--text-h)] sm:max-w-60"
+        >
+          <span className="truncate">{FILTERS.find((f) => f.value === filter)?.label}</span>
+          {awaiting > 0 && <Badge tone="warning">{awaiting}</Badge>}
+          <ChevronDown size={16} aria-hidden className="ml-auto shrink-0 text-[var(--text-muted)]" />
+        </button>
+        <Button className="h-11 shrink-0 gap-1.5 rounded-xl sm:ml-auto" onClick={() => setCreating(true)}>
+          <Plus size={16} /> New link
+        </Button>
       </div>
+      {filtering && (
+        <Dialog open variant="sheet" onClose={() => setFiltering(false)} className="sm:max-w-sm">
+          <Dialog.Header>
+            <Dialog.Title>Show links</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setFiltering(false)} />
+          </Dialog.Header>
+          <Dialog.Body className="space-y-1">
+            {FILTERS.map((f) => (
+              <button
+                key={f.value || 'all'}
+                type="button"
+                aria-pressed={filter === f.value}
+                onClick={() => {
+                  onFilter(f.value)
+                  setFiltering(false)
+                }}
+                className={cn('flex h-12 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px]', filter === f.value ? 'bg-[var(--accent-bg)] font-semibold text-[var(--accent-strong)]' : 'text-[var(--text-h)] hover:bg-[var(--surface-hover)]')}
+              >
+                <span className="flex-1">
+                  {f.label}
+                  {f.value === 'submitted' && awaiting > 0 ? ` (${awaiting})` : ''}
+                </span>
+                {filter === f.value && <Check size={16} aria-hidden />}
+              </button>
+            ))}
+          </Dialog.Body>
+        </Dialog>
+      )}
 
       {isLoading ? (
         <PageLoader />
@@ -83,12 +117,12 @@ export function PaymentLinksPanel({ filter, onFilter }: { filter: PaymentLinkSta
       ) : items.length === 0 ? (
         <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">{filter ? 'No links here.' : 'No payment links yet. Create one and send it to a client.'}</p>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
           {items.map((link) => {
             const used = link.status !== 'open'
             const own = link.source === 'staff'
             return (
-              <li key={link.id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+              <li key={link.id} className="flex min-w-0 flex-col gap-1 rounded-2xl bg-[var(--surface)] p-3 ring-1 ring-[var(--border)]">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 break-words text-[14px] font-semibold text-[var(--text-h)]">{link.contact_name ?? link.payer_name ?? 'Anyone with the link'}</p>
                   <Badge tone={STATE[link.state].tone}>{STATE[link.state].label}</Badge>
@@ -105,7 +139,7 @@ export function PaymentLinksPanel({ filter, onFilter }: { filter: PaymentLinkSta
                 {link.note && <p className="break-words text-[12px] text-[var(--text-muted)]">Note: {link.note}</p>}
                 {link.review_note && <p className="break-words text-[12px] text-[var(--text-muted)]">Review note: {link.review_note}</p>}
                 {(link.status === 'submitted' || (own && !used)) && (
-                  <div className="mt-auto flex flex-wrap gap-2 pt-1">
+                  <div className="mt-auto flex gap-2 border-t border-[var(--border)] pt-2 [&>button]:flex-1 [&>button]:justify-center">
                     {link.status === 'submitted' && (
                       <Button size="sm" className="h-10 gap-1.5" onClick={() => setReviewing(link)}>
                         <ShieldCheck size={14} /> Review

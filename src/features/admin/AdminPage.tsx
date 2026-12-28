@@ -40,7 +40,7 @@ const SECTIONS: { title: string; tiles: Tile[] }[] = [
       { to: '/admin/lead-status', label: 'Lead Status', hint: 'Statuses for each stage', icon: CircleDot, color: '#16a36a' },
       { to: '/admin/flags', label: 'Flags', hint: 'Call flags on leads', icon: Flag, color: '#dc2626' },
       { to: '/admin/labels', label: 'Labels', hint: 'Tags on contacts', icon: Tag, color: '#ea580c' },
-      { to: '/admin/groups', label: 'Contact Groups', hint: 'Lists of contacts', icon: Users, color: '#db2777' },
+      { to: '/admin/groups', label: 'Groups', hint: 'Lists of contacts', icon: Users, color: '#db2777' },
       { to: '/admin/trash', label: 'Trash', hint: 'Restore deleted contacts or delete them forever', icon: Trash2, color: '#dc2626' },
       { to: '/admin/products', label: 'Products', hint: 'Prices, categories, taxes and AI notes', icon: Package, color: '#c97a1a' },
       { to: '/admin/collect', label: 'Collect Payments', hint: 'Payment links, approvals and payment details', icon: Wallet, color: '#16a36a' },

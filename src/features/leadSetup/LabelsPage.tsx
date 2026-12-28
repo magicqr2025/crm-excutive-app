@@ -77,7 +77,7 @@ export function LabelsPage() {
       {shown.length === 0 ? (
         <p className="py-6 text-center text-[13px] text-[var(--text-muted)]">{labels.length === 0 ? 'No labels yet.' : 'No label matches.'}</p>
       ) : (
-        <ul className="grid gap-1.5 sm:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
           {shown.map((label) => (
             <LabelRow key={label.id} label={label} onDelete={() => setDeleting(label)} />
           ))}

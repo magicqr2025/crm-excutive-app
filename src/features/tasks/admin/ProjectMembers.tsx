@@ -27,6 +27,7 @@ export function ProjectMembers({ project }: { project: Project }) {
 
   return (
     <Section
+      icon={<Users size={18} />}
       title="Members"
       hint={
         isPrivate
@@ -38,7 +39,7 @@ export function ProjectMembers({ project }: { project: Project }) {
         {isPrivate ? <Lock size={15} className="mt-0.5 shrink-0" aria-hidden /> : <Globe size={15} className="mt-0.5 shrink-0" aria-hidden />}
         <span className="min-w-0 break-words">{isPrivate ? (team.isLoading ? `${project.member_ids.length} members` : names.join(', ')) : 'Everyone'}</span>
       </p>
-      <Button variant="secondary" className="h-11 w-full justify-center gap-1.5 sm:w-auto" onClick={() => setChoosing(true)}>
+      <Button className="h-11 w-full justify-center gap-1.5 rounded-xl sm:w-auto" onClick={() => setChoosing(true)}>
         <Users size={15} /> Choose members
       </Button>
       {choosing && (
@@ -103,7 +104,7 @@ function MembersForm({ project, team, onClose }: { project: Project; team: TeamM
   return (
     <>
       <Dialog.Body className="space-y-2">
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search staff…" aria-label="Search staff" className="h-11" />
+        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search staff…" aria-label="Search staff" className="h-11 rounded-xl" />
         <div className="flex items-center justify-between gap-2">
           <p className="text-[13px] text-[var(--text-muted)]">{selected.length === 0 ? 'Nobody chosen: open to everyone' : `${selected.length} chosen: private`}</p>
           <Button variant="ghost" className="h-10" onClick={() => setSelected([])} disabled={selected.length === 0}>

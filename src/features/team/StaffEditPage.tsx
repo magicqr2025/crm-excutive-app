@@ -92,7 +92,7 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
     name: fullName.trim() !== saved.name,
     email: email.trim() !== saved.email,
     phone: phone.trim() !== saved.phone,
-    role: !isAdmin && roleId !== saved.roleId,
+    role: roleId !== saved.roleId,
     admin: isAdmin !== saved.isAdmin,
     active: active !== saved.active,
     leads: receivesLeads !== saved.leads,
@@ -164,7 +164,8 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                 <p className="truncate text-[12.5px] text-[var(--text-muted)]">{saved.email}</p>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <Badge tone={saved.active ? 'success' : 'error'}>{saved.active ? 'Active' : 'Inactive'}</Badge>
-                  <Badge tone="neutral">{isOwner ? 'Owner' : saved.isAdmin ? 'Admin' : member.user_role_type_name || 'No role'}</Badge>
+                  <Badge tone="neutral">{isOwner ? 'Owner' : member.user_role_type_name || (saved.isAdmin ? 'Admin' : 'No role')}</Badge>
+                  {!isOwner && saved.isAdmin && member.user_role_type_name && <Badge tone="neutral">Admin access</Badge>}
                 </div>
               </div>
             </div>
@@ -235,13 +236,17 @@ function EditForm({ member, team, roles, colleagues }: { member: TeamMember; tea
                   )}
                 </>
               )}
-              {!isAdmin && (
-                <ChoiceField
-                  label="Role"
-                  value={roleId}
-                  options={[...(!saved.roleId ? [{ value: '', label: 'No role' }] : []), ...roles.map((r) => ({ value: r.id, label: r.role }))]}
-                  onChange={setRoleId}
-                />
+              {/* The owner has no job role. Everyone else does, admin access or not. */}
+              {!isOwner && (
+                <div>
+                  <ChoiceField
+                    label="Role"
+                    value={roleId}
+                    options={[...(!saved.roleId ? [{ value: '', label: 'No role' }] : []), ...roles.map((r) => ({ value: r.id, label: r.role }))]}
+                    onChange={setRoleId}
+                  />
+                  {isAdmin && <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">Their job stays this role. Admin access gives them full access on top.</p>}
+                </div>
               )}
             </Section>
 

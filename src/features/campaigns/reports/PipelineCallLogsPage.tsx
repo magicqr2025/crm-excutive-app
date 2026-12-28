@@ -144,7 +144,7 @@ export function PipelineCallLogsPage() {
             {(summary?.by_staff.length ?? 0) > 0 && (
               <section className="space-y-2">
                 <h2 className="text-[14px] font-semibold text-[var(--text-h)]">By staff</h2>
-                <ul className="grid gap-2 md:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
                   {summary!.by_staff.map((row) => {
                     const on = !!row.staff_id && row.staff_id === filters.staffId
                     return (

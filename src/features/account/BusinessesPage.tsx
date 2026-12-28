@@ -5,7 +5,7 @@ import { Building2, Check, Plus } from 'lucide-react'
 import { fetchMySubscription, SUBSCRIPTION_KEY } from '@/api/accountApi'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/useToast'
-import { TeamHeader } from '@/features/team/teamParts'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { errorText } from '@/features/team/teamUtils'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -34,20 +34,18 @@ export function BusinessesPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <TeamHeader
-        title="Businesses"
-        subtitle="The businesses on this account."
-        backTo="/admin"
-        action={
-          isOwner && (
-            <Button size="sm" onClick={() => navigate('/admin/businesses/new')} disabled={full}>
-              <Plus size={14} /> Add
-            </Button>
-          )
-        }
-      />
+      <PageHeader title="Businesses" />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-4 md:px-6">
+        <div className="mx-auto w-full max-w-xl space-y-3 px-3 py-3 md:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[12.5px] text-[var(--text-muted)]">
+              {max != null ? `${businesses.length} of ${max} used` : `${businesses.length} ${businesses.length === 1 ? 'business' : 'businesses'}`}
+            </p>
+            {/* Shown to every admin; someone who isn't the owner is told on the next page how to do it. */}
+            <Button className="h-10 rounded-xl" onClick={() => navigate('/admin/businesses/new')} disabled={full}>
+              <Plus size={16} /> Add business
+            </Button>
+          </div>
           {isOwner && full && (
             <p role="status" className="rounded-2xl bg-[var(--warning-bg)] px-4 py-3 text-[13px] text-[var(--text-h)]">
               Your plan allows up to {max} {max === 1 ? 'business' : 'businesses'}, and you have {businesses.length}. To add more, upgrade the plan in the admin web app.

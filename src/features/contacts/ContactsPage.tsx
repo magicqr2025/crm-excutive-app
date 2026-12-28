@@ -234,19 +234,6 @@ export function ContactsPage() {
           </p>
         )}
 
-        {selected.size > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-2">
-            <span className="text-[12.5px] font-medium text-[var(--accent-strong)]">
-              {selected.size} contact{selected.size === 1 ? '' : 's'} selected
-            </span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="secondary" onClick={() => setSelected(new Map())}>
-                Clear
-              </Button>
-            </div>
-          </div>
-        )}
-
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[13px] font-semibold text-[var(--text-h)]">
             {matchCount} {matchCount === 1 ? 'contact' : 'contacts'}

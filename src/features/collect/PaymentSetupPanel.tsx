@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Building2, Link2, Landmark, QrCode, Share2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -71,16 +72,16 @@ function SetupForm({ saved }: { saved: PaymentSetup | null }) {
 
   const text = (key: TextKey, label: string, extra: { hint?: string; error?: string; inputMode?: 'tel' | 'email' | 'numeric' } = {}) => (
     <Field label={label} hint={extra.hint} error={extra.error}>
-      <Input value={draft[key]} onChange={(e) => set(key, e.target.value)} maxLength={TEXT_LIMITS[key]} inputMode={extra.inputMode} />
+      <Input value={draft[key]} onChange={(e) => set(key, e.target.value)} maxLength={TEXT_LIMITS[key]} inputMode={extra.inputMode} className="h-11 rounded-xl" />
     </Field>
   )
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-4 md:px-6">
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 md:px-6">
           {saved ? (
-            <Section title="Your general payment link" hint="Share it with any client. They enter the amount, pay, and send you the reference.">
+            <Section icon={<Share2 size={18} />} title="Your general payment link" hint="Share it with any client. They enter the amount, pay, and send you the reference.">
               {!saved.enabled ? (
                 <p className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-[13px] text-[var(--warning)]">
                   Payment pages are off, so this link and all payment links don't work. Turn them on below and save.
@@ -109,7 +110,7 @@ function SetupForm({ saved }: { saved: PaymentSetup | null }) {
             </p>
           )}
 
-          <Section title="Business details" hint="Shown at the top of every payment page.">
+          <Section icon={<Building2 size={18} />} title="Business details" hint="Shown at the top of every payment page.">
             {text('business_name', 'Business name', { hint: saved ? undefined : 'Left empty, your business name is used.' })}
             <div className="grid gap-4 sm:grid-cols-2">
               {text('support_phone', 'Support phone', { inputMode: 'tel' })}
@@ -120,7 +121,7 @@ function SetupForm({ saved }: { saved: PaymentSetup | null }) {
             <LogoField value={draft.logo_url} onChange={(url) => set('logo_url', url)} onBusy={trackUpload} />
           </Section>
 
-          <Section title="UPI" hint="When there is an amount, the payment page makes a QR from the UPI ID. The QR you upload is shown until there is an amount.">
+          <Section icon={<QrCode size={18} />} title="UPI" hint="When there is an amount, the payment page makes a QR from the UPI ID. The QR you upload is shown until there is an amount.">
             <div className="grid gap-4 sm:grid-cols-2">
               {text('upi_id', 'UPI ID *', { hint: 'e.g. yourbusiness@okbank', error: problems.upi_id })}
               {text('upi_name', 'Name shown in UPI apps')}
@@ -139,7 +140,7 @@ function SetupForm({ saved }: { saved: PaymentSetup | null }) {
             />
           </Section>
 
-          <Section title="Bank account" hint="For clients who pay by bank transfer.">
+          <Section icon={<Landmark size={18} />} title="Bank account" hint="For clients who pay by bank transfer.">
             <div className="grid gap-4 sm:grid-cols-2">
               {text('account_holder', 'Account holder *')}
               {text('bank_name', 'Bank name')}
@@ -149,12 +150,12 @@ function SetupForm({ saved }: { saved: PaymentSetup | null }) {
             </div>
           </Section>
 
-          <Section title="Links" hint="Used for new payment links.">
+          <Section icon={<Link2 size={18} />} title="Links" hint="Used for new payment links.">
             <Field label="Link expires after (hours) *" hint="The default. It can be changed for each link." error={problems.expiryHours}>
-              <Input type="number" inputMode="numeric" min={1} value={draft.expiryHours} onChange={(e) => set('expiryHours', e.target.value)} />
+              <Input type="number" inputMode="numeric" min={1} value={draft.expiryHours} onChange={(e) => set('expiryHours', e.target.value)} className="h-11 rounded-xl" />
             </Field>
             <Field label="Message shown to clients" hint="Optional, e.g. “Payments are verified within 1 working day.”">
-              <Textarea rows={2} value={draft.instructions} onChange={(e) => set('instructions', e.target.value)} maxLength={TEXT_LIMITS.instructions} />
+              <Textarea rows={2} value={draft.instructions} onChange={(e) => set('instructions', e.target.value)} maxLength={TEXT_LIMITS.instructions} className="rounded-xl" />
             </Field>
           </Section>
         </div>

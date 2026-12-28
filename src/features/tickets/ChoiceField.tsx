@@ -8,13 +8,15 @@ interface ChoiceFieldProps {
   options: { value: string; label: string }[]
   onChange: (value: string) => void
   disabled?: boolean
+  /** Shown while nothing is chosen. */
+  placeholder?: string
 }
 
 /**
  * A dropdown drawn by the app. The list opens in place, pushing the rest down, so it keeps the app's look and can
  * never run off the screen the way the phone's own list can.
  */
-export function ChoiceField({ label, value, options, onChange, disabled }: ChoiceFieldProps) {
+export function ChoiceField({ label, value, options, onChange, disabled, placeholder = 'Choose…' }: ChoiceFieldProps) {
   const [open, setOpen] = useState(false)
   const current = options.find((o) => o.value === value)
 
@@ -32,7 +34,7 @@ export function ChoiceField({ label, value, options, onChange, disabled }: Choic
           open ? 'border-[var(--accent)] ring-2 ring-[var(--accent-bg)]' : 'border-[var(--border)]',
         )}
       >
-        <span className="min-w-0 flex-1 truncate">{current?.label ?? 'Choose…'}</span>
+        <span className="min-w-0 flex-1 truncate">{current?.label ?? placeholder}</span>
         <ChevronDown size={17} aria-hidden className={cn('shrink-0 text-[var(--text-muted)] transition-transform', open && 'rotate-180')} />
       </button>
       {open && (

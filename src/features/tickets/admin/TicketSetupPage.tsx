@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
-import { Badge } from '@/components/ui/Badge'
+import { Folder, MoreVertical, Package, Pencil, Plus, Trash2 } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
@@ -9,20 +9,41 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import * as api from '@/api/ticketsApi'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { Section, TeamHeader, ToggleRow } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/useAuthStore'
 
 type Kind = 'categories' | 'products'
 
+const LISTS = [
+  { kind: 'categories', tab: 'Categories', hint: 'Tickets by topic, e.g. Billing or Login.', noun: 'category', icon: Folder },
+  { kind: 'products', tab: 'Products & features', hint: 'What a ticket is about, e.g. Inbox or Automation.', noun: 'product or feature', icon: Package },
+] as const
+
 /** Admin: the categories and products a ticket can be filed under. */
 export function TicketSetupPage() {
+  const [kind, setKind] = useState<Kind>('categories')
+  const list = LISTS.find((l) => l.kind === kind) ?? LISTS[0]
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title="Ticket Setup" subtitle="What tickets can be filed under." backTo="/admin" />
-      <div className="mx-auto grid w-full max-w-5xl items-start gap-3 px-4 pb-10 pt-4 md:px-6 lg:grid-cols-2">
-        <MasterList kind="categories" title="Categories" hint="Tickets by topic, e.g. Billing or Login." noun="category" />
-        <MasterList kind="products" title="Products & features" hint="What a ticket is about, e.g. Inbox or Automation." noun="product or feature" />
+      <PageHeader title="Ticket Setup" />
+      <div role="tablist" className="flex shrink-0 border-b border-[var(--border)] bg-[var(--surface)]">
+        {LISTS.map(({ kind: value, tab, icon: Icon }) => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={kind === value}
+            onClick={() => setKind(value)}
+            className={cn('flex h-11 flex-1 items-center justify-center gap-2 border-b-2 text-[13.5px] font-semibold', kind === value ? 'border-[var(--accent)] text-[var(--accent-strong)]' : 'border-transparent text-[var(--text-muted)]')}
+          >
+            <Icon size={16} aria-hidden /> {tab}
+          </button>
+        ))}
+      </div>
+      <div className="mx-auto w-full max-w-2xl px-3 pb-10 pt-3 md:px-6">
+        {/* Keyed, so what was typed for one list never lands in the other. */}
+        <MasterList key={list.kind} kind={list.kind} hint={list.hint} noun={list.noun} icon={list.icon} />
       </div>
     </div>
   )
@@ -40,13 +61,15 @@ function useMasterChange<T>(fn: (vars: T) => Promise<unknown>, done?: () => void
   })
 }
 
-function MasterList({ kind, title, hint, noun }: { kind: Kind; title: string; hint: string; noun: string }) {
+function MasterList({ kind, hint, noun, icon: Icon }: { kind: Kind; hint: string; noun: string; icon: typeof Folder }) {
   const businessId = useAuthStore((s) => s.activeBusinessId)
   // Its own key: this list includes the switched-off entries the ticket form must not offer.
   const query = useQuery({ queryKey: ['crm-ticket-masters', kind, 'all', businessId], queryFn: () => api.fetchAllTicketMasters(kind) })
   const [name, setName] = useState('')
   const [editing, setEditing] = useState<api.TicketMaster | null>(null)
   const [deleting, setDeleting] = useState<api.TicketMaster | null>(null)
+  // The entry whose Rename / Delete choices are open.
+  const [menu, setMenu] = useState<api.TicketMaster | null>(null)
 
   const create = useMasterChange(
     (value: string) => api.createTicketMaster(kind, value),
@@ -64,13 +87,14 @@ function MasterList({ kind, title, hint, noun }: { kind: Kind; title: string; hi
   }
 
   return (
-    <Section title={title} hint={hint}>
+    <div className="space-y-2">
       <form onSubmit={add} className="flex gap-2">
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={`New ${noun}`} aria-label={`New ${noun}`} className="h-11" />
-        <Button type="submit" className="h-11 shrink-0 gap-1" disabled={!name.trim() || create.isPending}>
-          <Plus size={15} /> Add
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} placeholder={`New ${noun}`} aria-label={`New ${noun}`} className="h-11 rounded-xl" />
+        <Button type="submit" className="h-11 shrink-0 gap-1 rounded-xl" disabled={!name.trim() || create.isPending}>
+          <Plus size={16} /> Add
         </Button>
       </form>
+      <p className="px-1 text-[12px] text-[var(--text-muted)]">{hint}</p>
 
       {query.isLoading ? (
         <PageLoader />
@@ -86,38 +110,75 @@ function MasterList({ kind, title, hint, noun }: { kind: Kind; title: string; hi
       ) : !query.data?.length ? (
         <p className="py-4 text-center text-[13px] text-[var(--text-muted)]">Nothing here yet.</p>
       ) : (
-        <ul className="space-y-2">
-          {query.data.map((item) => (
-            <li key={item.id} className="rounded-xl ring-1 ring-[var(--border)]">
-              <div className="flex items-center gap-1 pl-3 pr-1 pt-1">
-                <p className="min-w-0 flex-1 break-words text-[14px] font-medium text-[var(--text-h)]">{item.name}</p>
-                {!item.is_active && <Badge>Inactive</Badge>}
-                <Button variant="ghost" className="h-11 w-11 shrink-0 justify-center p-0" onClick={() => setEditing(item)} aria-label={`Rename ${item.name}`}>
-                  <Pencil size={15} />
-                </Button>
-                <Button variant="ghost" className="h-11 w-11 shrink-0 justify-center p-0 text-[var(--error)]" onClick={() => setDeleting(item)} aria-label={`Delete ${item.name}`}>
-                  <Trash2 size={15} />
-                </Button>
-              </div>
-              <ToggleRow
-                title="Active"
-                text="Offered when a ticket is raised."
-                checked={item.is_active}
-                disabled={toggle.isPending}
-                onChange={(isActive) => toggle.mutate({ id: item.id, isActive })}
-              />
-            </li>
-          ))}
-        </ul>
+        <>
+          <ul className="space-y-2">
+            {query.data.map((item) => (
+              <li key={item.id} className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface)] p-2.5 ring-1 ring-[var(--border)]">
+                <span aria-hidden className={cn('flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]', !item.is_active && 'opacity-40')}>
+                  <Icon size={18} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block break-words text-[14.5px] font-semibold leading-snug text-[var(--text-h)]">{item.name}</span>
+                  <span className="block text-[12px] text-[var(--text-muted)]">{item.is_active ? 'Active' : 'Inactive'}</span>
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={item.is_active}
+                  aria-label={`${item.name} is offered when a ticket is raised`}
+                  disabled={toggle.isPending}
+                  onClick={() => toggle.mutate({ id: item.id, isActive: !item.is_active })}
+                  className={cn('relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50', item.is_active ? 'bg-[var(--accent)]' : 'bg-[var(--border)]')}
+                >
+                  <span aria-hidden className={cn('absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform', item.is_active && 'translate-x-5')} />
+                </button>
+                <button type="button" onClick={() => setMenu(item)} aria-label={`More for ${item.name}`} aria-haspopup="dialog" className="flex h-9 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                  <MoreVertical size={18} />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="text-center text-[12px] text-[var(--text-muted)]">Active ones are offered when a ticket is raised.</p>
+        </>
       )}
 
+      {menu && (
+        <Dialog open variant="sheet" onClose={() => setMenu(null)} className="sm:max-w-sm">
+          <Dialog.Header>
+            <Dialog.Title>{menu.name}</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setMenu(null)} />
+          </Dialog.Header>
+          <Dialog.Body className="space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(menu)
+                setMenu(null)
+              }}
+              className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
+            >
+              <Pencil size={17} aria-hidden /> Rename
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleting(menu)
+                setMenu(null)
+              }}
+              className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[var(--error)] hover:bg-[var(--error-bg)]"
+            >
+              <Trash2 size={17} aria-hidden /> Delete
+            </button>
+          </Dialog.Body>
+        </Dialog>
+      )}
       {editing && <RenameDialog kind={kind} item={editing} noun={noun} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDialog title={`Delete “${deleting.name}”?`} confirmLabel="Delete" busy={remove.isPending} onConfirm={() => remove.mutate(deleting.id)} onClose={() => setDeleting(null)}>
           <p>If any ticket already uses this {noun}, it can't be deleted. Switch it off instead.</p>
         </ConfirmDialog>
       )}
-    </Section>
+    </div>
   )
 }
 
@@ -140,7 +201,7 @@ function RenameDialog({ kind, item, noun, onClose }: { kind: Kind; item: api.Tic
       <form onSubmit={save}>
         <Dialog.Body>
           <Field label="Name *">
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} />
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className="h-11 rounded-xl" />
           </Field>
         </Dialog.Body>
         <Dialog.Footer>

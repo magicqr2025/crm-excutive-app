@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { FileText, Plus, Trash2, X } from 'lucide-react'
 import {
   createEmailMapping,
   deleteEmailMapping,
@@ -19,6 +19,7 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { Section, ToggleRow } from '@/features/team/teamParts'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { SELECT_CLASSES, errorText } from '@/features/team/teamUtils'
 import { guessSource, mappingValues, MERGE_VARIABLES } from './emailSetupUi'
 
@@ -38,6 +39,7 @@ export function TemplatesTab({ connection }: { connection: EmailConnection }) {
   const [switchingOff, setSwitchingOff] = useState<EmailMapping | null>(null)
   const [removing, setRemoving] = useState<EmailMapping | null>(null)
   const [busy, setBusy] = useState(false)
+  const [adding, setAdding] = useState(false)
 
   async function setActive(m: EmailMapping, active: boolean) {
     setBusy(true)
@@ -69,9 +71,15 @@ export function TemplatesTab({ connection }: { connection: EmailConnection }) {
 
   const list = mappings.data ?? []
   return (
-    <div className="space-y-4">
-      <p className="px-1 text-[12.5px] text-[var(--text-muted)]">Only the templates listed here can be sent by your team. Staff can email only their own leads.</p>
-      <AddTemplate connection={connection} existingKeys={list.map((m) => m.template_key)} />
+    <div className="space-y-3">
+      <p className="px-1 text-center text-[12px] text-[var(--text-muted)]">Only the templates listed here can be sent by your team. Staff can email only their own leads.</p>
+      <Button variant={adding ? 'secondary' : 'primary'} className="h-11 w-full justify-center gap-1.5 rounded-full" aria-expanded={adding} onClick={() => setAdding((v) => !v)}>
+        {adding ? <X size={15} /> : <Plus size={15} />} {adding ? 'Close' : 'Add a template'}
+      </Button>
+      {/* Kept mounted, so closing it does not lose what was typed. */}
+      <div className={adding ? '[&_input]:!rounded-2xl' : 'hidden'}>
+        <AddTemplate connection={connection} existingKeys={list.map((m) => m.template_key)} />
+      </div>
       <Section title="Your templates" hint="Switch one off to stop it being sent, without removing it.">
         {mappings.isLoading ? (
           <PageLoader />
@@ -89,26 +97,21 @@ export function TemplatesTab({ connection }: { connection: EmailConnection }) {
         ) : (
           <ul className="space-y-2">
             {list.map((m) => (
-              <li key={m.id} className="rounded-xl ring-1 ring-[var(--border)]">
-                <div className="flex items-start justify-between gap-2 px-3 pt-2.5">
-                  <p className="min-w-0 break-words text-[14px] font-semibold text-[var(--text-h)]">{m.label}</p>
-                  {!m.is_active && <Badge tone="neutral">Off</Badge>}
-                </div>
-                <p className="break-all px-3 text-[11.5px] text-[var(--text-muted)]">{m.template_key}</p>
-                <div className="flex items-center gap-1 pr-2">
+              <li key={m.id} className="rounded-2xl bg-[var(--surface-hover)]">
+                <div className="flex items-center gap-2.5 px-3 pt-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--accent-strong)]">
+                    <FileText size={16} aria-hidden />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <ToggleRow
-                      title="Can be sent"
-                      text={m.is_active ? 'On' : 'Off. Nobody can send it.'}
-                      checked={m.is_active}
-                      disabled={busy}
-                      onChange={(on) => (on ? void setActive(m, true) : setSwitchingOff(m))}
-                    />
+                    <p className="break-words text-[14px] font-semibold text-[var(--text-h)]">{m.label}</p>
+                    <p className="truncate text-[11px] text-[var(--text-muted)]">{m.template_key}</p>
                   </div>
-                  <Button size="sm" variant="secondary" aria-label={`Remove ${m.label}`} disabled={busy} onClick={() => setRemoving(m)}>
-                    <Trash2 size={14} />
-                  </Button>
+                  {!m.is_active && <Badge tone="neutral">Off</Badge>}
+                  <button type="button" aria-label={`Remove ${m.label}`} disabled={busy} onClick={() => setRemoving(m)} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--error-bg)] text-[var(--error)] disabled:opacity-50">
+                    <Trash2 size={15} />
+                  </button>
                 </div>
+                <ToggleRow title="Can be sent" text={m.is_active ? 'On' : 'Off. Nobody can send it.'} checked={m.is_active} disabled={busy} onChange={(on) => (on ? void setActive(m, true) : setSwitchingOff(m))} />
               </li>
             ))}
           </ul>
@@ -185,28 +188,26 @@ function AddTemplate({ connection, existingKeys }: { connection: EmailConnection
     <Section title="Add a template" hint={usePicker ? 'Pick one from your ZeptoMail account.' : 'Type the template key from ZeptoMail.'}>
       {picker && list.isError && <p className="text-[12.5px] text-[var(--warning)]">The template list couldn't be loaded ({errorText(list.error)}). Type the key by hand instead.</p>}
       {usePicker ? (
-        <Field label="ZeptoMail template *" error={showProblems && !templateKey ? 'Choose a template.' : undefined}>
-          <select
+        <div>
+          <ChoiceField
+            label="ZeptoMail template *"
             value={templateKey}
             disabled={list.isLoading}
-            onChange={(e) => {
-              setTemplateKey(e.target.value)
+            options={[
+              { value: '', label: list.isLoading ? 'Loading templates…' : available.length === 0 ? 'No more templates to add' : 'Pick a template' },
+              ...available.map((t) => ({ value: t.template_key, label: t.name })),
+            ]}
+            onChange={(value) => {
+              setTemplateKey(value)
               setSources({})
               setFieldNames({})
-              const picked = available.find((t) => t.template_key === e.target.value)
+              const picked = available.find((t) => t.template_key === value)
               if (picked && !label.trim()) setLabel(picked.name)
             }}
-            className={SELECT_CLASSES}
-          >
-            <option value="">{list.isLoading ? 'Loading templates…' : available.length === 0 ? 'No more templates to add' : 'Pick a template'}</option>
-            {available.map((t) => (
-              <option key={t.template_key} value={t.template_key}>
-                {t.name}
-              </option>
-            ))}
-          </select>
+          />
+          {showProblems && !templateKey && <p className="mt-1 text-[12px] text-[var(--error)]">Choose a template.</p>}
           {list.data?.has_more && <p className="mt-1 text-[12px] text-[var(--text-muted)]">Only the first 100 templates are listed. For another one, type its key instead by clearing the Client ID.</p>}
-        </Field>
+        </div>
       ) : (
         <Field label="Template key *" error={showProblems && !templateKey.trim() ? 'Enter the template key.' : undefined}>
           <Input value={templateKey} onChange={(e) => setTemplateKey(e.target.value)} autoCapitalize="off" autoComplete="off" maxLength={300} className="h-11" />
@@ -273,7 +274,7 @@ function AddTemplate({ connection, existingKeys }: { connection: EmailConnection
 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {showProblems && problem && <p className="mr-auto text-[12.5px] text-[var(--error)]">{problem}</p>}
-        <Button onClick={() => void add()} disabled={busy}>
+        <Button className="h-11 w-full justify-center rounded-full" onClick={() => void add()} disabled={busy}>
           <Plus size={14} /> {busy ? 'Adding…' : 'Add template'}
         </Button>
       </div>

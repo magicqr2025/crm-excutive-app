@@ -1,11 +1,13 @@
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { AlertTriangle, Braces, History, MessageSquareReply } from 'lucide-react'
 import { botLabel, fetchBots } from '@/api/botsApi'
 import { Button } from '@/components/ui/Button'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { PageLoader } from '@/components/ui/Spinner'
-import { chipClass } from '@/features/reports/reportStyles'
-import { TeamHeader } from '@/features/team/teamParts'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/useAuthStore'
 import { BotRepliesPanel } from './BotRepliesPanel'
 import { ErrorLogPanel } from './ErrorLogPanel'
@@ -13,10 +15,10 @@ import { RunHistoryPanel } from './RunHistoryPanel'
 import { VariablesPanel } from './VariablesPanel'
 
 const TABS = [
-  { value: 'replies', label: 'Bot replies' },
-  { value: 'runs', label: 'Run history' },
-  { value: 'errors', label: 'Error log' },
-  { value: 'variables', label: 'Variables' },
+  { value: 'replies', label: 'Replies', icon: MessageSquareReply },
+  { value: 'runs', label: 'History', icon: History },
+  { value: 'errors', label: 'Errors', icon: AlertTriangle },
+  { value: 'variables', label: 'Variables', icon: Braces },
 ] as const
 
 /** Admin: what the connected number's bots are and what they have been doing. */
@@ -44,24 +46,33 @@ export function BotActivityPage() {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <TeamHeader title="Bot Activity" subtitle={bot ? botLabel(bot) : 'Your WhatsApp bots.'} backTo="/admin" />
-      <div className="shrink-0 space-y-2 px-4 pt-3 md:px-6">
+      <PageHeader title="Bot Activity" />
+      <div className="shrink-0 px-4 pt-3 md:px-6">
         <div className="mx-auto w-full max-w-4xl space-y-2">
-          <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1" role="tablist">
+          <div className="grid grid-cols-4 rounded-2xl bg-[var(--surface)] p-1 ring-1 ring-[var(--border)]" role="tablist">
             {TABS.map((t) => (
-              <button key={t.value} type="button" role="tab" aria-selected={tab === t.value} onClick={() => go({ tab: t.value })} className={chipClass(tab === t.value)}>
-                {t.label}
+              <button
+                key={t.value}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.value}
+                onClick={() => go({ tab: t.value })}
+                className={cn('flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-[11.5px] font-semibold', tab === t.value ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-muted)]')}
+              >
+                <t.icon size={16} aria-hidden />
+                <span className="max-w-full truncate">{t.label}</span>
               </button>
             ))}
           </div>
-          {bots.data && bots.data.length > 1 && (
-            <select value={bot?.id ?? ''} onChange={(e) => go({ bot: e.target.value, flow: '' })} aria-label="WhatsApp number" className={`${SELECT_CLASSES} h-11 w-full`}>
-              {bots.data.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {botLabel(b)}
-                </option>
-              ))}
-            </select>
+          {bots.data && bots.data.length > 1 ? (
+            <ChoiceField label="WhatsApp number" value={bot?.id ?? ''} options={bots.data.map((b) => ({ value: b.id, label: botLabel(b) }))} onChange={(id) => go({ bot: id, flow: '' })} />
+          ) : (
+            bot && (
+              <p className="flex items-center justify-center gap-1.5 px-1 text-[12px] text-[var(--text-muted)]">
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', bot.meta ? 'bg-[var(--success)]' : 'bg-[var(--text-muted)]')} aria-hidden />
+                <span className="truncate">{botLabel(bot)}</span>
+              </p>
+            )
           )}
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Flag, Tag, Trash2, UserMinus, UserPlus, UsersRound } from 'lucide-react'
+import { Flag, Tag, Trash2, UserMinus, UserPlus, UsersRound, X } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input } from '@/components/ui/Input'
@@ -10,11 +10,14 @@ import { addLeadsToContactGroup } from '@/api/crmApi'
 import * as setupApi from '@/api/leadSetupApi'
 import { splitNames } from './importRows'
 import { fetchTeam } from '@/api/teamApi'
-import { staffName, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { staffName } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { cn } from '@/lib/utils'
 import { DeleteContactsDialog } from '@/features/contactTrash/DeleteContactsDialog'
 
 type Action = 'staff' | 'status' | 'label' | 'group' | 'remove'
+
+const TILE = 'flex min-w-0 flex-col items-center gap-1 rounded-xl py-1.5 text-[11.5px] font-semibold hover:bg-[var(--surface-hover)]'
 
 /** The server takes at most this many labels per request. */
 const MAX_LABELS = 20
@@ -30,25 +33,37 @@ export function BulkActionBar({ leadIds, group, onDone }: { leadIds: string[]; g
   const [deleting, setDeleting] = useState(false)
   if (leadIds.length === 0) return null
   const buttons: { action: Action; label: string; icon: typeof Flag }[] = [
-    { action: 'staff', label: 'Assign staff', icon: UserPlus },
+    { action: 'staff', label: 'Assign', icon: UserPlus },
     { action: 'status', label: 'Status', icon: Flag },
     { action: 'label', label: 'Label', icon: Tag },
-    { action: 'group', label: 'Add to group', icon: UsersRound },
-    ...(group ? [{ action: 'remove' as const, label: 'Remove from group', icon: UserMinus }] : []),
+    { action: 'group', label: 'Group', icon: UsersRound },
+    ...(group ? [{ action: 'remove' as const, label: 'Ungroup', icon: UserMinus }] : []),
   ]
   return (
     <>
-      <div className="sticky bottom-0 z-10 -mx-4 -mb-4 border-t border-[var(--accent-border)] bg-[var(--surface)] px-4 py-2.5 shadow-[0_-8px_20px_-14px_rgba(0,0,0,0.35)]">
-        <p className="mb-1.5 text-[12px] font-medium text-[var(--accent-strong)]">{plural(leadIds.length)} selected</p>
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+      <div className="sticky bottom-2 z-10 rounded-2xl bg-[var(--surface)] p-2 shadow-[0_8px_30px_-8px_rgba(0,0,0,0.35)] ring-1 ring-[var(--accent-border)]">
+        <div className="flex items-center justify-between pb-1 pl-2">
+          <p className="text-[13px] font-semibold text-[var(--accent-strong)]">{plural(leadIds.length)} selected</p>
+          <button type="button" onClick={onDone} aria-label="Clear selection" className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+            <X size={17} />
+          </button>
+        </div>
+        {/* Every action has an equal share of the width, so nothing scrolls sideways. */}
+        <div className="grid auto-cols-fr grid-flow-col gap-1">
           {buttons.map(({ action: value, label, icon: Icon }) => (
-            <Button key={value} variant="secondary" className="shrink-0" onClick={() => setAction(value)}>
-              <Icon size={14} /> {label}
-            </Button>
+            <button key={value} type="button" onClick={() => setAction(value)} className={TILE}>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+                <Icon size={17} aria-hidden />
+              </span>
+              <span className="max-w-full truncate text-[var(--text-h)]">{label}</span>
+            </button>
           ))}
-          <Button variant="danger" className="shrink-0" onClick={() => setDeleting(true)}>
-            <Trash2 size={14} /> Delete
-          </Button>
+          <button type="button" onClick={() => setDeleting(true)} className={TILE}>
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--error-bg)] text-[var(--error)]">
+              <Trash2 size={17} aria-hidden />
+            </span>
+            <span className="text-[var(--error)]">Delete</span>
+          </button>
         </div>
       </div>
       {deleting && <DeleteContactsDialog leadIds={leadIds} onClose={() => setDeleting(false)} onDone={onDone} />}
@@ -139,18 +154,13 @@ function BulkDialog({
   const ready = action === 'remove' ? !!group : action === 'label' ? labelTotal > 0 && labelTotal <= MAX_LABELS : !!choice
 
   const select = (label: string, options: { id: string; name: string }[], empty: string, disabled = false): ReactNode => (
-    <Field label={label}>
-      <select value={choice} onChange={(e) => setChoice(e.target.value)} disabled={disabled} className={cn(SELECT_CLASSES, 'disabled:opacity-60')}>
-        <option value="" disabled>
-          {options.length ? 'Choose…' : empty}
-        </option>
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-    </Field>
+    <ChoiceField
+      label={label}
+      value={choice}
+      disabled={disabled}
+      options={[{ value: '', label: options.length ? 'Choose…' : empty }, ...options.map((o) => ({ value: o.id, label: o.name }))]}
+      onChange={setChoice}
+    />
   )
 
   const close = () => !run.isPending && onClose()
@@ -173,26 +183,16 @@ function BulkDialog({
           )}
         {action === 'status' && (
           <>
-            <Field label="Lead stage">
-              <select
-                value={stageId}
-                onChange={(e) => {
-                  setStageId(e.target.value)
-                  // A status belongs to one stage, so the earlier pick no longer applies.
-                  setChoice('')
-                }}
-                className={SELECT_CLASSES}
-              >
-                <option value="" disabled>
-                  {stages.length ? 'Choose…' : 'No stages'}
-                </option>
-                {stages.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.lead_stage}
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <ChoiceField
+              label="Lead stage"
+              value={stageId}
+              options={[{ value: '', label: stages.length ? 'Choose…' : 'No stages' }, ...stages.map((s) => ({ value: s.id, label: s.lead_stage }))]}
+              onChange={(id) => {
+                setStageId(id)
+                // A status belongs to one stage, so the earlier pick no longer applies.
+                setChoice('')
+              }}
+            />
             {select(
               'Lead status',
               stageStatuses.map((s) => ({ id: s.id, name: s.lead_status })),

@@ -1,16 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Building2, Lock, MapPin } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { createBusiness, fetchMySubscription, SUBSCRIPTION_KEY, type NewBusiness } from '@/api/accountApi'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
 import { COUNTRY_CODES } from '@/data/countryCodes'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { SaveBar, Section, TeamHeader } from '@/features/team/teamParts'
-import { EMAIL_PATTERN, SELECT_CLASSES, errorText } from '@/features/team/teamUtils'
+import { SaveBar, Section } from '@/features/team/teamParts'
+import { EMAIL_PATTERN, errorText } from '@/features/team/teamUtils'
 import { ApiError } from '@/lib/apiClient'
 import { useAuthStore } from '@/store/useAuthStore'
+import { CountryField } from './CountryField'
 
 const BACK = '/admin/businesses'
 
@@ -31,19 +34,22 @@ interface Form {
 const EMPTY: Form = { name: '', category: '', phone: '', email: '', website: '', addressLine1: '', city: '', state: '', postalCode: '', country: '', description: '' }
 const WEBSITE_PATTERN = /^https?:\/\/\S+\.\S+$/i
 
-// The Business Admin service keeps the country as plain text, the country's name.
-const COUNTRIES = [...new Set(COUNTRY_CODES.map((c) => c.name))].sort((a, b) => a.localeCompare(b))
-
 /** Owner only: add a business to this account. */
 export function AddBusinessPage() {
   const isOwner = useAuthStore((s) => s.isOwner)
   return (
     <div className="flex h-full flex-col">
-      <TeamHeader title="Add a business" subtitle="A new business on your account." backTo={BACK} />
+      <PageHeader title="Add business" />
       {isOwner ? (
         <BusinessForm />
       ) : (
-        <p className="px-4 py-10 text-center text-[13px] text-[var(--text-muted)]">Only the business owner can add a business. Sign in with Business Admin to do it.</p>
+        <div className="mx-auto flex max-w-sm flex-col items-center gap-3 px-6 py-12 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+            <Lock size={24} aria-hidden />
+          </span>
+          <p className="text-[15px] font-semibold text-[var(--text-h)]">Only the business owner can add a business</p>
+          <p className="text-[13px] text-[var(--text-muted)]">Admin access isn’t enough. Log out, then sign in with Business Admin on the login screen.</p>
+        </div>
       )}
     </div>
   )
@@ -71,6 +77,12 @@ function BusinessForm() {
     website: form.website.trim() && !WEBSITE_PATTERN.test(form.website.trim()) ? 'Start with https://, for example https://example.com' : undefined,
   }
   const firstProblem = Object.values(problems).find(Boolean)
+
+  // Picking a country fills in the dial code, but never touches a phone already typed (as in the web app).
+  function pickCountry(country: string) {
+    const dial = COUNTRY_CODES.find((c) => c.name === country)?.code
+    setForm((f) => ({ ...f, country, phone: !f.phone.trim() && dial ? `+${dial} ` : f.phone }))
+  }
 
   function review(e: FormEvent) {
     e.preventDefault()
@@ -122,58 +134,49 @@ function BusinessForm() {
     <>
       <form onSubmit={review} noValidate autoComplete="off" className="flex min-h-0 flex-1 flex-col">
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
+          <div className="mx-auto w-full max-w-xl space-y-3 px-3 py-3 md:px-6">
             {typeof max === 'number' && (
               <p className="px-1 text-[12.5px] text-[var(--text-muted)]">
-                {businesses.length} of {max} businesses used on your plan.
+                {businesses.length} of {max} businesses used on your plan{subscription.data?.plan?.name ? ` (${subscription.data.plan.name})` : ''}.
               </p>
             )}
-            <Section title="Business" hint="Only the name is needed.">
+            <Section title="Business" hint="Only the name is needed." icon={<Building2 size={18} />}>
               <Field label="Business name *" error={showProblems ? problems.name : undefined}>
-                <Input value={form.name} onChange={set('name')} maxLength={200} className="h-11" />
+                <Input value={form.name} onChange={set('name')} maxLength={200} className="h-11 rounded-xl" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="Category">
-                  <Input value={form.category} onChange={set('category')} placeholder="e.g. Restaurant" className="h-11" />
+                  <Input value={form.category} onChange={set('category')} placeholder="e.g. Restaurant" className="h-11 rounded-xl" />
                 </Field>
                 <Field label="Phone">
-                  <Input type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} className="h-11" />
+                  <Input type="tel" inputMode="tel" value={form.phone} onChange={set('phone')} className="h-11 rounded-xl" />
                 </Field>
                 <Field label="Email" error={showProblems ? problems.email : undefined}>
-                  <Input type="email" inputMode="email" value={form.email} onChange={set('email')} className="h-11" />
+                  <Input type="email" inputMode="email" value={form.email} onChange={set('email')} className="h-11 rounded-xl" />
                 </Field>
                 <Field label="Website" error={showProblems ? problems.website : undefined}>
-                  <Input inputMode="url" value={form.website} onChange={set('website')} placeholder="https://" className="h-11" />
+                  <Input inputMode="url" value={form.website} onChange={set('website')} placeholder="https://" className="h-11 rounded-xl" />
                 </Field>
               </div>
               <Field label="Description">
-                <Textarea rows={3} value={form.description} onChange={set('description')} />
+                <Textarea rows={3} value={form.description} onChange={set('description')} className="rounded-xl" />
               </Field>
             </Section>
-            <Section title="Address" hint="Optional.">
+            <Section title="Address" hint="Optional." icon={<MapPin size={18} />}>
               <Field label="Address">
-                <Input value={form.addressLine1} onChange={set('addressLine1')} className="h-11" />
+                <Input value={form.addressLine1} onChange={set('addressLine1')} className="h-11 rounded-xl" />
               </Field>
               <div className="grid gap-4 sm:grid-cols-2">
                 <Field label="City">
-                  <Input value={form.city} onChange={set('city')} className="h-11" />
+                  <Input value={form.city} onChange={set('city')} className="h-11 rounded-xl" />
                 </Field>
                 <Field label="State">
-                  <Input value={form.state} onChange={set('state')} className="h-11" />
+                  <Input value={form.state} onChange={set('state')} className="h-11 rounded-xl" />
                 </Field>
                 <Field label="Postal code">
-                  <Input value={form.postalCode} onChange={set('postalCode')} className="h-11" />
+                  <Input value={form.postalCode} onChange={set('postalCode')} className="h-11 rounded-xl" />
                 </Field>
-                <Field label="Country">
-                  <select value={form.country} onChange={set('country')} className={SELECT_CLASSES}>
-                    <option value="">Pick a country</option>
-                    {COUNTRIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
+                <CountryField value={form.country} onChange={pickCountry} />
               </div>
             </Section>
           </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Clock, FileText, SlidersHorizontal } from 'lucide-react'
 import { createSchedule, deleteSchedule, fetchCalendarStatus, fetchSchedules, updateSchedule, type Schedule } from '@/api/availabilityApi'
 import { createLink, fetchHostChoices, fetchLinkDetails, updateLink, type HostChoice, type LinkDetails } from '@/api/linkEditorApi'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -11,9 +11,10 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { defaultTimezone, formatDuration } from '@/features/meetings/schedulingUi'
-import { chipClass } from '@/features/reports/reportStyles'
+import { Segmented } from '@/features/broadcast/create/Segmented'
 import { SaveBar, Section } from '@/features/team/teamParts'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { useAuthStore } from '@/store/useAuthStore'
 import { draftOf, draftProblem, inputOf, newDraft, type Range } from './availabilityForm'
 import { CUSTOM_PREFIX, DAYS_AHEAD_CHOICES, DURATION_CHOICES, draftOfLink, inputOfLink, linkProblem, toAddress, type LinkDraft, type LocationKind } from './linkForm'
@@ -21,6 +22,9 @@ import { LinkPeople } from './LinkPeople'
 import { WeeklyHours } from './WeeklyHours'
 
 const BACK = '/meetings/links'
+
+/** What was typed in a number box, as a whole number from 0 to `max`. */
+const wholeUpTo = (value: string, max: number) => Math.min(max, Math.max(0, Math.trunc(Number(value)) || 0))
 
 /** Admin: create or edit a booking link. */
 export function LinkEditorPage() {
@@ -99,6 +103,8 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
   const [scheduleId, setScheduleId] = useState(startHours.scheduleId)
   const [days, setDays] = useState<Record<number, Range[]>>(startHours.days)
   const [leaving, setLeaving] = useState(false)
+  // A length that is not in the list is typed by hand.
+  const [customLength, setCustomLength] = useState(() => !DURATION_CHOICES.includes(startDraft.duration))
 
   const set = (patch: Partial<LinkDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const timezone = isCustomNow && current ? current.timezone : defaultTimezone()
@@ -111,7 +117,8 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
       : Object.values(days).every((ranges) => ranges.length === 0)
         ? 'Set at least one day of custom hours.'
         : draftProblem(custom)
-  const problem = linkProblem(draft) ?? hoursProblem
+  const lengthProblem = draft.duration >= 5 && draft.duration <= 1440 ? null : 'Meeting length must be from 5 minutes to 24 hours.'
+  const problem = linkProblem(draft) ?? lengthProblem ?? hoursProblem
 
   const daysChanged = JSON.stringify(days) !== JSON.stringify(startHours.days)
   const dirty =
@@ -155,11 +162,12 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
     onError: (e) => show({ title: errorText(e), tone: 'error' }),
   })
 
-  const durations = [...new Set([...DURATION_CHOICES, draft.duration])].sort((a, b) => a - b)
   const daysAheadChoices = [...new Set([...DAYS_AHEAD_CHOICES, draft.daysAhead])].sort((a, b) => a - b)
   const slugShown = draft.slugTouched ? draft.slug : toAddress(draft.title)
   const addressChanged = Boolean(existing) && toAddress(draft.slug) !== (existing!.address_slug ?? existing!.slug)
   const noMeet = draft.locationKind === 'meet' && calendar.data && (!calendar.data.connected || calendar.data.needs_reconnect)
+
+  const leave = () => (dirty ? setLeaving(true) : navigate(BACK))
 
   const fixed = [
     ['Minimum notice', (existing?.min_notice_minutes ?? 30) === 0 ? 'None' : `${formatDuration(existing?.min_notice_minutes ?? 30)} before`],
@@ -173,73 +181,91 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
       <PageHeader
         title={existing ? 'Edit booking link' : 'New booking link'}
         subtitle={existing?.title}
-        action={
-          <Button size="sm" variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))}>
-            <ArrowLeft size={14} /> Back
-          </Button>
+        // Not the app's own Back: this one asks before throwing changes away.
+        leading={
+          <button type="button" onClick={leave} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]">
+            <ArrowLeft size={17} />
+          </button>
         }
       />
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-4 md:px-6">
-          <Section title="Basics" hint="What people book.">
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 md:px-6">
+          <Section title="Basics" hint="What people book." icon={<FileText size={19} />}>
             <Field label="Name *">
-              <Input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} placeholder="e.g. Product demo" className="h-11" />
+              <Input value={draft.title} onChange={(e) => set({ title: e.target.value })} maxLength={120} placeholder="e.g. Product demo" className="h-11 rounded-xl" />
             </Field>
             <Field label="Web address *" hint={addressChanged ? 'The old address keeps working too.' : 'Lowercase letters, numbers and dashes.'}>
-              <Input value={slugShown} onChange={(e) => set({ slug: e.target.value, slugTouched: true })} maxLength={60} autoCapitalize="none" className="h-11" />
+              <Input value={slugShown} onChange={(e) => set({ slug: e.target.value, slugTouched: true })} maxLength={60} autoCapitalize="none" className="h-11 rounded-xl" />
             </Field>
             {draft.slugTouched && draft.slug !== toAddress(draft.slug) && <p className="text-[12px] text-[var(--text-muted)]">Will be saved as “{toAddress(draft.slug)}”.</p>}
             <Field label="Description">
-              <Textarea rows={3} value={draft.description} onChange={(e) => set({ description: e.target.value })} maxLength={3000} placeholder="What the meeting is about" />
+              <Textarea rows={3} value={draft.description} onChange={(e) => set({ description: e.target.value })} maxLength={3000} placeholder="What the meeting is about" className="rounded-xl" />
             </Field>
-            <div className="space-y-1.5">
-              <p className="text-[13px] font-medium text-[var(--text-h)]">Meeting length *</p>
-              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Meeting length">
-                {durations.map((d) => (
-                  <button key={d} type="button" aria-pressed={draft.duration === d} onClick={() => set({ duration: d })} className={chipClass(draft.duration === d)}>
-                    {formatDuration(d)}
-                  </button>
-                ))}
+            <ChoiceField
+              label="Meeting length *"
+              value={customLength ? 'custom' : String(draft.duration)}
+              onChange={(value) => {
+                setCustomLength(value === 'custom')
+                if (value !== 'custom') set({ duration: Number(value) })
+              }}
+              options={[...DURATION_CHOICES.map((d) => ({ value: String(d), label: formatDuration(d) })), { value: 'custom', label: 'Custom' }]}
+            />
+            {customLength && (
+              <div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label="Hours">
+                    <Input type="number" inputMode="numeric" min={0} max={24} value={Math.floor(draft.duration / 60) || ''} onChange={(e) => set({ duration: wholeUpTo(e.target.value, 24) * 60 + (draft.duration % 60) })} placeholder="0" className="h-11 rounded-xl" />
+                  </Field>
+                  <Field label="Minutes">
+                    <Input type="number" inputMode="numeric" min={0} max={59} value={draft.duration % 60 || ''} onChange={(e) => set({ duration: Math.floor(draft.duration / 60) * 60 + wholeUpTo(e.target.value, 59) })} placeholder="0" className="h-11 rounded-xl" />
+                  </Field>
+                </div>
+                <p className="mt-1 text-[12px] text-[var(--text-muted)]">
+                  {lengthProblem ?? `Every meeting will be ${formatDuration(draft.duration)}.`}
+                </p>
               </div>
-            </div>
-            <Field label="How you meet *">
-              <select value={draft.locationKind} onChange={(e) => set({ locationKind: e.target.value as LocationKind, locationValue: '' })} className={`${SELECT_CLASSES} h-11 w-full`}>
-                <option value="meet">Google Meet (new link for every booking)</option>
-                <option value="link">My own meeting link (Meet, Zoom…)</option>
-                <option value="phone">Phone call</option>
-                <option value="in_person">In person</option>
-              </select>
-            </Field>
-            {noMeet && <p className="rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">Google Calendar isn't connected, so bookings won't get a Meet link. Connect it in Admin → Integrations.</p>}
+            )}
+            <ChoiceField
+              label="How you meet *"
+              value={draft.locationKind}
+              onChange={(value) => set({ locationKind: value as LocationKind, locationValue: '' })}
+              options={[
+                { value: 'meet', label: 'Google Meet (new link for every booking)' },
+                { value: 'link', label: 'My own meeting link (Meet, Zoom…)' },
+                { value: 'phone', label: 'Phone call' },
+                { value: 'in_person', label: 'In person' },
+              ]}
+            />
+            {noMeet && <p className="rounded-xl bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">Google Calendar isn't connected, so bookings won't get a Meet link. Connect it in Admin → Integrations.</p>}
             {draft.locationKind !== 'meet' && (
               <Field label={draft.locationKind === 'link' ? 'Meeting link *' : draft.locationKind === 'phone' ? 'Phone number' : 'Address'} hint={draft.locationKind === 'link' ? 'Every booking uses this same link.' : undefined}>
-                <Input value={draft.locationValue} onChange={(e) => set({ locationValue: e.target.value })} maxLength={500} placeholder={draft.locationKind === 'link' ? 'https://…' : ''} className="h-11" />
+                <Input value={draft.locationValue} onChange={(e) => set({ locationValue: e.target.value })} maxLength={500} placeholder={draft.locationKind === 'link' ? 'https://…' : ''} className="h-11 rounded-xl" />
               </Field>
             )}
           </Section>
 
           <LinkPeople draft={draft} existing={existing} hosts={hosts} onChange={set} />
 
-          <Section title="Hours" hint="When people can book.">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which hours">
-              <button type="button" aria-pressed={mode === 'saved'} onClick={() => setMode('saved')} className={chipClass(mode === 'saved')}>
-                Saved availability
-              </button>
-              <button type="button" aria-pressed={mode === 'custom'} onClick={() => setMode('custom')} className={chipClass(mode === 'custom')}>
-                Custom for this link
-              </button>
-            </div>
+          <Section title="Hours" hint="When people can book." icon={<Clock size={19} />}>
+            <Segmented
+              label="Which hours"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'saved', label: 'Saved availability' },
+                { value: 'custom', label: 'Custom for this link' },
+              ]}
+            />
             {mode === 'saved' ? (
               <>
-                <select value={scheduleId} onChange={(e) => setScheduleId(e.target.value)} aria-label="Saved availability" className={`${SELECT_CLASSES} h-11 w-full`}>
-                  {savedChoices.length === 0 && <option value="">No saved availability yet</option>}
-                  {savedChoices.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.timezone})
-                    </option>
-                  ))}
-                </select>
-                <button type="button" onClick={() => (dirty ? setLeaving(true) : navigate('/admin/scheduling'))} className="text-[12.5px] font-medium text-[var(--accent-strong)]">
+                <ChoiceField
+                  label="Saved availability"
+                  value={scheduleId}
+                  onChange={setScheduleId}
+                  disabled={savedChoices.length === 0}
+                  options={savedChoices.length === 0 ? [{ value: '', label: 'No saved availability yet' }] : savedChoices.map((s) => ({ value: s.id, label: `${s.name} (${s.timezone})` }))}
+                />
+                <button type="button" onClick={() => (dirty ? setLeaving(true) : navigate('/admin/scheduling'))} className="h-10 w-full rounded-full bg-[var(--accent-bg)] text-[13px] font-semibold text-[var(--accent-strong)]">
                   Manage availability
                 </button>
               </>
@@ -249,37 +275,39 @@ function LinkForm({ existing, links, schedules, hosts }: LinkFormProps) {
                 <WeeklyHours value={days} onChange={setDays} />
               </>
             )}
-            <Field label="People can book up to">
-              <select value={draft.daysAhead} onChange={(e) => set({ daysAhead: Number(e.target.value) })} className={`${SELECT_CLASSES} h-11 w-full`}>
-                {daysAheadChoices.map((d) => (
-                  <option key={d} value={d}>
-                    {d} days ahead
-                  </option>
-                ))}
-              </select>
-            </Field>
+            <ChoiceField
+              label="People can book up to"
+              value={String(draft.daysAhead)}
+              onChange={(value) => set({ daysAhead: Number(value) })}
+              options={daysAheadChoices.map((d) => ({ value: String(d), label: `${d} days ahead` }))}
+            />
           </Section>
 
-          <Section title="Options" hint="The four limits are fixed, as in the admin web app.">
-            <dl className="grid grid-cols-2 gap-3">
+          <Section title="Options" hint="The four limits are fixed, as in the admin web app." icon={<SlidersHorizontal size={19} />}>
+            <dl className="grid grid-cols-2 gap-2">
               {fixed.map(([label, value]) => (
-                <div key={label}>
+                <div key={label} className="rounded-xl bg-[var(--surface-hover)] px-3 py-2">
                   <dt className="text-[12px] text-[var(--text-muted)]">{label}</dt>
                   <dd className="text-[13.5px] font-medium text-[var(--text-h)]">{value}</dd>
                 </div>
               ))}
             </dl>
             <Field label="Event name" hint="Use {{INVITEE_NAME}} and {{HOST_NAME}}.">
-              <Input value={draft.eventName} onChange={(e) => set({ eventName: e.target.value })} maxLength={200} className="h-11" />
+              <Input value={draft.eventName} onChange={(e) => set({ eventName: e.target.value })} maxLength={200} className="h-11 rounded-xl" />
             </Field>
           </Section>
         </div>
       </div>
 
       <SaveBar note={problem && dirty ? <span className="text-[var(--error)]">{problem}</span> : dirty ? 'You have unsaved changes.' : existing ? 'Everything is saved.' : 'Fill in the link.'}>
-        <Button onClick={() => save.mutate()} disabled={Boolean(problem) || (Boolean(existing) && !dirty) || save.isPending}>
-          {save.isPending ? 'Saving…' : existing ? 'Save link' : 'Create link'}
-        </Button>
+        <div className="flex w-full gap-2">
+          <Button variant="secondary" onClick={leave} className="h-11 justify-center rounded-full px-5">
+            Cancel
+          </Button>
+          <Button onClick={() => save.mutate()} disabled={Boolean(problem) || (Boolean(existing) && !dirty) || save.isPending} className="h-11 flex-1 justify-center rounded-full">
+            {save.isPending ? 'Saving…' : existing ? 'Save link' : 'Create link'}
+          </Button>
+        </div>
       </SaveBar>
 
       {leaving && (

@@ -74,13 +74,31 @@ export function AppShell() {
   const onTeamPerformance = pathname === '/admin/performance'
   const onStaffReport = /^\/admin\/performance\/[^/]+$/.test(pathname)
   const onStaffList = pathname === '/admin/staff'
+  const onAccount = pathname === '/admin/account'
+  const onBusinesses = pathname === '/admin/businesses'
+  const onAddBusiness = pathname === '/admin/businesses/new'
   const onLeadStatus = pathname === '/admin/lead-status'
   const onLabels = pathname === '/admin/labels'
+  const onGroups = pathname === '/admin/groups'
+  const onManageFlags = pathname === '/admin/flags'
+  const onTrash = pathname === '/admin/trash'
+  const onCollect = pathname === '/admin/collect'
+  const onTicketSetup = pathname === '/admin/ticket-setup'
+  const onProjects = pathname === '/admin/projects'
+  // One project: its own name is the title, which the page supplies.
+  const onProject = /^\/admin\/projects\/[^/]+$/.test(pathname)
   const onProducts = pathname === '/admin/products'
+  const onSequences = pathname === '/admin/sequences'
+  const onSequenceReport = /^\/admin\/sequences\/(?!new$)[^/]+$/.test(pathname)
+  const onTemplates = pathname === '/admin/templates'
+  const onBots = pathname === '/admin/bots'
+  const onAiModels = pathname === '/admin/ai'
+  const onEmailSetup = pathname === '/admin/email'
+  const onWhatsApp = pathname === '/admin/whatsapp'
   const onBookingLinks = pathname === '/meetings/links'
   const onBroadcasts = pathname === '/admin/broadcasts'
-  const backTo = onAddExisting ? `${pathname.slice(0, -'/add-existing'.length)}/leads` : onPipelineCalls ? `${pathname.slice(0, -'/call-logs'.length)}/leads` : onPipelineSettings ? '/campaigns' : onNewTicket ? '/tickets' : onProjectNotes ? '/tasks/board' : onTask ? '/tasks' : onNewFollowup ? '/followups' : onBroadcasts ? '/admin' : onBookingLinks ? '/meetings' : onProducts ? '/admin' : onLabels ? '/admin' : onLeadStatus ? '/admin' : onStaffList ? '/admin' : onStaffReport ? '/admin/performance' + window.location.search.replace('tab=achievements', 'view=salary') : onTeamPerformance ? '/admin' : meetingTask ? pathname.replace(/\/[^/]+$/, '') : onOverview ? '/admin' : onContact ? '/contacts' : onPipeline ? '/campaigns' : onNewMeeting ? ((routeState as { back?: string } | null)?.back ?? '/meetings') : onMeeting ? '/meetings' : onDeal || onNewDeal ? '/deals' : onNewPayment || onPayment || onPending ? '/payments' : onPerformance || onSales ? '/campaigns' : onPipelineForm ? (pathname === '/campaigns/new' ? '/campaigns' : pathname.replace(/edit$/, 'settings')) : onUpload ? pathname.replace(/upload$/, 'leads') : onTicket ? '/tickets' : null
-  const pageTitle = onAddExisting ? 'Add existing leads' : onPipelineCalls ? 'Call logs' : onPipelineSettings ? 'Pipeline settings' : onNewTicket ? 'New ticket' : onProjectNotes ? 'Project notes' : onTask ? 'Task details' : onNewFollowup ? 'New follow-up' : onBroadcasts ? 'Broadcasts' : onProducts ? 'Products' : onLabels ? 'Labels' : onLeadStatus ? 'Lead Status' : onStaffList ? 'Staff' : onTeamPerformance ? 'Team Performance' : meetingTask ? { edit: 'Edit meeting', complete: 'Complete meeting', reschedule: 'Reschedule meeting', transfer: 'Transfer meeting' }[meetingTask] : onOverview ? 'Business Overview' : onContact ? 'Contact details' : onNewMeeting ? 'New meeting' : onMeeting ? 'Meeting details' : onDeal ? 'Deal details' : onNewDeal ? 'New deal' : onNewPayment ? 'Log payment' : onPayment ? 'Payment details' : onPending ? 'Pending payment' : onPerformance ? 'Campaign Performance' : onSales ? 'Sales Dashboard' : onUpload ? 'Bulk upload' : onTicket ? 'Ticket details' : onPipelineForm ? (pathname === '/campaigns/new' ? 'New pipeline' : 'Edit pipeline') : pathname === '/home' ? 'Dashboard' : pathname === '/menu' ? 'Menu' : pathname === '/inbox' ? 'Inbox' : pathname === '/contacts/new' ? 'New contact' : pathname === '/campaigns' ? (isAdmin ? 'Pipelines' : 'My Pipelines') : null
+  const backTo = onAiModels ? '/admin' : onEmailSetup ? '/admin' : onWhatsApp ? '/admin' : onBots ? '/admin' : onSequenceReport ? '/admin/sequences' : onSequences ? '/admin' : onTemplates ? '/admin' : onProjects ? '/admin' : onProject ? '/admin/projects' : onTicketSetup ? '/admin' : onCollect ? '/admin' : onTrash ? '/admin' : onManageFlags ? '/admin' : onGroups ? '/admin' : onBusinesses ? '/admin' : onAddBusiness ? '/admin/businesses' : onAccount ? '/admin' : onAddExisting ? `${pathname.slice(0, -'/add-existing'.length)}/leads` : onPipelineCalls ? `${pathname.slice(0, -'/call-logs'.length)}/leads` : onPipelineSettings ? '/campaigns' : onNewTicket ? '/tickets' : onProjectNotes ? '/tasks/board' : onTask ? '/tasks' : onNewFollowup ? '/followups' : onBroadcasts ? '/admin' : onBookingLinks ? '/meetings' : onProducts ? '/admin' : onLabels ? '/admin' : onLeadStatus ? '/admin' : onStaffList ? '/admin' : onStaffReport ? '/admin/performance' + window.location.search.replace('tab=achievements', 'view=salary') : onTeamPerformance ? '/admin' : meetingTask ? pathname.replace(/\/[^/]+$/, '') : onOverview ? '/admin' : onContact ? '/contacts' : onPipeline ? '/campaigns' : onNewMeeting ? ((routeState as { back?: string } | null)?.back ?? '/meetings') : onMeeting ? '/meetings' : onDeal || onNewDeal ? '/deals' : onNewPayment || onPayment || onPending ? '/payments' : onPerformance || onSales ? '/campaigns' : onPipelineForm ? (pathname === '/campaigns/new' ? '/campaigns' : pathname.replace(/edit$/, 'settings')) : onUpload ? pathname.replace(/upload$/, 'leads') : onTicket ? '/tickets' : null
+  const pageTitle = onAiModels ? 'AI models' : onEmailSetup ? 'Email (ZeptoMail)' : onWhatsApp ? 'WhatsApp connection' : onBots ? 'Bot Activity' : onSequenceReport ? 'Sequence report' : onSequences ? 'Sequences' : onTemplates ? 'Templates' : onProjects ? 'Projects' : onTicketSetup ? 'Ticket Setup' : onCollect ? 'Collect Payments' : onTrash ? 'Trash' : onManageFlags ? 'Manage flags' : onGroups ? 'Groups' : onBusinesses ? 'Businesses' : onAddBusiness ? 'Add business' : onAccount ? 'My Account' : onAddExisting ? 'Add existing leads' : onPipelineCalls ? 'Call logs' : onPipelineSettings ? 'Pipeline settings' : onNewTicket ? 'New ticket' : onProjectNotes ? 'Project notes' : onTask ? 'Task details' : onNewFollowup ? 'New follow-up' : onBroadcasts ? 'Broadcasts' : onProducts ? 'Products' : onLabels ? 'Labels' : onLeadStatus ? 'Lead Status' : onStaffList ? 'Staff' : onTeamPerformance ? 'Team Performance' : meetingTask ? { edit: 'Edit meeting', complete: 'Complete meeting', reschedule: 'Reschedule meeting', transfer: 'Transfer meeting' }[meetingTask] : onOverview ? 'Business Overview' : onContact ? 'Contact details' : onNewMeeting ? 'New meeting' : onMeeting ? 'Meeting details' : onDeal ? 'Deal details' : onNewDeal ? 'New deal' : onNewPayment ? 'Log payment' : onPayment ? 'Payment details' : onPending ? 'Pending payment' : onPerformance ? 'Campaign Performance' : onSales ? 'Sales Dashboard' : onUpload ? 'Bulk upload' : onTicket ? 'Ticket details' : onPipelineForm ? (pathname === '/campaigns/new' ? 'New pipeline' : 'Edit pipeline') : pathname === '/home' ? 'Dashboard' : pathname === '/menu' ? 'Menu' : pathname === '/inbox' ? 'Inbox' : pathname === '/contacts/new' ? 'New contact' : pathname === '/campaigns' ? (isAdmin ? 'Pipelines' : 'My Pipelines') : null
   const permissions = useAuthStore((s) => s.permissions)
   const navItems = NAV_ITEMS.filter((item) => isAdmin || (!item.adminOnly && (!item.feature || grantsAny(permissions, item.feature))))
   // The owner's business name, with a switcher when there is more than one. Staff see neither.
@@ -94,7 +112,8 @@ export function AppShell() {
   const theme = useThemeStore((s) => s.theme)
   const toggleTheme = useThemeStore((s) => s.toggleTheme)
   const userName = user?.name ?? 'Executive'
-  const roleLabel = isAdmin ? 'Admin' : user?.role?.trim() || 'Staff'
+  // The job comes first: a manager who was also given admin access is still shown as a manager.
+  const roleLabel = user?.role?.trim() || (isAdmin ? 'Admin' : 'Staff')
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)

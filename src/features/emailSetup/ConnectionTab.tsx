@@ -7,7 +7,8 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
 import { PasswordInput, Section } from '@/features/team/teamParts'
-import { SELECT_CLASSES, errorText } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { changeSummary, connectionPayload, connectionProblem, formFromConnection, type ConnectionForm } from './emailSetupUi'
 
 /** A secret that is never shown back. Only what is typed or pasted counts: a value the browser filled in by itself is not sent. */
@@ -76,7 +77,7 @@ export function ConnectionTab({ connection }: { connection: EmailConnection }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3 [&_input]:!rounded-2xl">
       <Section title="Sending account" hint="Emails to leads go out from this address, through your own ZeptoMail account.">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="From email *" hint="Must be on a domain verified in ZeptoMail." error={showProblems && problem?.includes('From email') ? problem : undefined}>
@@ -86,15 +87,7 @@ export function ConnectionTab({ connection }: { connection: EmailConnection }) {
             <Input value={form.fromName} onChange={(e) => set({ fromName: e.target.value })} placeholder="Your company" className="h-11" />
           </Field>
         </div>
-        <Field label="Region">
-          <select value={form.region} onChange={(e) => set({ region: e.target.value as ZeptomailRegion })} className={SELECT_CLASSES}>
-            {ZEPTOMAIL_REGIONS.map((r) => (
-              <option key={r} value={r}>
-                zeptomail.{r}
-              </option>
-            ))}
-          </select>
-        </Field>
+        <ChoiceField label="Region" value={form.region} options={ZEPTOMAIL_REGIONS.map((r) => ({ value: r, label: `zeptomail.${r}` }))} onChange={(v) => set({ region: v as ZeptomailRegion })} />
         <Field
           label={configured ? 'Send Mail token' : 'Send Mail token *'}
           hint={configured ? 'Saved. Leave empty to keep it, or type a new one to replace it.' : 'In ZeptoMail: Mail Agent → Setup Info → API → API key.'}
@@ -126,16 +119,18 @@ export function ConnectionTab({ connection }: { connection: EmailConnection }) {
         )}
       </Section>
 
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        {showProblems && problem && <p className="mr-auto text-[12.5px] text-[var(--error)]">{problem}</p>}
-        {configured && (
-          <Button variant="outline" onClick={() => setDisconnecting(true)} disabled={busy}>
-            Disconnect
+      <div className="space-y-2">
+        {showProblems && problem && <p className="text-center text-[12.5px] text-[var(--error)]">{problem}</p>}
+        <div className="flex gap-2">
+          {configured && (
+            <Button variant="outline" className="h-12 flex-1 justify-center rounded-full" onClick={() => setDisconnecting(true)} disabled={busy}>
+              Disconnect
+            </Button>
+          )}
+          <Button className="h-12 flex-[2] justify-center rounded-full" onClick={review} disabled={busy}>
+            {busy ? 'Saving…' : configured ? 'Review and save' : 'Connect'}
           </Button>
-        )}
-        <Button onClick={review} disabled={busy}>
-          {busy ? 'Saving…' : configured ? 'Review and save' : 'Connect'}
-        </Button>
+        </div>
       </div>
 
       {confirming && (

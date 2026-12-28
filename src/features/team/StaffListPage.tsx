@@ -149,7 +149,7 @@ export function StaffListPage() {
 
                   <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border)] pt-2">
                     {member.user_role_type_name && <Badge tone="info">{member.user_role_type_name}</Badge>}
-                    {member.is_owner ? <Badge tone="accent">Owner</Badge> : member.is_admin && <Badge tone="accent">Admin</Badge>}
+                    {member.is_owner ? <Badge tone="accent">Owner</Badge> : member.is_admin && <Badge tone="neutral">{member.user_role_type_name ? 'Admin access' : 'Admin'}</Badge>}
                     {state !== 'inactive' && member.receives_leads === false && (
                       <Badge tone="error">
                         <Ban size={11} aria-hidden /> Leads off

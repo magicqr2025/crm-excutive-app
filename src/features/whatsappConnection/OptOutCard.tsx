@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellOff, X } from 'lucide-react'
 import { fetchOptOutSettings, OPT_OUT_KEY, saveOptOutSettings, type OptOutSettings } from '@/api/whatsappConnectionApi'
 import { Button } from '@/components/ui/Button'
+import { Segmented } from '@/features/broadcast/create/Segmented'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -40,6 +41,7 @@ function OptOutForm({ saved }: { saved: OptOutSettings }) {
   const [startInput, setStartInput] = useState('')
   const [confirming, setConfirming] = useState<string[] | null>(null)
   const [busy, setBusy] = useState(false)
+  const [tab, setTab] = useState<'stop' | 'start'>('stop')
   const set = (patch: Partial<OptOutDraft>) => setDraft((d) => ({ ...d, ...patch }))
 
   const problem = draftProblem(draft)
@@ -87,7 +89,7 @@ function OptOutForm({ saved }: { saved: OptOutSettings }) {
       {list.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {list.map((w) => (
-            <span key={w} className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-hover)] py-1 pl-3 pr-1.5 text-[12.5px] text-[var(--text-h)]">
+            <span key={w} className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-bg)] py-1 pl-3 pr-1.5 text-[12.5px] font-semibold text-[var(--accent-strong)]">
               {w}
               <button type="button" aria-label={`Remove ${w}`} onClick={() => removeWord(kind, w)} className="rounded-full p-1 hover:bg-[var(--border)]">
                 <X size={12} />
@@ -108,9 +110,9 @@ function OptOutForm({ saved }: { saved: OptOutSettings }) {
           maxLength={WORD_MAX}
           placeholder="Type a word"
           autoCapitalize="off"
-          className="h-11"
+          className="h-11 !rounded-full px-4"
         />
-        <Button type="button" variant="secondary" className="h-11 shrink-0" onClick={() => addWord(kind)}>
+        <Button type="button" variant="secondary" className="h-11 shrink-0 !rounded-full px-5" onClick={() => addWord(kind)}>
           Add
         </Button>
       </div>
@@ -118,60 +120,76 @@ function OptOutForm({ saved }: { saved: OptOutSettings }) {
   )
 
   return (
-    <section className="rounded-2xl bg-[var(--surface)] ring-1 ring-[var(--border)]">
-      <div className="flex items-start gap-3 border-b border-[var(--border)] px-4 py-3">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-          <BellOff size={17} aria-hidden />
-        </span>
-        <div className="min-w-0">
-          <h2 className="text-[15px] font-semibold text-[var(--text-h)]">Reply STOP to unsubscribe</h2>
-          <p className="text-[12px] text-[var(--text-muted)]">Lets customers opt out of your WhatsApp messages.</p>
+    <section className="space-y-3">
+      <div className="rounded-3xl bg-[var(--surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+        <div className="flex items-center gap-3 px-4 pt-3.5">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+            <BellOff size={18} aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[15px] font-semibold text-[var(--text-h)]">Reply STOP to unsubscribe</h2>
+            <p className="text-[12px] text-[var(--text-muted)]">Lets customers opt out of your WhatsApp messages.</p>
+          </div>
         </div>
+        <ToggleRow title="Unsubscribe by replying" text={draft.enabled ? 'On.' : 'Off. Stop and start words are normal messages.'} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
+        {!draft.enabled && saved.enabled === false && <p className="px-4 pb-3 text-[12px] text-[var(--text-muted)]">Contacts who already unsubscribed stay unsubscribed.</p>}
+        <details className="border-t border-[var(--border)] px-4 py-2.5 text-[12.5px] text-[var(--text-muted)]">
+          <summary className="cursor-pointer font-semibold text-[var(--accent-strong)]">How it works</summary>
+          <p className="mt-1.5">
+            When a customer replies with one of the stop words below (the whole message), they are unsubscribed: broadcasts, sequences, bot automations, workflows and the AI agent stop messaging them. Staff can still reply by hand from the inbox. A start word subscribes them again.
+          </p>
+        </details>
       </div>
-      <div className="space-y-4 p-4">
-        <p className="text-[12.5px] text-[var(--text-muted)]">
-          When a customer replies with one of the stop words below (the whole message), they are unsubscribed: broadcasts, sequences, bot automations, workflows and the AI agent stop messaging them. Staff can still reply by hand from the inbox. A start word subscribes them again.
-        </p>
-        <div className="rounded-xl ring-1 ring-[var(--border)]">
-          <ToggleRow title="Unsubscribe by replying" text={draft.enabled ? 'On.' : 'Off. Stop and start words are normal messages.'} checked={draft.enabled} onChange={(enabled) => set({ enabled })} />
-        </div>
-        {!draft.enabled && saved.enabled === false && <p className="text-[12px] text-[var(--text-muted)]">Contacts who already unsubscribed stay unsubscribed.</p>}
 
-        <Field label="Stop words" hint="Capitals don't matter. “Stop!” counts, “please stop calling” doesn't.">
-          {words('stop', draft.stopWords, stopInput, setStopInput)}
-        </Field>
-        <Field label="Message sent after they unsubscribe">
-          <Textarea rows={3} value={draft.outMessage} onChange={(e) => set({ outMessage: e.target.value })} />
-          <div className="mt-1 flex justify-between text-[11.5px] text-[var(--text-muted)]">
-            <button type="button" className="underline" onClick={() => set({ outMessage: saved.default_opt_out_message })}>
-              Use the default text
-            </button>
-            <span className={draft.outMessage.length > MESSAGE_MAX ? 'text-[var(--error)]' : ''}>
-              {draft.outMessage.length}/{MESSAGE_MAX}
-            </span>
-          </div>
-        </Field>
-        <Field label="Start words" hint="Only works for someone who unsubscribed.">
-          {words('start', draft.startWords, startInput, setStartInput)}
-        </Field>
-        <Field label="Message sent after they subscribe again">
-          <Textarea rows={2} value={draft.inMessage} onChange={(e) => set({ inMessage: e.target.value })} />
-          <div className="mt-1 flex justify-between text-[11.5px] text-[var(--text-muted)]">
-            <button type="button" className="underline" onClick={() => set({ inMessage: saved.default_opt_in_message })}>
-              Use the default text
-            </button>
-            <span className={draft.inMessage.length > MESSAGE_MAX ? 'text-[var(--error)]' : ''}>
-              {draft.inMessage.length}/{MESSAGE_MAX}
-            </span>
-          </div>
-        </Field>
-
-        <div className="flex flex-wrap items-center justify-end gap-3">
-          <p className="mr-auto text-[12.5px] text-[var(--error)]">{problem}</p>
-          <Button onClick={review} disabled={busy || Boolean(problem) || changes.length === 0}>
-            {busy ? 'Saving…' : 'Review and save'}
-          </Button>
-        </div>
+      <div className="space-y-4 rounded-3xl bg-[var(--surface)] p-3.5 shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+        <Segmented
+          label="Which words"
+          value={tab}
+          options={[
+            { value: 'stop', label: 'Stop words' },
+            { value: 'start', label: 'Start words' },
+          ]}
+          onChange={setTab}
+        />
+        {tab === 'stop' ? (
+          <>
+            <Field label="Stop words" hint="Capitals don't matter. “Stop!” counts, “please stop calling” doesn't.">
+              {words('stop', draft.stopWords, stopInput, setStopInput)}
+            </Field>
+            <Field label="Message sent after they unsubscribe">
+              <Textarea rows={4} className="!rounded-2xl" value={draft.outMessage} onChange={(e) => set({ outMessage: e.target.value })} />
+              <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-[var(--text-muted)]">
+                <button type="button" className="rounded-full bg-[var(--accent-bg)] px-3 py-1 font-semibold text-[var(--accent-strong)]" onClick={() => set({ outMessage: saved.default_opt_out_message })}>
+                  Use the default text
+                </button>
+                <span className={draft.outMessage.length > MESSAGE_MAX ? 'text-[var(--error)]' : ''}>
+                  {draft.outMessage.length}/{MESSAGE_MAX}
+                </span>
+              </div>
+            </Field>
+          </>
+        ) : (
+          <>
+            <Field label="Start words" hint="Only works for someone who unsubscribed.">
+              {words('start', draft.startWords, startInput, setStartInput)}
+            </Field>
+            <Field label="Message sent after they subscribe again">
+              <Textarea rows={4} className="!rounded-2xl" value={draft.inMessage} onChange={(e) => set({ inMessage: e.target.value })} />
+              <div className="mt-1.5 flex items-center justify-between text-[11.5px] text-[var(--text-muted)]">
+                <button type="button" className="rounded-full bg-[var(--accent-bg)] px-3 py-1 font-semibold text-[var(--accent-strong)]" onClick={() => set({ inMessage: saved.default_opt_in_message })}>
+                  Use the default text
+                </button>
+                <span className={draft.inMessage.length > MESSAGE_MAX ? 'text-[var(--error)]' : ''}>
+                  {draft.inMessage.length}/{MESSAGE_MAX}
+                </span>
+              </div>
+            </Field>
+          </>
+        )}
+        {problem && <p className="text-[12.5px] text-[var(--error)]">{problem}</p>}
+        <Button className="h-12 w-full justify-center rounded-full" onClick={review} disabled={busy || Boolean(problem) || changes.length === 0}>
+          {busy ? 'Saving…' : 'Review and save'}
+        </Button>
       </div>
 
       {confirming && (

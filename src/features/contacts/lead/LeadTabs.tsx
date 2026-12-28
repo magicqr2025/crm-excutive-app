@@ -264,7 +264,7 @@ export function DealsTab({ deals, loading, onAdd, onEdit, onPay }: { deals: CrmD
       ) : deals.length === 0 ? (
         <Empty icon={Handshake} text="No deals yet. Add one when the client is ready to buy." />
       ) : (
-        <ul className="grid gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {deals.map((deal) => (
             <li key={deal.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3.5">
               <div className="flex items-start justify-between gap-2">

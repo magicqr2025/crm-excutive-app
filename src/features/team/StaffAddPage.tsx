@@ -127,17 +127,16 @@ function AddForm({ onCreated }: { onCreated: (created: Created) => void }) {
 
           <Section title="Access" hint="What this person can see and do." icon={<ShieldCheck size={18} />}>
             <AccessChoice isAdmin={isAdmin} onChange={setIsAdmin} />
-            {(!isAdmin || (triedSave && !roleId)) && (
-              <div>
-                <ChoiceField
-                  label="Role *"
-                  value={roleId}
-                  options={roles.length === 0 ? [{ value: '', label: loadingRoles ? 'Loading roles…' : 'No roles available' }] : roles.map((r) => ({ value: r.id, label: r.role }))}
-                  onChange={setPickedRoleId}
-                />
-                {shown('role') && <p className="mt-1 text-[12px] text-[var(--error)]">{shown('role')}</p>}
-              </div>
-            )}
+            <div>
+              <ChoiceField
+                label="Role *"
+                value={roleId}
+                options={roles.length === 0 ? [{ value: '', label: loadingRoles ? 'Loading roles…' : 'No roles available' }] : roles.map((r) => ({ value: r.id, label: r.role }))}
+                onChange={setPickedRoleId}
+              />
+              {shown('role') && <p className="mt-1 text-[12px] text-[var(--error)]">{shown('role')}</p>}
+              {isAdmin && <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">Their job stays this role. Admin access gives them full access on top.</p>}
+            </div>
           </Section>
         </div>
       </div>

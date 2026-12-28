@@ -1,23 +1,27 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Sparkles } from 'lucide-react'
+import { Bot, PhoneCall, UserRound } from 'lucide-react'
 import { AI_CONNECTION_KEY, fetchAiConnection, type AiConnection } from '@/api/aiSettingsApi'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
-import { Section, TeamHeader } from '@/features/team/teamParts'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Section } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
 import { useAuthStore } from '@/store/useAuthStore'
 import { FEATURE_LABELS, usagePercent } from './aiUi'
-import { ConnectionForm } from './ConnectionForm'
+import { ConnectionForm, type AiTab } from './ConnectionForm'
 
 /** Admin: connect your own AI model. AI features use your key, and you pay the provider directly. */
 export function AiSettingsPage() {
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const status = useQuery({ queryKey: AI_CONNECTION_KEY, queryFn: fetchAiConnection })
   const data = status.data
+  // Kept here, because the form starts again after a save.
+  const [tab, setTab] = useState<AiTab>('connect')
 
   return (
     <div className="flex h-full flex-col">
-      <TeamHeader title="AI models" subtitle="Your own AI key. You pay the provider directly." backTo="/admin" />
+      <PageHeader title="AI models" />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-4 md:px-6">
           {status.isLoading ? (
@@ -34,9 +38,13 @@ export function AiSettingsPage() {
           ) : data ? (
             <>
               {/* Keyed by the business and what is saved, so the form starts from the saved values. */}
-              <ConnectionForm key={JSON.stringify([businessId, data.configured, data.provider, data.model, data.monthly_token_limit, data.feature_models])} status={data} />
-              {data.configured && data.usage && <UsageSection status={data} />}
-              <WhatUsesAi configured={data.configured} />
+              <ConnectionForm key={JSON.stringify([businessId, data.configured, data.provider, data.model, data.monthly_token_limit, data.feature_models])} status={data} tab={tab} onTab={setTab} />
+              {tab === 'usage' && (
+                <>
+                  {data.configured && data.usage && <UsageSection status={data} />}
+                  <WhatUsesAi configured={data.configured} />
+                </>
+              )}
             </>
           ) : null}
         </div>
@@ -51,7 +59,7 @@ function UsageSection({ status }: { status: AiConnection }) {
   const pct = usagePercent(usage, limit)
   return (
     <Section title="This month" hint="Token counts only. What it costs depends on your provider.">
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-3 gap-1.5 text-center">
         {[
           ['AI requests', usage.calls],
           ['Tokens read', usage.input_tokens],
@@ -96,21 +104,24 @@ function UsageSection({ status }: { status: AiConnection }) {
 
 function WhatUsesAi({ configured }: { configured: boolean }) {
   return (
-    <section className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
-      <div className="flex items-center gap-2">
-        <Sparkles size={15} aria-hidden className="text-[var(--accent-strong)]" />
-        <h2 className="text-[14px] font-semibold text-[var(--text-h)]">What uses your AI</h2>
-      </div>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-[12.5px] text-[var(--text-muted)]">
-        <li>
-          <span className="font-medium text-[var(--text)]">Voice call analysis:</span> after an answered call, a summary, the customer's sentiment, a 0 to 100 score and what they wanted. {configured ? 'On.' : 'Off until you connect.'}
-        </li>
-        <li>
-          <span className="font-medium text-[var(--text)]">Customer insight:</span> the score and summary when someone presses Analyse customer on a contact.
-        </li>
-        <li>
-          <span className="font-medium text-[var(--text)]">AI agents:</span> answer a WhatsApp chat's new messages in your business's name, with your key.
-        </li>
+    <section className="rounded-2xl bg-[var(--surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)] p-3.5">
+      <h2 className="text-[14px] font-semibold text-[var(--text-h)]">What uses your AI</h2>
+      <ul className="mt-2.5 space-y-2.5">
+        {[
+          { icon: PhoneCall, title: 'Voice call analysis', text: `After an answered call, a summary, the customer's sentiment, a 0 to 100 score and what they wanted. ${configured ? 'On.' : 'Off until you connect.'}` },
+          { icon: UserRound, title: 'Customer insight', text: 'The score and summary when someone presses Analyse customer on a contact.' },
+          { icon: Bot, title: 'AI agents', text: "Answer a WhatsApp chat's new messages in your business's name, with your key." },
+        ].map((use) => (
+          <li key={use.title} className="flex items-start gap-2.5">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+              <use.icon size={16} aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-[var(--text-h)]">{use.title}</p>
+              <p className="text-[12px] leading-snug text-[var(--text-muted)]">{use.text}</p>
+            </div>
+          </li>
+        ))}
       </ul>
       <p className="mt-3 text-[12px] text-[var(--text-muted)]">Conversation text is sent to the provider you choose here. Mention this in your privacy notice. With no connection, AI features stay off.</p>
     </section>
