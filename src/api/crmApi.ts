@@ -2338,12 +2338,6 @@ export async function deleteTaskSubtask(id: string, subtaskId: string): Promise<
   return apiRequest<CrmTask>(`/crm/tasks/${encodeURIComponent(id)}/subtasks/${encodeURIComponent(subtaskId)}`, { method: 'DELETE', headers: authHeaders() })
 }
 
-// ---- Lead Board: every lead the caller can see, at once (the board needs the whole set to fill its columns) ----
-
-export async function fetchAllLeads(): Promise<CrmLead[]> {
-  return apiRequest<CrmLead[]>(`/crm/cust-res/get-list?business_id=${encodeURIComponent(getActiveBusinessId())}`, { headers: authHeaders() })
-}
-
 // ---- Raise priority ----
 
 /** "Raise priority": a manager (or the creator) flagged an open item to its owner, until it is done. */
