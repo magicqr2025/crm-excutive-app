@@ -1,15 +1,12 @@
 import { useEffect, useRef } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Capacitor } from '@capacitor/core'
-import * as inboxApi from '@/api/inboxApi'
+import { useRecentChats } from './useInbox'
 import { useAuthStore, useCanAccess } from '@/store/useAuthStore'
 import { installToneUnlock, playWhatsappTone } from '@/lib/alertTones'
 
-const POLL_MS = 8000
-
 /**
  * Plays the WhatsApp tone when a customer's message arrives, on any page. There is no live stream here, so it
- * polls the chat list (same cache entry as the inbox's own). Mount once (AppShell).
+ * polls the newest chats. Mount once (AppShell).
  */
 export function useInboxSound() {
   const canView = useCanAccess('inbox')
@@ -18,14 +15,7 @@ export function useInboxSound() {
   // The newest customer message already accounted for (server time). Unset until the first load, so old ones stay quiet.
   const newest = useRef<{ owner: string; at: number } | null>(null)
 
-  const { data } = useQuery({
-    queryKey: ['conversations', ''],
-    queryFn: () => inboxApi.fetchConversations(),
-    enabled: canView && Boolean(businessId),
-    refetchInterval: POLL_MS,
-    // Keep checking while the tab or app is behind something else: that is when the sound matters most.
-    refetchIntervalInBackground: true,
-  })
+  const { data } = useRecentChats(canView)
 
   useEffect(() => installToneUnlock(), [])
 

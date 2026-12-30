@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Funnel, Grip, Home } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
-import { useConversations } from '@/features/inbox/useInbox'
+import { useUnreadChatCount } from '@/features/inbox/useInbox'
 import { useCanAccess } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
 
@@ -26,8 +26,7 @@ function BarLink({ to, label, children }: { to: string; label: string; children:
 
 /** The inbox button, with the number of chats not read yet. */
 function InboxLink() {
-  const { data: conversations } = useConversations()
-  const unread = conversations?.filter((c) => (c.unreadCount ?? 0) > 0).length ?? 0
+  const unread = useUnreadChatCount() ?? 0
   return (
     <BarLink to="/inbox" label={unread ? `Inbox, ${unread} unread` : 'Inbox'}>
       <WhatsAppIcon size={25} />

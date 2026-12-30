@@ -1,6 +1,3 @@
-import { CALL_STATUS_FLAG_LABELS, type CallStatusFlagKey, type CrmLead } from '@/api/crmApi'
-import type { Conversation } from '@/api/inboxApi'
-
 export type WindowFilter = 'open' | 'closed' | null
 
 export interface InboxFilters {
@@ -68,32 +65,28 @@ export function countInboxFilters(f: InboxFilters) {
   return [f.pipelineId, f.labelName, f.agentId, f.window, f.unreadOnly, f.unrepliedOnly, f.leadStatus, f.productId, f.flag, f.dateFrom || f.dateTo, f.createdFrom || f.createdTo].filter(Boolean).length
 }
 
-const endOfDay = (date: string) => new Date(`${date}T23:59:59`)
+const startOfDay = (date: string) => new Date(`${date}T00:00:00`).toISOString()
+const endOfDay = (date: string) => new Date(`${date}T23:59:59`).toISOString()
 
-/** The pipeline is handled by the page (it picks the chat list); this checks the rest. */
-/** `lead` is the chat contact's CRM lead, if it has one. */
-export function matchesInboxFilters(c: Conversation, f: InboxFilters, lead: CrmLead | undefined, now: number) {
-  if (f.agentId === 'unassigned' ? c.assignedAgentId : f.agentId && c.assignedAgentId !== f.agentId) return false
-  if (f.labelName && !(c.tags ?? []).includes(f.labelName)) return false
-  if (f.unreadOnly && c.unreadCount === 0) return false
-  if (f.unrepliedOnly && c.lastMessage?.direction !== 'in') return false
-  if (f.window) {
-    const open = c.sessionExpiresAt ? new Date(c.sessionExpiresAt).getTime() > now : false
-    if (open !== (f.window === 'open')) return false
+/** The search and filters as the chat-list request takes them. `campaign` is the chosen pipeline's name. */
+export function inboxQueryParams(f: InboxFilters, search: string, campaign: string | null): Record<string, string> {
+  const params: Record<string, string | null | false> = {
+    // A chat started but never written in stays out of the list.
+    has_message: '1',
+    search,
+    campaign,
+    label: f.labelName,
+    agent_id: f.agentId,
+    window: f.window,
+    message_from: f.dateFrom && startOfDay(f.dateFrom),
+    message_to: f.dateTo && endOfDay(f.dateTo),
+    created_from: f.createdFrom && startOfDay(f.createdFrom),
+    created_to: f.createdTo && endOfDay(f.createdTo),
+    unread: f.unreadOnly && '1',
+    unreplied: f.unrepliedOnly && '1',
+    lead_status: f.leadStatus,
+    product_id: f.productId,
+    flag: f.flag,
   }
-  if (f.dateFrom && new Date(c.lastMessageAt) < new Date(`${f.dateFrom}T00:00:00`)) return false
-  if (f.dateTo && new Date(c.lastMessageAt) > endOfDay(f.dateTo)) return false
-  if (f.createdFrom && !(lead && new Date(lead.created_at) >= new Date(`${f.createdFrom}T00:00:00`))) return false
-  if (f.createdTo && !(lead && new Date(lead.created_at) <= endOfDay(f.createdTo))) return false
-  if (f.leadStatus && lead?.lead_status !== f.leadStatus) return false
-  if (f.productId && !lead?.products?.some((p) => p.id === f.productId)) return false
-  if (f.flag && !leadHasFlag(lead, f.flag)) return false
-  return true
-}
-
-/** The filter holds a flag id; one saved before flags were editable holds an original key instead. */
-function leadHasFlag(lead: CrmLead | undefined, flag: string) {
-  if (!lead) return false
-  if (lead.flag_id === flag) return true
-  return flag in CALL_STATUS_FLAG_LABELS && lead[flag as CallStatusFlagKey] === true
+  return Object.fromEntries(Object.entries(params).filter((e): e is [string, string] => Boolean(e[1])))
 }

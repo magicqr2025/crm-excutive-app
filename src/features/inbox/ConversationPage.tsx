@@ -1,10 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { useRestoreContacts } from '@/features/contactTrash/useContactTrash'
+import type { ConversationMessage } from '@/api/inboxApi'
 import { useAuthStore } from '@/store/useAuthStore'
 import { AiChatBar } from './AiChatBar'
 import { AiSendPrompt } from './AiSendPrompt'
@@ -17,7 +18,8 @@ import { ConversationInfoSheet } from './ConversationInfoSheet'
 import { formatDayLabel, isSessionOpen } from './inboxFormat'
 import { MessageBubble } from './MessageBubble'
 import {
-  useConversations,
+  useConversation,
+  useLoadOlderMessages,
   useMarkConversationRead,
   useMessages,
   useSendContactMessage,
@@ -29,6 +31,8 @@ import {
   useSendTemplateMessage,
 } from './useInbox'
 import { useChangeAiAgent } from './useInboxAi'
+
+const NO_MESSAGES: ConversationMessage[] = []
 
 export function ConversationPage() {
   const { conversationId } = useParams<{ conversationId: string }>()
@@ -47,8 +51,12 @@ export function ConversationPage() {
   const [pendingSend, setPendingSend] = useState<(() => void) | null>(null)
   const changeAi = useChangeAiAgent()
 
-  const { data: conversations, isLoading: isLoadingConversations } = useConversations()
-  const { data: messages = [], isLoading: isLoadingMessages } = useMessages(conversationId)
+  const { data: conversation, isLoading: isLoadingConversation } = useConversation(conversationId)
+  const { data: thread, isLoading: isLoadingMessages } = useMessages(conversationId)
+  const messages = thread?.messages ?? NO_MESSAGES
+  const loadOlder = useLoadOlderMessages()
+  // Where the reader was, taken just before older messages are added above.
+  const keepPlace = useRef<{ height: number; top: number } | null>(null)
   const sendMessage = useSendMessage()
   const sendTemplate = useSendTemplateMessage()
   const sendQuickReply = useSendQuickReply()
@@ -58,7 +66,6 @@ export function ConversationPage() {
   const sendReaction = useSendMessageReaction()
   const markRead = useMarkConversationRead()
 
-  const conversation = conversations?.find((c) => c.id === conversationId)
   const aiAnswering = isAiAnswering(conversation?.ai)
   /** Sends straight away, unless an AI agent is still answering this chat: then asks first. */
   const guardSend = (run: () => void) => (aiAnswering ? setPendingSend(() => run) : run())
@@ -74,15 +81,40 @@ export function ConversationPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conversationId, unreadCount])
 
+  const firstId = messages[0]?.id
+  const lastId = messages[messages.length - 1]?.id
+  useLayoutEffect(() => {
+    const box = scrollRef.current
+    if (!box || !keepPlace.current) return
+    box.scrollTop = box.scrollHeight - keepPlace.current.height + keepPlace.current.top
+    keepPlace.current = null
+  }, [firstId])
+
+  // To the bottom when the chat opens and when a new message arrives, not when older ones are added.
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [messages.length, conversationId])
+  }, [lastId, conversationId])
+
+  function showOlder() {
+    if (!conversationId || !thread?.hasMore || !firstId || loadOlder.isPending) return
+    loadOlder.mutate(
+      {
+        conversationId,
+        before: firstId,
+        beforeShow: () => {
+          const box = scrollRef.current
+          if (box) keepPlace.current = { height: box.scrollHeight, top: box.scrollTop }
+        },
+      },
+      { onError: () => show({ title: 'Could not load older messages', tone: 'error' }) },
+    )
+  }
 
   function reportFailure(title: string, err: unknown) {
     show({ title, description: err instanceof Error ? err.message : undefined, tone: 'error' })
   }
 
-  if (isLoadingConversations) return <PageLoader />
+  if (isLoadingConversation) return <PageLoader />
 
   // Only chats of leads assigned to this executive are returned, so a missing
   // one is either gone or belongs to someone else.
@@ -147,7 +179,25 @@ export function ConversationPage() {
 
       <AiChatBar conversation={conversation} />
 
-      <div ref={scrollRef} className="chat-wall min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
+      <div
+        ref={scrollRef}
+        onScroll={(e) => {
+          if (e.currentTarget.scrollTop < 80) showOlder()
+        }}
+        className="chat-wall min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2"
+      >
+        {thread?.hasMore && (
+          <div className="flex justify-center py-1">
+            <button
+              type="button"
+              onClick={showOlder}
+              disabled={loadOlder.isPending}
+              className="h-9 rounded-full bg-[var(--surface)] px-4 text-[12.5px] font-semibold text-[var(--accent-strong)] ring-1 ring-[var(--border)] disabled:opacity-60"
+            >
+              {loadOlder.isPending ? 'Loading older messages…' : 'Load older messages'}
+            </button>
+          </div>
+        )}
         {isLoadingMessages ? (
           <PageLoader />
         ) : messages.length === 0 ? (

@@ -9,7 +9,7 @@ import { RaisedForYou } from './RaisedForYou'
 import { HomeFlags } from '@/features/flagRequests/HomeFlags'
 import { useChatUnreadTotal } from '@/features/teamChat/useTeamChat'
 import { useOpenTaskCount, useTodayFollowupCount, useTodayMeetingCount } from '@/api/queries'
-import { useConversations } from '@/features/inbox/useInbox'
+import { useUnreadChatCount } from '@/features/inbox/useInbox'
 import { KIND_COLOR } from '@/features/contacts/lead/leadConstants'
 
 /** The two-to-a-row shortcut buttons. */
@@ -33,8 +33,7 @@ export function HomePage() {
   const { sections, counts, mine } = useMenuSections()
   const { data: openTasks } = useOpenTaskCount()
   // WhatsApp chats with messages you haven't read yet (same polled list the Inbox uses).
-  const { data: conversations } = useConversations()
-  const unreadChats = conversations?.filter((c) => (c.unreadCount ?? 0) > 0).length
+  const unreadChats = useUnreadChatCount()
 
   // "Today" strip: the four numbers that decide the day. Their tiles below then just show an arrow, so no count is shown twice.
   const allTodayStats: { to: string; label: string; n: number | undefined; icon: LucideIcon; color: string; feature: string }[] = [

@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Capacitor } from '@capacitor/core'
 import { X } from 'lucide-react'
 import { fetchNotificationsPage, type CrmNotification } from '@/api/crmApi'
-import { fetchConversations } from '@/api/inboxApi'
+import { fetchRecentConversations } from '@/api/inboxApi'
 import { useMarkNotificationRead } from '@/api/queries'
 import { useAuthStore } from '@/store/useAuthStore'
 import { playNormalTone, playTaskTone } from '@/lib/alertTones'
@@ -19,7 +19,7 @@ const FROM_MESSAGE_MS = 30_000
 /** The notification tone, unless a WhatsApp message arrived with it: that already has its own tone. */
 async function playNotificationTone(fresh: CrmNotification[]) {
   // No inbox access (or the request failed) means no WhatsApp tone either, so nothing to hold back for.
-  const chats = await fetchConversations().catch(() => [])
+  const chats = await fetchRecentConversations().catch(() => [])
   const messageTimes = chats.flatMap((c) => (c.lastCustomerMessageAt ? [Date.parse(c.lastCustomerMessageAt)] : []))
   const alone = fresh.filter((n) => {
     const at = Date.parse(n.created_at)

@@ -37,7 +37,8 @@ export function useChangeAiAgent() {
 export function useFreshChat() {
   const queryClient = useQueryClient()
   return async (conversationId: string): Promise<inboxApi.Conversation | null> => {
-    const list = await queryClient.fetchQuery({ queryKey: ['conversations', ''], queryFn: () => inboxApi.fetchConversations(), staleTime: 0 })
-    return list.find((c) => c.id === conversationId) ?? null
+    return queryClient
+      .fetchQuery({ queryKey: ['conversations', 'one', conversationId], queryFn: () => inboxApi.fetchConversation(conversationId), staleTime: 0 })
+      .catch(() => null)
   }
 }
