@@ -39,16 +39,16 @@ function InboxLink() {
   )
 }
 
-/** Phone only: Home, Pipelines, the WhatsApp inbox and the menu page. */
+/** Home, Pipelines, the WhatsApp inbox and the menu page, on every screen size. */
 export function BottomBar() {
   const canPipelines = useCanAccess('lead_campaigns')
   const canInbox = useCanAccess('inbox')
   return (
     <nav
       aria-label="Main"
-      className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_20px_-12px_rgba(15,11,31,0.25)] md:hidden"
+      className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_20px_-12px_rgba(15,11,31,0.25)]"
     >
-      <div className="flex h-[68px] items-stretch px-1.5">
+      <div className="mx-auto flex h-[68px] max-w-lg items-stretch px-1.5">
         <BarLink to="/home" label="Home">
           <Home size={25} strokeWidth={2.2} aria-hidden />
         </BarLink>

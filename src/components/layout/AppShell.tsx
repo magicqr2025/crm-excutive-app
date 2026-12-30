@@ -42,7 +42,7 @@ export function AppShell() {
   const navigate = useNavigate()
   const { pathname, state: routeState } = useLocation()
   const canAddContact = useCanAccess('leads')
-  // The phone's bottom bar is for the top-level pages; a chat, a form or one record gets the whole screen.
+  // The bottom bar is for the top-level pages; a chat, a form or one record gets the whole screen.
   const onPipeline = /^\/campaigns\/[^/]+\/leads$/.test(pathname)
   // Always there, except inside a chat, where the message box needs the bottom of the screen.
   const showBottomBar = !/^\/(inbox|team-chat)\/[^/]+$/.test(pathname)
