@@ -78,7 +78,6 @@ import {
   type LeadListFilters,
   type CrmFollowup,
   fetchLeadById,
-  fetchAllLeads,
   createFollowup,
   type CreateFollowupInput,
   fetchCallLogsForLead,
@@ -1073,10 +1072,6 @@ export function useTaskSubtaskMutations(taskId: string) {
 }
 
 // Under 'my-leads' so every lead change that refreshes the Contacts list refreshes the board too.
-export function useAllLeads() {
-  return useQuery({ queryKey: ['my-leads', 'all'], queryFn: fetchAllLeads })
-}
-
 // ---- Raise priority ----
 
 /** Everything a raise changes: the flag on tasks / follow-ups / meetings, the Home strip and the bell. */
