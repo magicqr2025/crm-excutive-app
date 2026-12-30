@@ -197,6 +197,7 @@ export interface LeadListFilters {
   /** ISO instants bounding when the lead was added. */
   createdFrom?: string
   createdTo?: string
+  whatsapp?: 'subscribed' | 'unsubscribed'
 }
 
 export async function fetchLeadsPage(opts: {
@@ -229,9 +230,16 @@ export async function fetchLeadsPage(opts: {
     ...(f.flagId ? { flag_id: f.flagId } : {}),
     ...(f.createdFrom ? { created_from: f.createdFrom } : {}),
     ...(f.createdTo ? { created_to: f.createdTo } : {}),
+    ...(f.whatsapp ? { contact_filters: JSON.stringify({ whatsapp: f.whatsapp }) } : {}),
   })
   const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
   return toPageResult(result.data, result.meta)
+}
+
+/** The open follow-ups of up to 500 contacts. */
+export async function fetchOpenFollowupsFor(contactIds: string[]): Promise<CrmFollowup[]> {
+  const query = new URLSearchParams({ business_id: getActiveBusinessId(), status: 'active', contact_ids: contactIds.slice(0, 500).join(',') })
+  return apiRequest<CrmFollowup[]>(`/crm/followup/list?${query}`, { headers: authHeaders() })
 }
 
 /** Leads carrying a call flag. The server limits staff to their own leads. */

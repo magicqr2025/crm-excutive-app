@@ -247,7 +247,7 @@ export function ContactsPage() {
           )}
         </div>
         <ContactUsageLine />
-        {isAdmin && <ImportExportButtons />}
+        <ImportExportButtons current={showFlags ? null : { staffId, allStaff, unassigned, filters, search }} />
 
         {isLoading ? (
           <PageLoader />

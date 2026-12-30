@@ -18,6 +18,7 @@ import { startDeviceCallSync } from '@/features/callLogs/deviceCallSync'
 import { useUnreadNotificationCount } from '@/api/queries'
 import { usePushNotifications } from '@/features/notifications/usePushNotifications'
 import { NotificationPopups } from '@/features/notifications/NotificationPopups'
+import { ContactExportProgress } from '@/features/contacts/admin/ContactExportProgress'
 import { useInboxSound } from '@/features/inbox/useInboxSound'
 import { LeaveToggle } from '@/features/leave/LeaveToggle'
 
@@ -282,6 +283,7 @@ export function AppShell() {
         )}
         <RouteFetchBar />
         <NotificationPopups />
+        <ContactExportProgress />
         <PlanBanner />
 
         <main className="min-h-0 flex-1 overflow-hidden">
