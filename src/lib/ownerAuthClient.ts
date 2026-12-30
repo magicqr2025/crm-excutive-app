@@ -94,12 +94,18 @@ export async function fetchOwnerBusinesses(): Promise<OwnerSession['businesses']
 
 // Loads the owner's businesses and opens a session for the one last chosen here, otherwise the first-created one.
 async function openCrmSession(): Promise<OwnerSession> {
+  // With a business remembered, ask for its session while the list loads, not after it.
+  const saved = localStorage.getItem(BUSINESS_STORAGE_KEY)
+  const early = saved ? ensureSelf(saved) : null
+  // Read below only if that business is still theirs; until then a refusal is not an error.
+  early?.catch(() => {})
+
   const businesses = await fetchOwnerBusinesses()
   if (businesses.length === 0) throw new Error('This account has no business yet. Add one in the web CRM first.')
 
-  const saved = localStorage.getItem(BUSINESS_STORAGE_KEY)
-  const activeBusinessId = (businesses.find((b) => b.id === saved) ?? businesses[0]).id
-  const me = await ensureSelf(activeBusinessId)
+  const remembered = businesses.find((b) => b.id === saved)
+  const activeBusinessId = (remembered ?? businesses[0]).id
+  const me = await (remembered && early ? early : ensureSelf(activeBusinessId))
 
   const email = me.user_email ?? ''
   const name = [me.first_name, me.last_name].filter(Boolean).join(' ') || email
@@ -122,6 +128,7 @@ export async function ownerLogin(payload: { email: string; password: string }): 
   } catch (err) {
     // Half a login is no login.
     clearOwnerSession()
+    setCrmSessionToken(null)
     throw err
   }
 }
