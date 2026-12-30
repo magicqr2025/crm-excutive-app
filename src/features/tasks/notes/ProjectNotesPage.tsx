@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardCopy, Copy, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronRight, ClipboardCopy, Copy, FolderKanban, NotebookPen, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import * as api from '@/api/taskNotesApi'
 import { useTaskTypes } from '@/api/queries'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Avatar } from '@/components/ui/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Input } from '@/components/ui/Input'
@@ -12,7 +14,6 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { TeamHeader } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
 import { formatDateTime } from '@/lib/dateFormat'
 import { copyText } from '@/lib/share'
@@ -28,11 +29,9 @@ const byline = (n: api.ProjectNote) =>
 /** The notes of one project: read, write, copy and send on WhatsApp, as far as the role allows. */
 export function ProjectNotesPage() {
   const { projectId = '' } = useParams()
-  const location = useLocation()
   const businessId = useAuthStore((s) => s.activeBusinessId)
   const { data: types = [] } = useTaskTypes()
   const projectName = types.find((t) => t.id === projectId)?.name
-  const backTo = (location.state as { from?: string } | null)?.from ?? '/tasks/board'
 
   const canAdd = useCan('task_notes', 'add')
   const canEdit = useCan('task_notes', 'edit')
@@ -54,20 +53,28 @@ export function ProjectNotesPage() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader
-        title="Project notes"
-        subtitle={projectName}
-        backTo={backTo}
-        action={
-          canAdd && (
-            <Button className="h-10 gap-1" onClick={() => setEditing('new')}>
-              <Plus size={15} /> New
-            </Button>
-          )
-        }
-      />
-      <div className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-10 pt-4 md:px-6">
-        {notes.length > 3 && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes…" aria-label="Search notes" className="h-11" />}
+      <PageHeader title="Project notes" />
+      <div className="mx-auto w-full max-w-3xl space-y-3 px-3 pb-10 pt-3 sm:px-4">
+        <section className="flex items-center gap-3 rounded-3xl bg-[var(--accent-bg)] p-3.5 ring-1 ring-[var(--accent-border)]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--surface)] text-[var(--accent-strong)]">
+            <FolderKanban size={20} aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="break-words text-[16px] font-bold leading-snug text-[var(--text-h)]">{projectName ?? 'Project'}</p>
+            <p className="text-[12.5px] text-[var(--text-muted)]">{query.isLoading ? 'Loading…' : `${notes.length} note${notes.length === 1 ? '' : 's'}`}</p>
+          </div>
+          {canAdd && (
+            <button type="button" onClick={() => setEditing('new')} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent)] px-3.5 text-[13px] font-semibold text-white shadow-sm">
+              <Plus size={16} aria-hidden /> New note
+            </button>
+          )}
+        </section>
+        {notes.length > 0 && (
+          <div className="relative">
+            <Search size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search notes…" aria-label="Search notes" className="h-11 rounded-full pl-10" />
+          </div>
+        )}
         {query.isLoading ? (
           <PageLoader />
         ) : query.isError && !query.data ? (
@@ -80,18 +87,33 @@ export function ProjectNotesPage() {
             </Button>
           </div>
         ) : visible.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-10 text-center text-[13px] text-[var(--text-muted)]">
-            <NotebookPen size={24} aria-hidden />
-            {term ? 'No notes match your search.' : 'No notes in this project yet.'}
+          <div className="flex flex-col items-center gap-2 rounded-3xl border border-dashed border-[var(--border)] px-4 py-12 text-center">
+            <span className="flex h-14 w-14 items-center justify-center rounded-full bg-[var(--surface-hover)] text-[var(--text-muted)]">
+              <NotebookPen size={24} aria-hidden />
+            </span>
+            <p className="text-[14px] font-semibold text-[var(--text-h)]">{term ? 'No notes match your search.' : 'No notes in this project yet.'}</p>
+            {!term && canAdd && <p className="text-[12.5px] text-[var(--text-muted)]">Tap “New note” to write the first one.</p>}
           </div>
         ) : (
           <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {visible.map((n) => (
               <li key={n.id}>
-                <button type="button" onClick={() => setViewingId(n.id)} className="flex h-full w-full flex-col rounded-2xl bg-[var(--surface)] p-3.5 text-left ring-1 ring-[var(--border)] hover:bg-[var(--surface-hover)]">
-                  <span className="break-words text-[14px] font-semibold text-[var(--text-h)]">{n.title || 'Untitled note'}</span>
-                  <span className="mt-1 line-clamp-3 break-words text-[13px] text-[var(--text)]">{noteSnippet(n.body) || 'No text'}</span>
-                  <span className="mt-2 text-[11.5px] text-[var(--text-muted)]">{byline(n)}</span>
+                <button type="button" onClick={() => setViewingId(n.id)} className="flex h-full w-full flex-col rounded-3xl bg-[var(--surface)] p-4 text-left shadow-sm ring-1 ring-[var(--border)] hover:bg-[var(--surface-hover)]">
+                  <span className="flex w-full items-start gap-2">
+                    <span className="min-w-0 flex-1 break-words text-[15.5px] font-bold leading-snug text-[var(--text-h)]">{n.title || 'Untitled note'}</span>
+                    <ChevronRight size={17} aria-hidden className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
+                  </span>
+                  <span className="mt-1.5 line-clamp-3 break-words text-[13.5px] leading-relaxed text-[var(--text)]">{noteSnippet(n.body) || 'No text'}</span>
+                  <span className="mt-3 flex w-full items-center gap-2 border-t border-[var(--border)] pt-2.5">
+                    <Avatar name={n.created_by_name ?? 'Someone'} size={28} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-semibold text-[var(--text-h)]">{n.created_by_name ?? 'Someone'}</span>
+                      <span className="block text-[11.5px] text-[var(--text-muted)]">
+                        {formatDateTime(n.created_at)}
+                        {n.updated_by && n.updated_at !== n.created_at ? ` · edited by ${n.updated_by_name ?? 'someone'} ${formatDateTime(n.updated_at)}` : ''}
+                      </span>
+                    </span>
+                  </span>
                 </button>
               </li>
             ))}

@@ -1,34 +1,20 @@
 import { useState } from 'react'
-import { Dialog } from '@/components/ui/Dialog'
+import { CalendarField } from '@/components/ui/CalendarField'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Input'
 import type { CompleteMeetingInput, CrmMeeting, StaffMember } from '@/api/crmApi'
 import { AttendeesPicker } from './AttendeesPicker'
-import { SELECT_CLASS } from './meetingUi'
 
-interface CompleteMeetingDialogProps {
-  open: boolean
-  onClose: () => void
+interface CompleteMeetingFormProps {
   meeting: CrmMeeting
   staff: StaffMember[]
   isSaving: boolean
   onSubmit: (input: CompleteMeetingInput) => void
 }
 
-export function CompleteMeetingDialog({ open, onClose, ...rest }: CompleteMeetingDialogProps) {
-  return (
-    <Dialog open={open} onClose={onClose}>
-      <CompleteMeetingForm onClose={onClose} {...rest} />
-    </Dialog>
-  )
-}
-
 function staffOptions(staff: StaffMember[]) {
-  return staff.map((s) => (
-    <option key={s.user_id} value={s.user_id}>
-      {`${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || s.user_id}
-    </option>
-  ))
+  return staff.map((s) => ({ value: s.user_id, label: `${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || s.user_id }))
 }
 
 type FollowupPreset = 1 | 2 | 4 | 'custom'
@@ -39,7 +25,7 @@ const toDateStr = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pa
 const toTimeStr = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 const inHours = (h: number) => new Date(Date.now() + h * 3_600_000)
 
-function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Omit<CompleteMeetingDialogProps, 'open'>) {
+export function CompleteMeetingForm({ meeting, staff, isSaving, onSubmit }: CompleteMeetingFormProps) {
   const owner = meeting.assign_to_staff_id ?? meeting.created_by
   const [summary, setSummary] = useState(meeting.meeting_summary ?? '')
   const [attendees, setAttendees] = useState<string[]>([])
@@ -103,12 +89,8 @@ function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Om
   }
 
   return (
-    <>
-      <Dialog.Header>
-        <Dialog.Title>Complete meeting{meeting.contact_name ? ` — ${meeting.contact_name}` : ''}</Dialog.Title>
-        <Dialog.CloseButton onClose={onClose} />
-      </Dialog.Header>
-      <Dialog.Body className="space-y-4">
+    <div className="space-y-4">
+      <div className="space-y-4">
         <Field label="What was discussed? *">
           <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={4} />
         </Field>
@@ -120,19 +102,15 @@ function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Om
           Add a next task for this client
         </label>
         {addTask && (
-          <div className="space-y-3 rounded-lg border border-[var(--border)] p-3">
+          <div className="space-y-3 rounded-2xl border border-[var(--border)] p-3">
             <Field label="Next task *" hint="What the client wants us to do next, e.g. “Send quotation”. It is added to Tasks.">
               <Textarea value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} rows={2} />
             </Field>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-3">
               <Field label="Deadline" hint="Optional">
                 <Input type="datetime-local" value={taskDeadline} onChange={(e) => setTaskDeadline(e.target.value)} />
               </Field>
-              <Field label="Assign to">
-                <select value={taskAssignee} onChange={(e) => setTaskAssignee(e.target.value)} className={SELECT_CLASS}>
-                  {staffOptions(staff)}
-                </select>
-              </Field>
+              <ChoiceField label="Assign to" value={taskAssignee} options={staffOptions(staff)} onChange={setTaskAssignee} />
             </div>
           </div>
         )}
@@ -141,17 +119,16 @@ function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Om
           Schedule a follow-up with this client
         </label>
         {addFollowup && (
-          <div className="space-y-3 rounded-lg border border-[var(--border)] p-3">
-            <Field label="Follow-up is a">
-              <select
-                value={followupType}
-                onChange={(e) => setFollowupType(e.target.value as 'call' | 'meeting')}
-                className={SELECT_CLASS}
-              >
-                <option value="call">Call</option>
-                <option value="meeting">Meeting</option>
-              </select>
-            </Field>
+          <div className="space-y-3 rounded-2xl border border-[var(--border)] p-3">
+            <ChoiceField
+              label="Follow-up is a"
+              value={followupType}
+              options={[
+                { value: 'call', label: 'Call' },
+                { value: 'meeting', label: 'Meeting' },
+              ]}
+              onChange={(v) => setFollowupType(v as 'call' | 'meeting')}
+            />
             <Field label="When">
               <div className="flex flex-wrap gap-2">
                 {FOLLOWUP_PRESETS.map((p) => {
@@ -175,14 +152,7 @@ function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Om
             </Field>
             {followupPreset === 'custom' ? (
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Date *">
-                  <Input
-                    type="date"
-                    min={today}
-                    value={followupDate}
-                    onChange={(e) => setFollowupDate(e.target.value)}
-                  />
-                </Field>
+                <CalendarField label="Date" min={today} value={followupDate} onChange={setFollowupDate} />
                 <Field label="Time *">
                   <Input
                     type="time"
@@ -202,25 +172,16 @@ function CompleteMeetingForm({ onClose, meeting, staff, isSaving, onSubmit }: Om
             {followupInPast && (
               <p className="text-[12px] text-red-600">Follow-up can’t be earlier than the current date and time.</p>
             )}
-            <Field label="Who follows up">
-              <select value={followupAssignee} onChange={(e) => setFollowupAssignee(e.target.value)} className={SELECT_CLASS}>
-                {staffOptions(staff)}
-              </select>
-            </Field>
+            <ChoiceField label="Who follows up" value={followupAssignee} options={staffOptions(staff)} onChange={setFollowupAssignee} />
             <Field label="Note" hint="Optional">
               <Textarea value={followupNote} onChange={(e) => setFollowupNote(e.target.value)} rows={2} />
             </Field>
           </div>
         )}
-      </Dialog.Body>
-      <Dialog.Footer>
-        <Button variant="secondary" size="sm" onClick={onClose}>
-          Close
-        </Button>
-        <Button size="sm" disabled={!valid || isSaving} onClick={submit}>
-          {isSaving ? 'Saving…' : 'Complete meeting'}
-        </Button>
-      </Dialog.Footer>
-    </>
+      </div>
+      <Button className="h-12 w-full justify-center rounded-2xl" disabled={!valid || isSaving} onClick={submit}>
+        {isSaving ? 'Saving…' : 'Complete meeting'}
+      </Button>
+    </div>
   )
 }

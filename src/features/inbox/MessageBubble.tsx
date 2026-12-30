@@ -202,14 +202,23 @@ export function MessageBubble({ message, onReact }: { message: ConversationMessa
     <div className={cn('flex items-center gap-1', out ? 'justify-end' : 'justify-start')}>
       <div
         className={cn(
-          'relative rounded-[20px] text-[14.5px] shadow-[0_1px_2px_rgba(29,22,56,0.08)]',
+          'relative rounded-xl text-[14.5px] shadow-[0_1px_1px_rgba(15,11,31,0.14)]',
           isMedia ? 'w-[280px] max-w-[82%] p-1' : 'max-w-[82%] px-3 py-2',
           hasReaction && 'mb-3',
           out
-            ? 'rounded-br-md bg-[var(--accent-bg)] text-[var(--text-h)] ring-1 ring-[var(--accent-border)]'
-            : 'rounded-bl-md bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]',
+            ? 'rounded-tr-none bg-[color-mix(in_srgb,var(--accent)_18%,var(--surface))] text-[var(--text-h)]'
+            : 'rounded-tl-none bg-[var(--surface)] text-[var(--text-h)]',
         )}
       >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-0 h-2.5 w-2',
+            out
+              ? '-right-2 bg-[color-mix(in_srgb,var(--accent)_18%,var(--surface))] [clip-path:polygon(0_0,100%_0,0_100%)]'
+              : '-left-2 bg-[var(--surface)] [clip-path:polygon(0_0,100%_0,100%_100%)]',
+          )}
+        />
         {out && message.sentByAi && (
           <div className={'mb-1 flex items-center gap-1 text-[11px] font-semibold text-[var(--accent-strong)]'}>
             <Bot size={12} />

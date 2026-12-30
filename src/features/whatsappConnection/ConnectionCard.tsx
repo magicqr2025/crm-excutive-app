@@ -99,26 +99,23 @@ export function ConnectionCard({ onConnected }: { onConnected?: (bot: Bot) => vo
   }
 
   return (
-    <section className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
-      <div className="flex items-start gap-3">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#25D366]/15">
-          <WhatsAppIcon size={22} />
+    <section className="rounded-3xl bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+      <div className="flex flex-col items-center text-center">
+        <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#25D366]/15">
+          <WhatsAppIcon size={32} />
+          {bot && (
+            <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-[var(--surface)]">
+              <CheckCircle2 size={20} className="text-[var(--success)]" aria-hidden />
+            </span>
+          )}
         </span>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-[15px] font-semibold text-[var(--text-h)]">WhatsApp number</h2>
-            {bots.isLoading ? (
-              <Badge tone="neutral">Checking…</Badge>
-            ) : bot ? (
-              <Badge tone="success">
-                <CheckCircle2 size={11} aria-hidden /> Connected
-              </Badge>
-            ) : (
-              <Badge tone="neutral">Not connected</Badge>
-            )}
-          </div>
-          <p className="mt-0.5 text-[12.5px] text-[var(--text-muted)]">The official WhatsApp Business number your team and your campaigns message customers from. One number per business.</p>
+        <h2 className="mt-2 break-words text-[17px] font-semibold text-[var(--text-h)]">{bot ? bot.meta?.verifiedName || bot.name : 'WhatsApp number'}</h2>
+        {bot && <p className="text-[14px] tabular-nums text-[var(--text)]">{bot.meta?.displayPhoneNumber || bot.number}</p>}
+        <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+          {bots.isLoading ? <Badge tone="neutral">Checking…</Badge> : bot ? <Badge tone="success">Connected</Badge> : <Badge tone="neutral">Not connected</Badge>}
+          {bot && <Badge tone={bot.meta?.subscribedToWebhooks ? 'success' : 'neutral'}>{bot.meta?.subscribedToWebhooks ? 'Receiving messages' : 'Not receiving messages yet'}</Badge>}
         </div>
+        <p className="mt-2 text-[12px] text-[var(--text-muted)]">The official WhatsApp Business number your team and your campaigns message customers from. One number per business.</p>
       </div>
 
       {bots.isLoading ? (
@@ -133,21 +130,12 @@ export function ConnectionCard({ onConnected }: { onConnected?: (bot: Bot) => vo
           </Button>
         </div>
       ) : bot ? (
-        <>
-          <div className="mt-3 rounded-xl bg-[var(--surface-hover)] px-3 py-2.5">
-            <p className="break-words text-[14px] font-semibold text-[var(--text-h)]">{bot.meta?.verifiedName || bot.name}</p>
-            <p className="text-[13px] text-[var(--text)]">{bot.meta?.displayPhoneNumber || bot.number}</p>
-            <div className="mt-1.5">
-              <Badge tone={bot.meta?.subscribedToWebhooks ? 'success' : 'neutral'}>{bot.meta?.subscribedToWebhooks ? 'Receiving messages' : 'Not receiving messages yet'}</Badge>
-            </div>
-          </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" onClick={() => setChecking(true)}>
-              <ShieldCheck size={14} /> Check with Meta
-            </Button>
-            <DisconnectFlow bot={bot} />
-          </div>
-        </>
+        <div className="mt-3 grid grid-cols-2 gap-2 [&>button]:h-11 [&>button]:justify-center [&>button]:rounded-full">
+          <Button size="sm" variant="secondary" onClick={() => setChecking(true)}>
+            <ShieldCheck size={15} /> Check with Meta
+          </Button>
+          <DisconnectFlow bot={bot} />
+        </div>
       ) : (
         <>
           {native && <p className="mt-3 rounded-lg bg-[var(--surface-hover)] px-3 py-2 text-[12.5px] text-[var(--text-muted)]">Meta doesn't allow signing in inside this app. Open this page in a web browser to connect.</p>}
@@ -156,8 +144,8 @@ export function ConnectionCard({ onConnected }: { onConnected?: (bot: Bot) => vo
               Waiting for Meta. Finish in the other window, and this page updates by itself.
             </p>
           )}
-          <p className="mt-3 text-[12.5px] text-[var(--text-muted)]">You sign in with Facebook and choose or verify the number. Use the number you want customers to message.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
+          <p className="mt-3 rounded-2xl bg-[var(--surface-hover)] px-3 py-2.5 text-center text-[12.5px] text-[var(--text)]">You sign in with Facebook and choose or verify the number. Use the number you want customers to message.</p>
+          <div className="mt-3 [&>button]:h-12 [&>button]:w-full [&>button]:justify-center [&>button]:rounded-full">
             {waiting ? (
               <Button variant="secondary" size="sm" onClick={() => setWaiting(false)}>
                 Stop waiting

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { ChevronDown, ChevronUp, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronUp, MoreVertical, Pencil, Plus, Trash2, Workflow } from 'lucide-react'
 import { createStage, deleteStage, reorderStages, updateStage, type Project, type ProjectStage } from '@/api/projectsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -15,6 +15,8 @@ export function ProjectStatuses({ project }: { project: Project }) {
   /** 'new' = adding; a stage = editing it; null = closed. */
   const [editing, setEditing] = useState<ProjectStage | 'new' | null>(null)
   const [deleting, setDeleting] = useState<ProjectStage | null>(null)
+  // The status whose Edit / Delete choices are open.
+  const [menu, setMenu] = useState<ProjectStage | null>(null)
   const stages = project.stages
   const reorder = useProjectChange((ids: string[]) => reorderStages(project.id, ids))
   const remove = useProjectChange(
@@ -32,6 +34,7 @@ export function ProjectStatuses({ project }: { project: Project }) {
 
   return (
     <Section
+      icon={<Workflow size={18} />}
       title="Statuses"
       hint={
         stages.length === 0
@@ -54,20 +57,47 @@ export function ProjectStatuses({ project }: { project: Project }) {
               <Button variant="ghost" className="h-11 w-9 shrink-0 justify-center p-0" onClick={() => move(index, 1)} disabled={stage.is_final || index >= lastMovable || reorder.isPending} aria-label={`Move ${stage.name} down`}>
                 <ChevronDown size={17} />
               </Button>
-              <Button variant="ghost" className="h-11 w-9 shrink-0 justify-center p-0" onClick={() => setEditing(stage)} aria-label={`Edit ${stage.name}`}>
-                <Pencil size={15} />
-              </Button>
-              <Button variant="ghost" className="h-11 w-9 shrink-0 justify-center p-0 text-[var(--error)]" onClick={() => setDeleting(stage)} aria-label={`Delete ${stage.name}`}>
-                <Trash2 size={15} />
+              <Button variant="ghost" className="h-11 w-9 shrink-0 justify-center p-0" onClick={() => setMenu(stage)} aria-label={`More for ${stage.name}`} aria-haspopup="dialog">
+                <MoreVertical size={18} />
               </Button>
             </li>
           ))}
         </ol>
       )}
-      <Button variant="secondary" className="h-11 w-full justify-center gap-1.5 sm:w-auto" onClick={() => setEditing('new')}>
+      <Button className="h-11 w-full justify-center gap-1.5 rounded-xl sm:w-auto" onClick={() => setEditing('new')}>
         <Plus size={15} /> Add status
       </Button>
 
+      {menu && (
+        <Dialog open variant="sheet" onClose={() => setMenu(null)} className="sm:max-w-sm">
+          <Dialog.Header>
+            <Dialog.Title>{menu.name}</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setMenu(null)} />
+          </Dialog.Header>
+          <Dialog.Body className="space-y-1">
+            <button
+              type="button"
+              onClick={() => {
+                setEditing(menu)
+                setMenu(null)
+              }}
+              className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
+            >
+              <Pencil size={17} aria-hidden /> Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDeleting(menu)
+                setMenu(null)
+              }}
+              className="flex h-12 w-full items-center gap-3 rounded-xl px-3 text-[14px] font-medium text-[var(--error)] hover:bg-[var(--error-bg)]"
+            >
+              <Trash2 size={17} aria-hidden /> Delete
+            </button>
+          </Dialog.Body>
+        </Dialog>
+      )}
       {editing && <StageDialog projectId={project.id} stage={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
         <ConfirmDialog title={`Delete “${deleting.name}”?`} confirmLabel="Delete status" busy={remove.isPending} onConfirm={() => remove.mutate(deleting.id)} onClose={() => setDeleting(null)}>
@@ -104,7 +134,7 @@ function StageDialog({ projectId, stage, onClose }: { projectId: string; stage: 
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <Dialog.Body className="space-y-4">
           <Field label="Name *">
-            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Testing" className="h-11" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="e.g. Testing" className="h-11 rounded-xl" />
           </Field>
           <div className="space-y-2">
             <p className="text-[13px] font-medium text-[var(--text-h)]">Colour</p>

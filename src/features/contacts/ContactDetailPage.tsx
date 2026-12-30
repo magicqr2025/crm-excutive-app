@@ -1,6 +1,7 @@
+import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { PageLoader } from '@/components/ui/Spinner'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLead } from '@/api/queries'
 import { CONTACT_DETAIL_TABS, ContactDetailView, type ContactDetailTab } from '@/features/contacts/ContactDetailView'
 
@@ -11,6 +12,15 @@ export function ContactDetailPage() {
   const tabParam = useSearchParams()[0].get('tab') as ContactDetailTab | null
   const initialTab = tabParam && CONTACT_DETAIL_TABS.includes(tabParam) ? tabParam : undefined
   const { data: lead, isLoading } = useLead(leadId)
+  const { search, state } = useLocation()
+  const queryClient = useQueryClient()
+
+  // Show the unguessable id in the address, whichever link brought us here.
+  useEffect(() => {
+    if (!lead?.ref || lead.id !== leadId) return
+    queryClient.setQueryData(['my-leads', 'one', lead.ref], lead)
+    navigate(`/contacts/${lead.ref}${search}`, { replace: true, state })
+  }, [lead, leadId, search, state, navigate, queryClient])
 
   if (isLoading) {
     return <PageLoader fullPage />
@@ -29,16 +39,6 @@ export function ContactDetailPage() {
 
   return (
     <div className="flex h-full flex-col bg-[var(--surface)]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-2.5">
-        <button
-          onClick={() => navigate('/contacts')}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-        >
-          <ArrowLeft size={17} />
-        </button>
-        <p className="text-[13.5px] font-semibold text-[var(--text-h)]">Contact Details</p>
-      </div>
-
       <ContactDetailView
         contactId={lead.contact_id}
         leadId={lead.id}

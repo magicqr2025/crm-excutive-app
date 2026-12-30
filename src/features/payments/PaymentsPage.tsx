@@ -1,7 +1,7 @@
 import { PageLoader } from '@/components/ui/Spinner'
-import { useState, type ReactNode } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Download, Pencil, Plus, Undo2, X } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Download, IndianRupee, Pencil, Plus, SlidersHorizontal, Undo2 } from 'lucide-react'
 import { useAuthStore } from '@/store/useAuthStore'
 import { CorrectPaymentDialog } from './admin/CorrectPaymentDialog'
 import { RefundDialog } from './admin/RefundDialog'
@@ -10,13 +10,11 @@ import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
-import { Button } from '@/components/ui/Button'
-import { Field, Input } from '@/components/ui/Input'
-import { ContactPicker } from '@/components/ui/ContactPicker'
+import { Input } from '@/components/ui/Input'
+import { Avatar } from '@/components/ui/Avatar'
 import { useToast } from '@/components/ui/useToast'
 import { useDeals, useMyTargets, usePaymentsPage, usePendingSubscriptions } from '@/api/queries'
-import type { CrmContact, CrmPayment } from '@/api/crmApi'
-import { RecordPaymentForm } from './RecordPaymentForm'
+import type { CrmPayment } from '@/api/crmApi'
 import { formatDate } from '@/lib/dateFormat'
 
 const MOP_FILTERS = ['Cash', 'UPI', 'Bank Transfer', 'Card', 'Other']
@@ -31,36 +29,6 @@ const inr = (n: number) => `₹${n.toLocaleString('en-IN', { maximumFractionDigi
 const todayInput = () => new Date().toLocaleDateString('en-CA')
 const dateText = (iso: string) => formatDate(iso, 'UTC')
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: 'success' | 'error' }) {
-  const color = tone === 'success' ? 'text-[var(--success)]' : tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]'
-  return (
-    <div className="min-w-0 rounded-xl border border-[var(--border)] px-3 py-2.5">
-      <p className="truncate text-[11.5px] text-[var(--text-muted)]">{label}</p>
-      <p className={`font-mono-num truncate text-[16px] font-semibold ${color}`}>{value}</p>
-    </div>
-  )
-}
-
-function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: ReactNode }[] }) {
-  return (
-    <div className="flex w-full items-center gap-1 rounded-lg border border-[var(--border)] p-1">
-      {items.map((item) => (
-        <button
-          key={item.value}
-          onClick={() => onChange(item.value)}
-          className={
-            value === item.value
-              ? 'flex-1 whitespace-nowrap rounded-md bg-[var(--accent)] px-3 py-1.5 text-[12.5px] font-medium text-[var(--ink)]'
-              : 'flex-1 whitespace-nowrap rounded-md px-3 py-1.5 text-[12.5px] font-medium text-[var(--text-muted)] hover:bg-[var(--surface-hover)]'
-          }
-        >
-          {item.label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 // The chosen month's progress, measured on money actually received (not deal value).
 function TargetStrip({ month, year }: { month: number; year: number }) {
   const { data: targets } = useMyTargets()
@@ -69,17 +37,17 @@ function TargetStrip({ month, year }: { month: number; year: number }) {
   const pct = Math.max(0, Math.min(100, Math.round((current.achieved_amount / current.target_amount) * 100)))
   const left = Math.max(0, current.target_amount - current.achieved_amount)
   return (
-    <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-bg)] p-4">
+    <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-2.5">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-[13px] font-semibold text-[var(--text-h)]">My target</p>
         <p className="font-mono-num text-[13px] text-[var(--text-h)]">
           {inr(current.achieved_amount)} <span className="text-[var(--text-muted)]">/ {inr(current.target_amount)}</span>
         </p>
       </div>
-      <div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface)]">
+      <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--surface)]">
         <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-2 text-[12px] text-[var(--text-muted)]">
+      <p className="mt-1.5 text-[11.5px] leading-snug text-[var(--text-muted)]">
         {left > 0 ? `${inr(left)} left to collect. ` : 'Target reached. '}
         Only money received counts.
         {current.pending_amount > 0 && ` ${inr(current.pending_amount)} is still due on deals you closed this month.`}
@@ -103,8 +71,6 @@ interface PendingRow {
 }
 
 export function PaymentsPage() {
-  const location = useLocation()
-  const prefillContact = (location.state as { prefillContact?: CrmContact } | null)?.prefillContact ?? null
   const navigate = useNavigate()
   const now = new Date()
   const { show } = useToast()
@@ -113,7 +79,10 @@ export function PaymentsPage() {
   const [correcting, setCorrecting] = useState<CrmPayment | null>(null)
   const [exporting, setExporting] = useState(false)
 
-  const [tab, setTab] = useState<'payments' | 'pending'>('payments')
+  // The tab is in the address, so Back from a payment returns to the list it was opened from.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: 'payments' | 'pending' = searchParams.get('tab') === 'pending' ? 'pending' : 'payments'
+  const setTab = (next: 'payments' | 'pending') => setSearchParams(next === 'pending' ? { tab: next } : {}, { replace: true })
   const [search, setSearch] = useState('')
   const [month, setMonth] = useState(now.getMonth() + 1)
   const [year, setYear] = useState(now.getFullYear())
@@ -130,36 +99,14 @@ export function PaymentsPage() {
   // Subscriptions sold straight from the payment form have no deal, so they are listed separately.
   const { data: pendingSubs = [], isLoading: subsLoading } = usePendingSubscriptions()
 
-  const [formOpen, setFormOpen] = useState(Boolean(prefillContact))
-  const [contact, setContact] = useState<CrmContact | null>(prefillContact)
-  // Set when "Log payment" is tapped on a pending deal — the client is already known.
-  const [dealContactId, setDealContactId] = useState<string | null>(null)
-  // Set too when it was a pending subscription, so the form opens on it.
-  const [pendingSubscriptionId, setPendingSubscriptionId] = useState<string | undefined>(undefined)
-  const formContactId = dealContactId ?? contact?.id ?? null
-
-  function closeForm() {
-    setContact(null)
-    setDealContactId(null)
-    setPendingSubscriptionId(undefined)
-    setFormOpen(false)
-  }
+  const [filtersOpen, setFiltersOpen] = useState(false)
 
   function logForPending(row: PendingRow) {
-    setDealContactId(row.contactId)
-    setPendingSubscriptionId(row.subscriptionId)
-    setContact(null)
-    setFormOpen(true)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    navigate('/payments/new', { state: { contactId: row.contactId, contactName: row.client, subscriptionId: row.subscriptionId } })
   }
 
   function openPayment(payment: CrmPayment) {
-    // Contact pages are keyed by lead id; the API gives each payment its contact's latest lead.
-    if (!payment.lead_id) {
-      show({ title: "This payment's contact isn't in your contacts", tone: 'error' })
-      return
-    }
-    navigate(`/contacts/${payment.lead_id}?tab=payment`)
+    navigate(`/payments/${payment.id}`)
   }
 
   const pendingDeals = (dealsData?.deals ?? []).filter((d) => d.status !== 'canceled' && d.balance_amount > 0)
@@ -211,142 +158,199 @@ export function PaymentsPage() {
     }
   }
 
+  const tool = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border disabled:opacity-50'
+  const plain = 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]'
+  const period = `${MONTHS[month - 1].label} ${year}`
+  const narrowed = Boolean(mop || kind) || month !== now.getMonth() + 1 || year !== now.getFullYear()
+  const onPending = tab === 'pending'
+
   return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <PageHeader
-        title="Payments"
-        subtitle={`${inr(summary?.success_amount ?? 0)} collected`}
-        action={
-          <Button size="sm" onClick={() => (formOpen ? closeForm() : setFormOpen(true))} className="gap-1.5">
-            {formOpen ? <X size={14} /> : <Plus size={14} />}
-            {formOpen ? 'Close' : 'Log Payment'}
-          </Button>
-        }
-      />
-      <div className="space-y-4 p-4">
-        {formOpen && (
-          <div className="space-y-3">
-            {dealContactId ? (
-              <p className="text-[13px] text-[var(--text-muted)]">
-                Logging a payment for <span className="font-semibold text-[var(--text-h)]">{pending.find((r) => r.contactId === dealContactId)?.client ?? 'this client'}</span>
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Payments" />
+      <div className="space-y-2.5 p-3 sm:p-4">
+        {/* The headline figure for the tab being looked at. */}
+        <div className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-bg)] px-3 py-2.5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white">
+              <IndianRupee size={19} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="font-mono-num truncate text-[20px] font-bold leading-tight text-[var(--text-h)]">{inr(onPending ? pendingTotal : (summary?.success_amount ?? 0))}</p>
+              <p className="truncate text-[12px] font-medium text-[var(--text-muted)]">
+                {onPending ? `Still to collect · ${pending.length} item${pending.length === 1 ? '' : 's'}` : `Net collected · ${period}`}
               </p>
-            ) : (
-              <Field label="Contact">
-                <ContactPicker value={contact} onChange={setContact} />
-              </Field>
+            </div>
+            <button type="button" onClick={() => navigate('/payments/new')} aria-label="Log payment" title="Log payment" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white hover:bg-[var(--accent-strong)]">
+              <Plus size={19} />
+            </button>
+          </div>
+          {!onPending && (
+            <dl className="mt-2 grid grid-cols-3 gap-2">
+              {[
+                { label: 'Received', value: inr(summary?.received_amount ?? 0), tone: 'text-[var(--success)]' },
+                { label: 'Refunds', value: inr(summary?.refunded_amount ?? 0), tone: 'text-[var(--error)]' },
+                { label: 'Entries', value: total.toLocaleString(), tone: 'text-[var(--text-h)]' },
+              ].map((x) => (
+                <div key={x.label} className="rounded-lg bg-[var(--surface)] px-2 py-1.5">
+                  <dt className="text-[11px] text-[var(--text-muted)]">{x.label}</dt>
+                  <dd className={`font-mono-num truncate text-[13.5px] font-semibold ${x.tone}`}>{x.value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+
+        <div className="flex gap-1.5" role="group" aria-label="List">
+          {(
+            [
+              { value: 'payments', label: 'All payments' },
+              { value: 'pending', label: `Pending${pending.length ? ` (${pending.length})` : ''}` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              aria-pressed={tab === t.value}
+              onClick={() => setTab(t.value)}
+              className={`h-9 flex-1 rounded-full border text-[13px] font-semibold ${tab === t.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]'}`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {(!onPending || isAdmin) && (
+          <div className="flex items-center justify-end gap-1.5">
+            {!onPending && (
+              <>
+                <div className="min-w-0 flex-1 [&>form]:max-w-none">
+                  <SearchBox value={search} onSubmit={setSearch} placeholder="Search by contact or method…" />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFiltersOpen((v) => !v)}
+                  aria-expanded={filtersOpen}
+                  aria-label="Filters"
+                  title="Month, mode and type"
+                  className={`${tool} ${filtersOpen || narrowed ? 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : plain}`}
+                >
+                  <SlidersHorizontal size={16} />
+                </button>
+              </>
             )}
-            {formContactId && <RecordPaymentForm key={formContactId + (pendingSubscriptionId ?? '')} contactId={formContactId} defaultSubscriptionId={pendingSubscriptionId} onDone={closeForm} onCancel={closeForm} />}
+            {isAdmin && (
+              <>
+                <button type="button" onClick={() => setRefunding(true)} aria-label="Record refund" title="Record refund" className={`${tool} ${plain}`}>
+                  <Undo2 size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void exportCsv()}
+                  disabled={exporting || (onPending ? dealsLoading || subsLoading || pending.length === 0 : isLoading || total === 0)}
+                  aria-label={exporting ? 'Exporting' : 'Export CSV'}
+                  title="Export CSV"
+                  className={`${tool} ${plain}`}
+                >
+                  <Download size={16} className={exporting ? 'animate-pulse' : ''} />
+                </button>
+              </>
+            )}
           </div>
         )}
 
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          items={[
-            { value: 'payments', label: 'All payments' },
-            { value: 'pending', label: `Pending${pending.length ? ` (${pending.length})` : ''}` },
-          ]}
-        />
-
-        {isAdmin && (
-          <div className="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
-            <Button variant="secondary" className="justify-center gap-1.5" onClick={() => setRefunding(true)}>
-              <Undo2 size={14} /> Record refund
-            </Button>
-            <Button
-              variant="secondary"
-              className="justify-center gap-1.5"
-              onClick={() => void exportCsv()}
-              disabled={exporting || (tab === 'pending' ? dealsLoading || subsLoading || pending.length === 0 : isLoading || total === 0)}
-            >
-              <Download size={14} /> {exporting ? 'Exporting…' : 'Export CSV'}
-            </Button>
+        {!onPending && filtersOpen && (
+          <div className="grid grid-cols-2 gap-2">
+            <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={SELECT_CLASSES} aria-label="Month">
+              {MONTHS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+            <Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || now.getFullYear())} aria-label="Year" />
+            <select value={mop} onChange={(e) => setMop(e.target.value)} className={SELECT_CLASSES} aria-label="Payment mode">
+              <option value="">All modes</option>
+              {MOP_FILTERS.map((m) => (
+                <option key={m} value={m}>
+                  {m}
+                </option>
+              ))}
+            </select>
+            <select value={kind} onChange={(e) => setKind(e.target.value as '' | 'payment' | 'refund')} className={SELECT_CLASSES} aria-label="Type">
+              <option value="">Payments & refunds</option>
+              <option value="payment">Payments only</option>
+              <option value="refund">Refunds only</option>
+            </select>
           </div>
         )}
 
         <TargetStrip month={month} year={year} />
 
-        {tab === 'pending' ? (
-          <div className="space-y-3">
-            <Stat label={`Still to collect · ${pending.length} item${pending.length === 1 ? '' : 's'}`} value={inr(pendingTotal)} />
-            {dealsLoading || subsLoading ? (
-              <PageLoader />
-            ) : pending.length === 0 ? (
-              <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">Nothing pending — every deal and subscription is paid in full.</p>
-            ) : (
-              <div className="space-y-2">
-                {pending.map((row) => {
-                  const overdue = row.expected !== null && row.expected < today
-                  return (
-                    <div key={row.key} className="rounded-lg border border-[var(--border)] p-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <p className="truncate text-[13px] font-semibold text-[var(--text-h)]">{row.client}</p>
-                          <p className="truncate text-[12px] text-[var(--text-muted)]">{row.label}</p>
-                        </div>
-                        <p className="font-mono-num shrink-0 text-[14px] font-semibold text-[var(--warning)]">{inr(row.balance)}</p>
+        {onPending ? (
+          dealsLoading || subsLoading ? (
+            <PageLoader />
+          ) : pending.length === 0 ? (
+            <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">Nothing pending — every deal and subscription is paid in full.</p>
+          ) : (
+            <div className="space-y-2">
+              {pending.map((row) => {
+                const overdue = row.expected !== null && row.expected < today
+                return (
+                  <div
+                    key={row.key}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => navigate(`/payments/pending/${row.key}`)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' && e.target === e.currentTarget) navigate(`/payments/pending/${row.key}`)
+                    }}
+                    className={`cursor-pointer rounded-2xl border bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)] ${overdue ? 'border-[var(--error-border)]' : 'border-[var(--border)]'}`}>
+                    <div className="flex items-center gap-2.5">
+                      <Avatar name={row.client} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold leading-tight text-[var(--text-h)]">{row.client}</p>
+                        <p className="truncate text-[12px] text-[var(--text-muted)]">{row.label}</p>
                       </div>
-                      <p className="mt-1 text-[12px] text-[var(--text-muted)]">
-                        Received {inr(row.received)} of {inr(row.total)}
-                      </p>
-                      {row.expected && (
-                        <p className={`mt-0.5 text-[12px] ${overdue ? 'font-medium text-[var(--error)]' : 'text-[var(--text-muted)]'}`}>
-                          {row.expectedLabel} {dateText(row.expected)}
-                          {overdue && ' · overdue'}
-                        </p>
-                      )}
-                      {row.reason && <p className="mt-0.5 text-[12px] text-[var(--text-muted)]">{row.reason}</p>}
-                      <Button size="sm" variant="secondary" className="mt-2" onClick={() => logForPending(row)}>
-                        Log payment
-                      </Button>
+                      <p className="font-mono-num shrink-0 text-[15px] font-bold text-[var(--warning)]">{inr(row.balance)}</p>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+                      <div className="h-full rounded-full bg-[var(--success)]" style={{ width: `${row.total > 0 ? Math.max(0, Math.min(100, (row.received / row.total) * 100)) : 0}%` }} />
+                    </div>
+                    <div className="mt-1.5 flex items-end gap-2">
+                      <div className="min-w-0 flex-1 text-[12px] text-[var(--text-muted)]">
+                        <p>
+                          Received {inr(row.received)} of {inr(row.total)}
+                        </p>
+                        {row.expected && (
+                          <p className={overdue ? 'font-medium text-[var(--error)]' : ''}>
+                            {row.expectedLabel} {dateText(row.expected)}
+                            {overdue && ' · overdue'}
+                          </p>
+                        )}
+                        {row.reason && <p className="truncate">{row.reason}</p>}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          logForPending(row)
+                        }}
+                        className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[var(--accent-bg)] px-3 text-[12.5px] font-semibold text-[var(--accent-strong)]">
+                        <Plus size={15} /> Log payment
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )
         ) : (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <Stat label="Net collected" value={inr(summary?.success_amount ?? 0)} tone="success" />
-              <Stat label="Payments received" value={inr(summary?.received_amount ?? 0)} />
-              <Stat label="Refunds" value={inr(summary?.refunded_amount ?? 0)} tone="error" />
-              <Stat label="Entries" value={total.toLocaleString()} />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className={SELECT_CLASSES} aria-label="Month">
-                {MONTHS.map((m) => (
-                  <option key={m.value} value={m.value}>
-                    {m.label}
-                  </option>
-                ))}
-              </select>
-              <Input type="number" value={year} onChange={(e) => setYear(Number(e.target.value) || now.getFullYear())} aria-label="Year" />
-              <select value={mop} onChange={(e) => setMop(e.target.value)} className={SELECT_CLASSES} aria-label="Payment mode">
-                <option value="">All modes</option>
-                {MOP_FILTERS.map((m) => (
-                  <option key={m} value={m}>
-                    {m}
-                  </option>
-                ))}
-              </select>
-              <select value={kind} onChange={(e) => setKind(e.target.value as '' | 'payment' | 'refund')} className={SELECT_CLASSES} aria-label="Type">
-                <option value="">Payments & refunds</option>
-                <option value="payment">Payments only</option>
-                <option value="refund">Refunds only</option>
-              </select>
-            </div>
-
-            <div className="space-y-2">
-              <SearchBox value={search} onSubmit={setSearch} placeholder="Search by contact or method…" />
-              {search && !isLoading && (
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  {total} {total === 1 ? 'result' : 'results'} for “{search}”
-                </p>
-              )}
-            </div>
-
+            {search && !isLoading && (
+              <p className="text-[12px] text-[var(--text-muted)]">
+                {total} {total === 1 ? 'result' : 'results'} for “{search}”
+              </p>
+            )}
             {isLoading ? (
               <PageLoader />
             ) : payments.length === 0 ? (
@@ -365,10 +369,11 @@ export function PaymentsPage() {
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && e.target === e.currentTarget) openPayment(payment)
                       }}
-                      className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-[var(--border)] p-3"
+                      className="flex cursor-pointer items-center gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-2.5 shadow-[var(--shadow-sm)]"
                     >
-                      <div className="min-w-0">
-                        <p className="truncate text-[13px] font-semibold text-[var(--text-h)]">{payment.contact_name ?? 'Unknown contact'}</p>
+                      <Avatar name={payment.contact_name ?? 'Unknown contact'} size={36} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[13.5px] font-semibold leading-tight text-[var(--text-h)]">{payment.contact_name ?? 'Unknown contact'}</p>
                         <p className="truncate text-[11.5px] text-[var(--text-muted)]">
                           {payment.subscription_name ? `Subscription: ${payment.subscription_name} · ` : ''}
                           {payment.mop} · {dateText(payment.payment_date ?? payment.created_at)}
@@ -379,10 +384,8 @@ export function PaymentsPage() {
                           </p>
                         )}
                       </div>
-                      <div className="ml-auto flex shrink-0 flex-col items-end gap-1">
-                        <span
-                          className={`font-mono-num text-[14px] font-semibold ${isRefund ? 'text-[var(--error)]' : 'text-[var(--text-h)]'} ${voided ? 'line-through opacity-60' : ''}`}
-                        >
+                      <div className="flex shrink-0 flex-col items-end gap-0.5">
+                        <span className={`font-mono-num text-[14px] font-bold ${isRefund ? 'text-[var(--error)]' : 'text-[var(--text-h)]'} ${voided ? 'line-through opacity-60' : ''}`}>
                           {isRefund ? '−' : ''}
                           {inr(payment.amount)}
                         </span>
@@ -397,9 +400,9 @@ export function PaymentsPage() {
                           }}
                           aria-label={`Correct or void this ${isRefund ? 'refund' : 'payment'}`}
                           title="Correct or void"
-                          className="-mr-1.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
                         >
-                          <Pencil size={14} />
+                          <Pencil size={13} />
                         </button>
                       )}
                     </div>

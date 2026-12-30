@@ -100,7 +100,7 @@ function InteractionRow({ item }: { item: CrmInteraction }) {
   const status = STATUS_META[item.status] ?? { label: item.status, tone: 'neutral' as const }
   return (
     <li className="flex items-start gap-3 px-4 py-2.5">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
         <meta.icon size={14} />
       </span>
       <div className="min-w-0 flex-1">
@@ -172,10 +172,10 @@ export function InteractionsTab({
     <div className="space-y-3">
       {mine && (
         <>
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-3">
-            <Kpi icon={UserPlus} label="New leads" value={String(mine.leads.new_this_month)} sub={`${mine.leads.total} assigned now`} to={staffId ? undefined : '/contacts'} />
+          <div className="grid grid-cols-3 gap-2 lg:grid-cols-6">
+            <Kpi color="#db2777" icon={UserPlus} label="New leads" value={String(mine.leads.new_this_month)} sub={`${mine.leads.total} assigned now`} to={staffId ? undefined : '/contacts'} />
             <Kpi
-              icon={PhoneCall}
+              color="#16a36a" icon={PhoneCall}
               label="Calls"
               value={String(mine.calls.total)}
               sub={`${pct(mine.calls.connected, mine.calls.total)}% connected`}
@@ -183,7 +183,7 @@ export function InteractionsTab({
               active={kind === 'call'}
             />
             <Kpi
-              icon={CalendarCheck}
+              color="#2563eb" icon={CalendarCheck}
               label="Meetings attended"
               value={String(mine.meetings.attended)}
               sub={`${mine.meetings.upcoming} upcoming · ${mine.meetings.missed} missed`}
@@ -191,7 +191,7 @@ export function InteractionsTab({
               active={kind === 'meeting'}
             />
             <Kpi
-              icon={Bell}
+              color="#d97706" icon={Bell}
               label="Follow-ups done"
               value={String(mine.followups.done)}
               sub={mine.followups.overdue ? `${mine.followups.overdue} overdue` : `${mine.followups.pending} pending`}
@@ -199,9 +199,9 @@ export function InteractionsTab({
               onClick={() => toggle('followup')}
               active={kind === 'followup'}
             />
-            <Kpi icon={Handshake} label="Deals booked" value={rupees(mine.deals.booked_amount)} sub={`${mine.deals.count} deal${mine.deals.count === 1 ? '' : 's'}`} onClick={onOpenSales} />
+            <Kpi color="#9333ea" icon={Handshake} label="Deals booked" value={rupees(mine.deals.booked_amount)} sub={`${mine.deals.count} deal${mine.deals.count === 1 ? '' : 's'}`} onClick={onOpenSales} />
             <Kpi
-              icon={IndianRupee}
+              color="#0d9488" icon={IndianRupee}
               label="Sales collected"
               value={rupees(mine.collected)}
               tone="success"
@@ -222,20 +222,20 @@ export function InteractionsTab({
         <PageLoader />
       ) : (
         <>
-          <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pt-1">
+          <div className="grid grid-cols-4 border-b border-[var(--border)]">
             {filters.map((f) => (
               <button
                 key={f.value}
                 type="button"
+                aria-pressed={kind === f.value}
                 onClick={() => setKind(f.value)}
                 className={cn(
-                  'flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors',
-                  kind === f.value
-                    ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]'
-                    : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]',
+                  '-mb-px flex min-w-0 flex-col items-center border-b-2 pb-1.5 pt-1 text-[12px] font-semibold',
+                  kind === f.value ? 'border-[var(--accent)] text-[var(--accent-strong)]' : 'border-transparent text-[var(--text-muted)]',
                 )}
               >
-                {f.label} <span className="tabular-nums opacity-70">{f.count}</span>
+                <span className="text-[16px] tabular-nums text-[var(--text-h)]">{f.count}</span>
+                {f.label}
               </button>
             ))}
           </div>
@@ -248,7 +248,7 @@ export function InteractionsTab({
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+            <div className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]">
               {groups.map((g) => (
                 <DayGroup key={g.key} heading={g.heading} rows={g.rows} />
               ))}

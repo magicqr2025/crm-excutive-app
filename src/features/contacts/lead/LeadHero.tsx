@@ -1,4 +1,5 @@
-import { BellOff, Hand, CalendarPlus, Copy, Flag, Mail, Pencil, Phone, PhoneForwarded, Plus, Trash2 } from 'lucide-react'
+import { BellOff, Hand, CalendarPlus, Copy, Flag, Mail, Pencil, Phone, PhoneForwarded, Plus, Trash2, UserRound, Info, X, type LucideIcon } from 'lucide-react'
+import { useState } from 'react'
 import { Avatar } from '@/components/ui/Avatar'
 import { Spinner } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -32,6 +33,8 @@ interface LeadHeroProps {
   stage?: string | null
   status?: string | null
   statusColor?: string | null
+  /** Opens "Stage & status" to change it. */
+  onEditStatus?: () => void
   ownerName?: string | null
   /** For the Inbox button: the owner (and any admin) gets it. */
   ownerStaffId?: string | null
@@ -43,7 +46,7 @@ interface LeadHeroProps {
   children?: React.ReactNode
 }
 
-/** Who the client is and how to reach them. The Call button is the biggest thing on the page. */
+/** Who the client is, what can be done with them, and their details. */
 export function LeadHero({
   contactId,
   name,
@@ -60,6 +63,7 @@ export function LeadHero({
   stage,
   status,
   statusColor,
+  onEditStatus,
   ownerName,
   ownerStaffId,
   unassigned,
@@ -75,157 +79,162 @@ export function LeadHero({
     show(await copyText(phone) ? { title: 'Number copied', tone: 'success' } : { title: 'Could not copy the number', tone: 'error' })
   }
 
+  const claimable = unassigned && Boolean(onAssignToMe)
+  const [open, setOpen] = useState(false)
+  const pill = 'inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--border)] px-3.5 text-[13px] font-medium hover:bg-[var(--surface-hover)]'
+
   return (
-    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-sm)] sm:p-5">
-      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-        <div className="flex min-w-0 items-start gap-3">
-          <Avatar name={name} size={48} />
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <h1 className="min-w-0 flex-1 truncate text-[20px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-h)] sm:text-[22px]">{name}</h1>
+    <section className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+      <div className="flex items-center gap-3">
+        <Avatar name={name} size={46} />
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[17px] font-semibold leading-tight text-[var(--text-h)]">{name}</h1>
+          {phone && (
+            <span className="flex items-center gap-1">
+              <span className="font-mono-num text-[13px] text-[var(--text)]">{phone}</span>
+              <button type="button" onClick={copyPhone} aria-label="Copy number" className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                <Copy size={13} />
+              </button>
+            </span>
+          )}
+          {(status || stage || onEditStatus) && (
+            <button
+              type="button"
+              onClick={onEditStatus}
+              disabled={!onEditStatus}
+              aria-label="Change stage and status"
+              className="mt-0.5 flex max-w-full items-center gap-1.5 rounded-full py-0.5 pl-2 pr-2.5 text-[12px] font-semibold text-[var(--text-h)]"
+              style={{ background: `color-mix(in srgb, ${statusColor || 'var(--accent)'} 16%, transparent)` }}
+            >
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: statusColor || 'var(--accent)' }} />
+              <span className="truncate">{[stage, status].filter(Boolean).join(' · ') || 'Set status'}</span>
+              {onEditStatus && <Pencil size={11} className="shrink-0 text-[var(--text-muted)]" />}
+            </button>
+          )}
+        </div>
+        {/* Everything else about the contact, and the edit buttons, open from here. */}
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-label={onEdit ? 'Edit and details' : 'Details'}
+          className={cn('flex h-9 w-9 shrink-0 items-center justify-center self-start rounded-full border border-[var(--border)]', open ? 'bg-[var(--accent)] text-white' : 'text-[var(--text-h)] hover:bg-[var(--surface-hover)]')}
+        >
+          {open ? <X size={16} /> : onEdit ? <Pencil size={15} /> : <Info size={16} />}
+        </button>
+      </div>
+
+      {unsubscribed && (
+        <p className="mt-1.5 flex items-center gap-1.5 text-[12px] font-medium text-[var(--error)]">
+          <BellOff size={13} className="shrink-0" /> Unsubscribed from WhatsApp
+        </p>
+      )}
+      {children && <div className="mt-1.5 flex flex-wrap gap-1.5">{children}</div>}
+
+      {open && (
+        <div className="mt-2.5 border-t border-[var(--border)] pt-1 text-[13px]">
+          {ownerName && (
+            <DetailRow icon={UserRound} label="Assigned to">
+              <span className="truncate">{ownerStaffId && ownerStaffId === userId ? 'You' : ownerName}</span>
+            </DetailRow>
+          )}
+          {email && (
+            <DetailRow icon={Mail} label="Email">
+              <span className="truncate">{email}</span>
+            </DetailRow>
+          )}
+          {(altPhone || onAltNumber) && (
+            <DetailRow icon={PhoneForwarded} label="Alt. number">
+              {altPhone && <span className="font-mono-num">{altPhone}</span>}
+              {altPhone && onAltNumber && (
+                <button type="button" onClick={onAltNumber} aria-label="Change alternative number" className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+                  <Pencil size={13} />
+                </button>
+              )}
+              {!altPhone && (
+                <button type="button" onClick={onAltNumber} className="inline-flex h-8 items-center gap-1 font-semibold text-[var(--accent-strong)]">
+                  <Plus size={14} /> Add
+                </button>
+              )}
+            </DetailRow>
+          )}
+          {addedAt && (
+            <DetailRow icon={CalendarPlus} label="Added">
+              {formatDate(addedAt)}
+            </DetailRow>
+          )}
+          {unassigned && <p className="py-1.5 text-[12.5px] text-[var(--text-muted)]">Unassigned. Claim it to make it yours; calling it also assigns it to you.</p>}
+          {(onEdit || onDelete) && (
+            <div className="mt-1.5 flex gap-2">
               {onEdit && (
-                <button
-                  type="button"
-                  onClick={onEdit}
-                  aria-label="Edit contact"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-[13px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
-                >
-                  <Pencil size={13} /> Edit
+                <button type="button" onClick={onEdit} className={cn(pill, 'text-[var(--text-h)]')}>
+                  <Pencil size={13} /> Edit contact
                 </button>
               )}
               {onDelete && (
-                <button
-                  type="button"
-                  onClick={onDelete}
-                  aria-label="Delete contact"
-                  title="Delete contact"
-                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border)] text-[var(--error)] hover:bg-[var(--error-bg)]"
-                >
-                  <Trash2 size={15} />
+                <button type="button" onClick={onDelete} className={cn(pill, 'ml-auto text-[var(--error)]')}>
+                  <Trash2 size={14} /> Delete
                 </button>
               )}
             </div>
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[var(--text-muted)]">
-              {phone && (
-                <span className="inline-flex items-center gap-1">
-                  <span className="font-mono-num text-[var(--text-muted)]">{phone}</span>
-                  <button type="button" onClick={copyPhone} aria-label="Copy number" className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
-                    <Copy size={13} />
-                  </button>
-                </span>
-              )}
-              {ownerName && (
-                <span
-                  title={`Assigned to ${ownerName}`}
-                  className="inline-flex max-w-[160px] items-center gap-1.5 rounded-full bg-[var(--surface-hover)] py-0.5 pl-0.5 pr-2.5 text-[11.5px] font-medium text-[var(--text-h)]"
-                >
-                  <Avatar name={ownerName} size={20} />
-                  <span className="truncate">{ownerStaffId && ownerStaffId === userId ? 'You' : ownerName}</span>
-                </span>
-              )}
-            </div>
-            {(email || addedAt || altPhone || onAltNumber || unsubscribed) && (
-              <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12.5px] text-[var(--text-muted)]">
-                {email && (
-                  <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
-                    <Mail size={13} className="shrink-0" />
-                    <span className="truncate text-[var(--text)]">{email}</span>
-                  </span>
-                )}
-                {altPhone && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <PhoneForwarded size={13} className="shrink-0" /> Alt. <span className="font-mono-num text-[var(--text)]">{altPhone}</span>
-                    {onAltNumber && (
-                      <button type="button" onClick={onAltNumber} aria-label="Change alternative number" className="flex h-8 w-8 items-center justify-center rounded-md hover:bg-[var(--surface-hover)]">
-                        <Pencil size={13} />
-                      </button>
-                    )}
-                  </span>
-                )}
-                {!altPhone && onAltNumber && (
-                  <button type="button" onClick={onAltNumber} className="inline-flex h-8 items-center gap-1 font-semibold text-[var(--accent-strong)]">
-                    <Plus size={14} /> Add alt. number
-                  </button>
-                )}
-                {addedAt && (
-                  <span className="inline-flex items-center gap-1.5">
-                    <CalendarPlus size={13} className="shrink-0" /> Added {formatDate(addedAt)}
-                  </span>
-                )}
-                {unsubscribed && (
-                  <span className="inline-flex items-center gap-1.5 text-[var(--error)]">
-                    <BellOff size={13} className="shrink-0" /> Unsubscribed from WhatsApp
-                  </span>
-                )}
-              </div>
-            )}
-            {/* Display only: stage & status are changed from the Stage & Status card in Overview. */}
-            {(status || stage) && (
-              <span
-                className="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold text-[var(--text-h)]"
-                style={{ background: `color-mix(in srgb, ${statusColor || 'var(--accent)'} 16%, transparent)` }}
-              >
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: statusColor || 'var(--accent)' }} />
-                <span className="truncate">
-                  {stage && <span className="font-medium text-[var(--text-muted)]">{stage}</span>}
-                  {stage && status && <span className="font-medium text-[var(--text-muted)]"> · </span>}
-                  {status}
-                </span>
-              </span>
-            )}
-            {unassigned && (
-              <p className="mt-2 text-[12.5px] text-[var(--text-muted)]">Unassigned. Claim it to make it yours; calling it also assigns it to you.</p>
-            )}
-            {children && <div className="mt-2 flex flex-wrap gap-1.5">{children}</div>}
-          </div>
+          )}
         </div>
+      )}
 
-        <div className="flex items-center gap-2">
-          <LeadWhatsAppButtons contactId={contactId} phone={phone} countryCode={countryCode} ownerStaffId={ownerStaffId} />
-          {/* An icon on a phone, so Call keeps its room. */}
-          {onSendFlag && (
-            <button
-              type="button"
-              onClick={onSendFlag}
-              aria-label="Send flag"
-              className="inline-flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full border border-[var(--warning-border)] bg-[var(--warning-bg)] text-[13px] font-semibold text-[var(--warning)] transition-[filter] hover:brightness-95 sm:w-auto sm:px-4"
-            >
-              <Flag size={17} />
-              <span className="max-sm:hidden">Send flag</span>
-            </button>
-          )}
-          {/* Unassigned: Claim is the big button and Call shrinks to a small one. Assigned: no Claim, Call is the big one. */}
-          {unassigned && onAssignToMe && (
-            <button
-              type="button"
-              onClick={onAssignToMe}
-              disabled={isClaiming}
-              aria-label="Claim this lead"
-              className="ml-auto inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-[var(--accent)] px-6 text-[15px] font-semibold text-white shadow-[var(--shadow-sm)] transition-colors hover:bg-[var(--accent-strong)] disabled:cursor-wait disabled:opacity-60 md:ml-0 md:flex-none"
-            >
-              {isClaiming ? <Spinner size={16} /> : <Hand size={17} />}
-              {isClaiming ? 'Claiming…' : 'Claim'}
-            </button>
-          )}
-          {phone && onCall && (
-            <button
-              type="button"
-              onClick={onCall}
-              disabled={isClaiming}
-              aria-label={`Call ${phone}`}
-              className={cn(
-                'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-colors disabled:opacity-60',
-                unassigned && onAssignToMe
-                  ? 'h-11 w-11 shrink-0 border border-[var(--border)] bg-[var(--surface)] text-[var(--accent-strong)] hover:bg-[var(--surface-hover)]'
-                  : 'ml-auto h-11 flex-1 bg-[var(--accent)] px-6 text-[15px] text-white shadow-[var(--shadow-sm)] hover:bg-[var(--accent-strong)] md:ml-0 md:flex-none',
-              )}
-            >
-              <Phone size={17} />
-              {!(unassigned && onAssignToMe) && 'Call'}
-            </button>
-          )}
-        </div>
+      {/* One equal column per action. Unassigned: Claim is the filled button. Assigned: Call is. */}
+      <div className="mx-auto mt-2.5 flex max-w-md items-start border-t border-[var(--border)] pt-2.5">
+        {claimable && (
+          <HeroAction label={isClaiming ? 'Claiming…' : 'Claim'} aria="Claim this lead" onClick={onAssignToMe} disabled={isClaiming} primary>
+            {isClaiming ? <Spinner size={16} /> : <Hand size={17} />}
+          </HeroAction>
+        )}
+        {phone && onCall && (
+          <HeroAction label="Call" aria={`Call ${phone}`} onClick={onCall} disabled={isClaiming} primary={!claimable}>
+            <Phone size={17} />
+          </HeroAction>
+        )}
+        <LeadWhatsAppButtons contactId={contactId} phone={phone} countryCode={countryCode} ownerStaffId={ownerStaffId} size="tile" />
+        {onSendFlag && (
+          <HeroAction label="Send flag" aria="Send flag" onClick={onSendFlag} tone="bg-[var(--warning-bg)] text-[var(--warning)]">
+            <Flag size={17} />
+          </HeroAction>
+        )}
       </div>
     </section>
+  )
+}
+
+function HeroAction({
+  label,
+  aria,
+  onClick,
+  disabled,
+  primary,
+  tone = 'bg-[var(--accent-bg)] text-[var(--accent-strong)]',
+  children,
+}: {
+  label: string
+  aria: string
+  onClick?: () => void
+  disabled?: boolean
+  primary?: boolean
+  tone?: string
+  children: React.ReactNode
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-label={aria} className="flex min-w-0 flex-1 flex-col items-center gap-1 disabled:opacity-60">
+      <span className={cn('flex h-10 w-10 items-center justify-center rounded-full', primary ? 'bg-[var(--accent)] text-white shadow-[var(--shadow-sm)]' : tone)}>{children}</span>
+      <span className="text-[11.5px] font-medium text-[var(--text-h)]">{label}</span>
+    </button>
+  )
+}
+
+function DetailRow({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-10 min-w-0 items-center gap-2.5">
+      <Icon size={15} className="shrink-0 text-[var(--text-muted)]" />
+      <span className="shrink-0 text-[var(--text-muted)]">{label}</span>
+      <span className="flex min-w-0 flex-1 items-center justify-end gap-1.5 text-right font-medium text-[var(--text-h)]">{children}</span>
+    </div>
   )
 }

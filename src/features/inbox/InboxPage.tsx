@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Ban, Bot, Check, CheckCheck, CornerDownLeft, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { AlertCircle, Ban, Bot, Check, CheckCheck, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -20,15 +20,26 @@ type Filter = 'all' | 'unread' | 'open'
 const FILTERS: { value: Filter; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'unread', label: 'Unread' },
-  { value: 'open', label: '24h open' },
+  { value: 'open', label: 'Open' },
 ]
+
+/** The tab and search text stay while the app is open, so coming back from a chat shows the same list. */
+const VIEW_KEY = 'exec_inbox_view'
+function readView(): { search: string; filter: Filter } {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? '{}') as { search?: string; filter?: Filter }
+    return { search: saved.search ?? '', filter: FILTERS.some((f) => f.value === saved.filter) ? saved.filter! : 'all' }
+  } catch {
+    return { search: '', filter: 'all' }
+  }
+}
 
 /** Chat-list preview for a last message that has no text of its own. */
 const EMPTY_PREVIEW: Record<string, string> = {
-  image: 'ðŸ“· Photo',
-  video: 'ðŸŽ¥ Video',
-  audio: 'ðŸŽ¤ Voice note',
-  document: 'ðŸ“„ Document',
+  image: '📷 Photo',
+  video: '🎥 Video',
+  audio: '🎤 Voice note',
+  document: '📄 Document',
   template: 'Template',
   unsupported: 'Unsupported message',
 }
@@ -46,94 +57,94 @@ function DeliveryTick({ status }: { status: NonNullable<Conversation['lastMessag
   return <Check size={13} className="shrink-0" />
 }
 
-// Same card shell as the lead cards (LeadCard): soft ring + shadow, rounded-2xl.
-const CARD =
-  'flex w-full gap-3 rounded-2xl bg-[var(--surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 transition-[box-shadow,background-color] hover:shadow-[0_10px_24px_-14px_rgba(29,22,56,0.25)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]'
+// A flat chat-list row, as in WhatsApp: the avatar, then the text with a hairline under it.
+const ROW =
+  'relative flex w-full items-stretch gap-3 border-b border-[var(--border)] pl-4 text-left transition-colors hover:bg-[var(--surface-hover)] active:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]'
+const ROW_BODY = 'min-w-0 flex-1 py-3 pr-4'
+const CHIP = 'inline-flex max-w-full items-center gap-1 rounded-md px-1.5 py-0.5 font-medium'
 
 function ConversationRow({ conversation: c, agentName, onOpen }: { conversation: Conversation; agentName?: string; onOpen: () => void }) {
   const last = c.lastMessage
   const awaiting = isAwaiting(c)
   const unread = c.unreadCount > 0
   const tags = c.tags ?? []
+  const ai = aiBadge(c.ai)
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className={cn(CARD, 'items-start', unread ? 'bg-[color-mix(in_srgb,var(--accent)_5%,var(--surface))] ring-[var(--accent-border)]' : 'ring-[var(--border)]')}
-    >
-      {/* Avatar with a dot while the customer is waiting for an answer. */}
-      <span className="relative shrink-0">
-        <Avatar name={c.contactName} size={46} />
-        {awaiting && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-3 w-3 rounded-full bg-[var(--success)] ring-2 ring-[var(--surface)]" />}
+    <button type="button" onClick={onOpen} className={ROW}>
+      {/* A bar on the right edge marks a customer who is waiting for an answer. */}
+      {awaiting && (
+        <>
+          <span aria-hidden className="absolute inset-y-2 right-0 w-1 rounded-l-full bg-[var(--success)]" />
+          <span className="sr-only">Awaiting reply</span>
+        </>
+      )}
+      <span className="shrink-0 self-center">
+        <Avatar name={c.contactName} size={50} />
       </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-center justify-between gap-2">
-          <span className={cn('truncate text-[14.5px] leading-tight tracking-[-0.01em] text-[var(--text-h)]', unread ? 'font-bold' : 'font-semibold')}>{c.contactName}</span>
-          <span className={cn('shrink-0 font-mono-num text-[11px]', unread ? 'font-semibold text-[var(--accent-strong)]' : 'text-[var(--text-muted)]')}>
-            {formatListTime(c.lastMessageAt)}
-          </span>
-        </div>
-        <div className="mt-1 flex items-center justify-between gap-2">
-          {/* Who spoke last: "You:" + delivery ticks for ours, darker when it is the customer's turn. */}
-          <p className={cn('flex min-w-0 items-center gap-1 text-[13px]', unread || awaiting ? 'font-medium text-[var(--text-h)]' : 'text-[var(--text-muted)]')}>
+      <div className={cn(ROW_BODY, 'flex gap-2')}>
+        <div className="min-w-0 flex-1">
+          <span className={cn('block truncate text-[15.5px] leading-5 text-[var(--text-h)]', unread ? 'font-bold' : 'font-semibold')}>{c.contactName}</span>
+          {/* Who spoke last: delivery ticks + "You:" for ours, darker while the message is unread or unanswered. */}
+          <p className={cn('mt-1 flex min-w-0 items-center gap-1 text-[13.5px]', unread || awaiting ? 'font-semibold text-[var(--text-h)]' : 'text-[var(--text-muted)]')}>
             {last?.direction === 'out' && (
               <>
                 <DeliveryTick status={last.status} />
-                <span className="shrink-0 font-medium text-[var(--text-h)]">You:</span>
+                <span className="shrink-0">You:</span>
               </>
             )}
             <span className="truncate">{last ? last.body || EMPTY_PREVIEW[last.kind ?? ''] || 'Attachment' : 'No messages yet'}</span>
           </p>
+          {(c.blocked || c.inTrash || tags.length > 0 || ai) && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-1 text-[10.5px]">
+              {c.inTrash && (
+                <span className={cn(CHIP, 'bg-[var(--error-bg)] text-[var(--error)]')}>
+                  <Trash2 size={10} /> In Trash
+                </span>
+              )}
+              {c.blocked && (
+                <span className={cn(CHIP, 'bg-[var(--error-bg)] text-[var(--error)]')}>
+                  <Ban size={10} /> Blocked
+                </span>
+              )}
+              {ai && (
+                <span
+                  className={cn(
+                    CHIP,
+                    ai.tone === 'accent' && 'bg-[var(--accent-bg)] text-[var(--accent-strong)]',
+                    ai.tone === 'warning' && 'bg-[var(--warning-bg)] text-[var(--warning)]',
+                    ai.tone === 'neutral' && 'bg-[var(--surface-hover)] text-[var(--text-muted)]',
+                  )}
+                >
+                  <Bot size={10} /> {ai.label}
+                </span>
+              )}
+              {tags.map((tag) => (
+                <span key={tag} className={cn(CHIP, 'bg-[var(--surface-hover)] text-[var(--text-muted)]')}>
+                  <span className="truncate">#{tag}</span>
+                </span>
+              ))}
+            </div>
+          )}
+        </div>
+        {/* Right column: whose chat it is on top, the unread count, then the time at the bottom. */}
+        <div className="flex shrink-0 flex-col items-end justify-between gap-1">
+          {agentName ? (
+            <span className="inline-flex h-5 max-w-[110px] items-center gap-1 text-[11.5px] font-medium text-[var(--text-muted)]">
+              <Avatar name={agentName} size={16} />
+              <span className="truncate">{agentName.split(' ')[0]}</span>
+            </span>
+          ) : (
+            <span className="h-5" />
+          )}
           {unread && (
-            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 font-mono-num text-[11px] font-bold text-[var(--ink)]">
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-[11px] font-bold text-[var(--ink)]">
               {c.unreadCount}
             </span>
           )}
+          <span className={cn('text-[11.5px]', unread ? 'font-bold text-[var(--accent-strong)]' : 'font-medium text-[var(--text-muted)]')}>
+            {formatListTime(c.lastMessageAt)}
+          </span>
         </div>
-        {(c.blocked || c.inTrash || (awaiting && !unread) || agentName || tags.length > 0 || aiBadge(c.ai)) && (
-          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11.5px]">
-            {c.inTrash && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error-bg)] px-2 py-0.5 font-semibold text-[var(--error)]">
-                <Trash2 size={11} /> In Trash
-              </span>
-            )}
-            {c.blocked && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--error-bg)] px-2 py-0.5 font-semibold text-[var(--error)]">
-                <Ban size={11} /> Blocked
-              </span>
-            )}
-            {aiBadge(c.ai) && (
-              <span
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold',
-                  aiBadge(c.ai)!.tone === 'accent' && 'bg-[var(--accent-bg)] text-[var(--accent-strong)]',
-                  aiBadge(c.ai)!.tone === 'warning' && 'bg-[var(--warning-bg)] text-[var(--warning)]',
-                  aiBadge(c.ai)!.tone === 'neutral' && 'bg-[var(--surface-hover)] text-[var(--text-muted)]',
-                )}
-              >
-                <Bot size={11} /> {aiBadge(c.ai)!.label}
-              </span>
-            )}
-            {awaiting && !unread && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-semibold text-[var(--success)]">
-                <CornerDownLeft size={11} /> Awaiting reply
-              </span>
-            )}
-            {/* Whose chat it is: the same owner pill as the lead cards. */}
-            {agentName && (
-              <span className="inline-flex max-w-[140px] items-center gap-1.5 rounded-full bg-[var(--surface-hover)] py-0.5 pl-0.5 pr-2 font-medium text-[var(--text-h)]">
-                <Avatar name={agentName} size={18} />
-                <span className="truncate">{agentName.split(' ')[0]}</span>
-              </span>
-            )}
-            {tags.map((tag) => (
-              <span key={tag} className="inline-flex max-w-full items-center gap-0.5 px-1 py-0.5 text-[var(--text-muted)]">
-                <span className="opacity-60">#</span>
-                <span className="truncate">{tag}</span>
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     </button>
   )
@@ -142,11 +153,14 @@ function ConversationRow({ conversation: c, agentName, onOpen }: { conversation:
 /** A pipeline lead nobody has chatted with yet: tap to start the conversation. */
 function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} disabled={disabled} className={cn(CARD, 'items-center ring-[var(--border)] disabled:opacity-60')}>
-      <Avatar name={lead.contact_name ?? 'Unknown'} size={42} />
-      <div className="min-w-0 flex-1">
+    <button type="button" onClick={onOpen} disabled={disabled} className={cn(ROW, 'disabled:opacity-60')}>
+      <span className="shrink-0 self-center">
+        <Avatar name={lead.contact_name ?? 'Unknown'} size={50} />
+      </span>
+      <div className={cn(ROW_BODY, 'flex items-center gap-2')}>
+        <div className="min-w-0 flex-1">
         <p className="truncate text-[14.5px] font-semibold leading-tight text-[var(--text-h)]">{lead.contact_name ?? 'Unknown contact'}</p>
-        <p className="mt-1 truncate font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? 'â€”'}</p>
+        <p className="mt-1 truncate font-mono-num text-[12.5px] text-[var(--text-muted)]">{lead.contact_phone ?? '—'}</p>
         {lead.lead_status && (
           <span
             className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-[var(--text-h)]"
@@ -156,10 +170,11 @@ function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean;
             <span className="truncate">{lead.lead_status}</span>
           </span>
         )}
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-bg)] px-3 py-1.5 text-[12px] font-semibold text-[var(--accent-strong)]">
+          <MessageCirclePlus size={14} /> Start chat
+        </span>
       </div>
-      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-bg)] px-3 py-1.5 text-[12px] font-semibold text-[var(--accent-strong)]">
-        <MessageCirclePlus size={14} /> Start chat
-      </span>
     </button>
   )
 }
@@ -181,8 +196,15 @@ function ListNote({ icon: Icon, title, hint, tone = 'muted', action }: { icon: t
 export function InboxPage() {
   const navigate = useNavigate()
   const { show } = useToast()
-  const [search, setSearch] = useState('')
-  const [filter, setFilter] = useState<Filter>('all')
+  const [search, setSearch] = useState(() => readView().search)
+  const [filter, setFilter] = useState<Filter>(() => readView().filter)
+  useEffect(() => {
+    try {
+      sessionStorage.setItem(VIEW_KEY, JSON.stringify({ search, filter }))
+    } catch {
+      // Storage unavailable: the view just isn't remembered.
+    }
+  }, [search, filter])
   const [filters, setFiltersState] = useState<InboxFilters>(readInboxFilters)
   const [filterOpen, setFilterOpen] = useState(false)
   // The 24h-window filter compares against this; refreshed each minute.
@@ -253,76 +275,71 @@ export function InboxPage() {
   const renderChat = (c: Conversation) => <ConversationRow key={c.id} conversation={c} agentName={agentFor(c)} onOpen={() => navigate(`/inbox/${c.id}`)} />
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-[var(--bg)]">
-      <div className="shrink-0 space-y-3 px-3 pb-3 pt-3 sm:px-4">
+    <div className="mx-auto flex h-full w-full max-w-2xl flex-col bg-[var(--surface)]">
+      <div className="shrink-0 space-y-3 px-3 pb-2 pt-3 sm:px-4">
         <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <SearchBox value={search} onSubmit={setSearch} placeholder="Search name or number" />
-          </div>
-          <button
-            type="button"
-            onClick={() => setFilterOpen(true)}
-            aria-label={activeFilters > 0 ? `Filters, ${activeFilters} on` : 'Filters'}
-            className={cn(
-              'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ring-1 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
-              activeFilters > 0 ? 'bg-[var(--accent)] text-[var(--ink)] ring-[var(--accent)]' : 'bg-[var(--surface)] text-[var(--text-muted)] ring-[var(--border)] hover:text-[var(--text-h)]',
-            )}
-          >
-            <SlidersHorizontal size={18} />
-            {activeFilters > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text-h)] px-1 font-mono-num text-[11px] font-bold text-[var(--surface)]">
-                {activeFilters}
-              </span>
-            )}
-          </button>
-        </div>
-        {/* Filters: chips with their own count bubble; the chosen one is filled violet. */}
-        <div className="scrollbar-thin -mx-3 flex gap-2 overflow-x-auto px-3 sm:-mx-4 sm:px-4" role="tablist" aria-label="Filter chats">
-          {FILTERS.map((f) => {
-            const on = filter === f.value
-            return (
-              <button
-                key={f.value}
-                type="button"
-                role="tab"
-                aria-selected={on}
-                onClick={() => setFilter(f.value)}
-                className={cn(
-                  'flex h-9 shrink-0 items-center gap-2 rounded-full pl-3.5 pr-1.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
-                  on
-                    ? 'bg-[var(--accent)] text-[var(--ink)]'
-                    : 'bg-[var(--surface)] text-[var(--text-muted)] ring-1 ring-[var(--border)] hover:text-[var(--text-h)]',
-                )}
-              >
-                {f.label}
-                <span
+          <div className="scroll-x-quiet flex min-w-0 flex-1 items-center gap-2" role="tablist" aria-label="Filter chats">
+            {FILTERS.map((f) => {
+              const on = filter === f.value
+              return (
+                <button
+                  key={f.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setFilter(f.value)}
                   className={cn(
-                    'min-w-6 rounded-full px-1.5 py-0.5 text-center font-mono-num text-[11px] font-bold',
-                    on ? 'bg-white/20' : f.value === 'unread' && counts.unread > 0 ? 'bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'bg-[var(--surface-hover)]',
+                    'flex h-10 shrink-0 items-center gap-1.5 rounded-full pl-3.5 pr-2 text-[13.5px] font-semibold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]',
+                    on ? 'bg-[var(--accent)] text-[var(--ink)]' : 'bg-[var(--surface-hover)] text-[var(--text)]',
                   )}
                 >
-                  {counts[f.value]}
-                </span>
-              </button>
-            )
-          })}
+                  {f.label}
+                  <span
+                    className={cn(
+                      'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+                      on ? 'bg-[var(--surface)] text-[var(--accent-strong)]' : 'bg-[var(--surface)] text-[var(--text-h)]',
+                    )}
+                  >
+                    {counts[f.value]}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
           {activeFilters > 0 && (
             <button
               type="button"
               onClick={() => setFilters(EMPTY_INBOX_FILTERS)}
               aria-label="Clear filters"
               title="Clear filters"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--error)] ring-1 ring-[var(--border)] hover:bg-[var(--error-bg)]"
+              className="flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-[var(--error)] hover:bg-[var(--error-bg)]"
             >
               <X size={16} />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setFilterOpen(true)}
+            aria-label={activeFilters > 0 ? `Filters, ${activeFilters} on` : 'Filters'}
+            className={cn(
+              'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
+              activeFilters > 0 ? 'bg-[var(--accent)] text-[var(--ink)]' : 'bg-[var(--surface-hover)] text-[var(--text-h)]',
+            )}
+          >
+            <SlidersHorizontal size={18} />
+            {activeFilters > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--text-h)] px-1 text-[11px] font-bold text-[var(--surface)]">
+                {activeFilters}
+              </span>
+            )}
+          </button>
         </div>
+        <SearchBox value={search} onSubmit={setSearch} placeholder="Search name or number" />
       </div>
 
       <InboxFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} filters={filters} onApply={setFilters} />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-6 sm:px-4">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         {isLoading ? (
           <PageLoader />
         ) : isError ? (
@@ -331,7 +348,7 @@ export function InboxPage() {
           pipeline && leadsPage.isLoading ? (
             <PageLoader />
           ) : search ? (
-            <ListNote icon={Search} title={`No chats match â€œ${search}â€`} hint="Try a name or the last digits of the number." />
+            <ListNote icon={Search} title={`No chats match “${search}”`} hint="Try a name or the last digits of the number." />
           ) : activeFilters > 0 ? (
             <ListNote
               icon={SlidersHorizontal}
@@ -349,16 +366,18 @@ export function InboxPage() {
             <ListNote icon={MessagesSquare} title="No chats yet" hint="Open one of your leads and tap Inbox to start a WhatsApp chat." />
           )
         ) : (
-          <div className="flex flex-col gap-2">
-            {visible.map(renderChat)}
+          <div className="flex flex-col">
+            {visible.length > 0 && <div>{visible.map(renderChat)}</div>}
             {noChatLeads.length > 0 && (
               <>
-                <p className="sticky top-0 z-[1] -mx-3 mt-2 bg-[var(--bg)]/95 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)] backdrop-blur sm:-mx-4 sm:px-5">
-                  No chat yet Â· <span className="font-mono-num">{noChatLeads.length}</span>
+                <p className="sticky top-0 z-[1] bg-[var(--bg)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+                  No chat yet · <span className="font-mono-num">{noChatLeads.length}</span>
                 </p>
-                {noChatLeads.map((lead) => (
-                  <LeadRow key={lead.id} lead={lead} disabled={startConversation.isPending} onOpen={() => openLead(lead.contact_id)} />
-                ))}
+                <div>
+                  {noChatLeads.map((lead) => (
+                    <LeadRow key={lead.id} lead={lead} disabled={startConversation.isPending} onOpen={() => openLead(lead.contact_id)} />
+                  ))}
+                </div>
               </>
             )}
             {pipeline && <InfiniteScrollFooter hasNextPage={Boolean(leadsPage.hasNextPage)} isFetchingNextPage={leadsPage.isFetchingNextPage} onLoadMore={() => void leadsPage.fetchNextPage()} />}

@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { WEEKDAYS, type Range } from './availabilityForm'
 
-const TIME_CLASS = 'h-11 w-0 min-w-0 flex-1 text-center'
+const TIME_CLASS = 'h-11 w-0 min-w-0 flex-1 rounded-xl text-center'
 
 export function TimeRange({ value, onChange, label }: { value: Range; onChange: (next: Range) => void; label: string }) {
   return (
@@ -25,11 +25,14 @@ export function WeeklyHours({ value, onChange }: { value: Record<number, Range[]
       {WEEKDAYS.map((day) => {
         const ranges = value[day.value] ?? []
         return (
-          <div key={day.value} className="rounded-xl px-3 py-1.5 ring-1 ring-[var(--border)]">
+          <div key={day.value} className={`rounded-xl border px-3 py-1.5 ${ranges.length > 0 ? 'border-[var(--accent-border)]' : 'border-[var(--border)] bg-[var(--surface-hover)]'}`}>
             <label className="flex min-h-11 cursor-pointer items-center gap-3">
-              <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setDay(day.value, e.target.checked ? [{ start: '09:00', end: '17:00' }] : [])} className="h-5 w-5 accent-[var(--accent)]" />
+              <input type="checkbox" checked={ranges.length > 0} onChange={(e) => setDay(day.value, e.target.checked ? [{ start: '09:00', end: '17:00' }] : [])} className="peer sr-only" />
               <span className="flex-1 text-[14px] font-medium text-[var(--text-h)]">{day.long}</span>
               {ranges.length === 0 && <span className="text-[12.5px] text-[var(--text-muted)]">Unavailable</span>}
+              <span aria-hidden className={`flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--accent)] ${ranges.length > 0 ? 'bg-[var(--success)]' : 'bg-[var(--border)]'}`}>
+                <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${ranges.length > 0 ? 'translate-x-5' : ''}`} />
+              </span>
             </label>
             {ranges.length > 0 && (
               <div className="space-y-2 pb-1.5">

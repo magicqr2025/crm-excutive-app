@@ -1,6 +1,7 @@
 import { PageLoader } from '@/components/ui/Spinner'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useAuthStore } from '@/store/useAuthStore'
 import { useLead } from '@/api/queries'
 import { fetchNextQueueLead } from '@/api/crmApi'
@@ -52,17 +53,16 @@ export function LeadCallingPage() {
   }
 
   return (
-    <div className="flex h-full flex-col bg-[var(--surface)]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] px-4 py-2.5">
-        <button
-          onClick={() => navigate(leadsListUrl)}
-          aria-label="Back to leads"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-        >
-          <ArrowLeft size={17} />
-        </button>
-        <p className="text-[13.5px] font-semibold text-[var(--text-h)]">Lead Details</p>
-      </div>
+    <div className="flex h-full flex-col">
+      <PageHeader
+        title="Lead details"
+        // Its own Back: it returns to this pipeline's list with the same search and filters.
+        leading={
+          <button type="button" onClick={() => navigate(leadsListUrl)} aria-label="Back to leads" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]">
+            <ArrowLeft size={17} />
+          </button>
+        }
+      />
 
       <ContactDetailView
         key={lead.id}

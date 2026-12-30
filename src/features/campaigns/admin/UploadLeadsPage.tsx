@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Download, FileSpreadsheet, Upload } from 'lucide-react'
+import { Check, ClipboardCheck, Download, FileSpreadsheet, Filter, History as HistoryIcon, Tag, Upload, UserCheck, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
@@ -13,7 +13,8 @@ import { uploadBody, uploadLeads, type UploadAssignMode, type UploadInput } from
 import type { Pipeline, PipelineAgent } from '@/api/pipelineApi'
 import { downloadCsv } from '@/lib/csv'
 import { cn } from '@/lib/utils'
-import { SaveBar, Section, TeamHeader } from '@/features/team/teamParts'
+import { FormSection } from '@/features/meetings/MeetingCreateForm'
+import { SaveBar } from '@/features/team/teamParts'
 import { useTeam } from '@/features/team/teamQueries'
 import { errorText, staffName } from '@/features/team/teamUtils'
 import { StageStatusFields, type StageStatus } from './StageStatusFields'
@@ -30,23 +31,33 @@ export function UploadLeadsPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <TeamHeader title="Bulk upload" subtitle={pipeline.data?.name} backTo={`/campaigns/${campaignId}/leads`} />
-      <div role="tablist" className="flex shrink-0 gap-1 border-b border-[var(--border)] px-4 md:px-6">
-        {[
-          { value: false, label: 'New upload' },
-          { value: true, label: 'Upload history' },
-        ].map((t) => (
-          <button
-            key={t.label}
-            type="button"
-            role="tab"
-            aria-selected={history === t.value}
-            onClick={() => setParams(t.value ? { view: 'history' } : {}, { replace: true })}
-            className={cn('-mb-px h-11 border-b-2 px-3 text-[13px] font-medium', history === t.value ? 'border-[var(--accent)] text-[var(--text-h)]' : 'border-transparent text-[var(--text-muted)]')}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mx-auto w-full max-w-3xl shrink-0 space-y-2 px-3 pt-3 md:px-6">
+        {pipeline.data && (
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-h)]">
+            <Filter size={14} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
+            <span className="truncate">{pipeline.data.name}</span>
+          </p>
+        )}
+        <div role="tablist" className="grid grid-cols-2 gap-2">
+          {[
+            { value: false, label: 'New upload', icon: Upload },
+            { value: true, label: 'Upload history', icon: HistoryIcon },
+          ].map((t) => (
+            <button
+              key={t.label}
+              type="button"
+              role="tab"
+              aria-selected={history === t.value}
+              onClick={() => setParams(t.value ? { view: 'history' } : {}, { replace: true })}
+              className={cn(
+                'flex h-10 items-center justify-center gap-1.5 rounded-full border text-[13px] font-semibold',
+                history === t.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
+              )}
+            >
+              <t.icon size={15} aria-hidden /> {t.label}
+            </button>
+          ))}
+        </div>
       </div>
       {pipeline.isLoading || agents.isLoading ? (
         <PageLoader />
@@ -65,24 +76,34 @@ function History({ pipeline }: { pipeline: Pipeline }) {
   const files = pipeline.uploaded_files ?? []
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl px-4 py-4 md:px-6">
+      <div className="mx-auto w-full max-w-3xl px-3 py-3 md:px-6">
         {files.length === 0 ? (
-          <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">No files uploaded yet.</p>
+          <div className="flex flex-col items-center gap-2 py-12 text-[13px] text-[var(--text-muted)]">
+            <FileSpreadsheet size={28} aria-hidden />
+            No files uploaded yet.
+          </div>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
             {files.map((file) => (
-              <li key={file.id} className="rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+              <li key={file.id} className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
                 <div className="flex items-start gap-2.5">
-                  <FileSpreadsheet size={17} aria-hidden className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
+                  <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+                    <FileSpreadsheet size={18} />
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block break-all text-[13.5px] font-semibold text-[var(--text-h)]">{file.file_name}</span>
                     <span className="block text-[12px] text-[var(--text-muted)]">{new Date(file.created_at).toLocaleString()}</span>
                   </span>
                   <Badge tone={file.status === 'completed' ? 'success' : file.status === 'failed' ? 'error' : 'warning'}>{file.status}</Badge>
                 </div>
-                <p className="mt-2 text-[12.5px] text-[var(--text)]">
-                  <span className="font-mono-num font-semibold">{file.created_count}</span> added · <span className="font-mono-num font-semibold">{file.duplicate_count}</span> duplicates skipped
-                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[12px] font-medium">
+                  <span className="rounded-full bg-[color-mix(in_srgb,var(--success)_14%,transparent)] px-2.5 py-1 text-[var(--success)]">
+                    <span className="font-mono-num font-semibold">{file.created_count}</span> added
+                  </span>
+                  <span className="rounded-full bg-[var(--surface-hover)] px-2.5 py-1 text-[var(--text-h)]">
+                    <span className="font-mono-num font-semibold">{file.duplicate_count}</span> duplicates skipped
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
@@ -186,6 +207,9 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
     return (
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-8">
         <div className="mx-auto max-w-md space-y-4 rounded-2xl bg-[var(--surface)] p-5 text-center ring-1 ring-[var(--border)]">
+          <span aria-hidden className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[var(--success)] text-white">
+            <Check size={28} />
+          </span>
           <p className="text-[16px] font-semibold text-[var(--text-h)]">Upload finished</p>
           <p className="text-[13.5px] text-[var(--text)]">
             <span className="font-mono-num text-[22px] font-semibold">{result.created_count}</span> leads added
@@ -218,27 +242,35 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-3xl space-y-4 px-4 py-4 md:px-6">
-          <ol className="grid grid-cols-3 gap-1.5">
+        <div className="mx-auto w-full max-w-3xl space-y-3 px-3 py-3 md:px-6">
+          <ol className="flex items-center gap-2">
             {STEPS.map((label, i) => (
-              <li
-                key={label}
-                aria-current={i === step ? 'step' : undefined}
-                className={cn('rounded-lg border px-2 py-1.5 text-center text-[12px] font-medium', i === step ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] text-[var(--text-muted)]')}
-              >
-                {i + 1}. {label}
+              <li key={label} aria-current={i === step ? 'step' : undefined} className={cn('flex items-center gap-2', i < STEPS.length - 1 && 'flex-1')}>
+                <span
+                  className={cn(
+                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[12px] font-bold',
+                    i <= step ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-hover)] text-[var(--text-muted)]',
+                  )}
+                >
+                  {i < step ? <Check size={14} aria-hidden /> : i + 1}
+                </span>
+                <span className={cn('whitespace-nowrap text-[12px] font-semibold', i === step ? 'text-[var(--text-h)]' : 'text-[var(--text-muted)]')}>{label}</span>
+                {i < STEPS.length - 1 && <span aria-hidden className={cn('h-0.5 flex-1 rounded-full', i < step ? 'bg-[var(--accent)]' : 'bg-[var(--border)]')} />}
               </li>
             ))}
           </ol>
 
           {step === 0 && (
-            <Section title="CSV file" hint="A header row with Name and Phone.">
-              <Button variant="ghost" onClick={() => downloadCsv('sample-leads.csv', [['Name', 'Phone'], ['John Doe', '9876543210'], ['Jane Smith', '9123456780']])}>
+            <FormSection icon={FileSpreadsheet} title="CSV file">
+              <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--accent-bg)] px-4 py-7 text-center">
+                <span aria-hidden className="flex h-12 w-12 items-center justify-center rounded-full bg-[var(--accent)] text-white">
+                  <Upload size={22} />
+                </span>
+                <span className="break-all text-[14px] font-semibold text-[var(--text-h)]">{fileName || 'Choose a CSV file'}</span>
+                <span className="text-[12px] text-[var(--text-muted)]">A header row with Name and Phone.</span>
+              </button>
+              <button type="button" onClick={() => downloadCsv('sample-leads.csv', [['Name', 'Phone'], ['John Doe', '9876543210'], ['Jane Smith', '9123456780']])} className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--border)] text-[13px] font-semibold text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
                 <Download size={14} /> Download sample file
-              </Button>
-              <button type="button" onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--border)] px-4 py-8 text-center">
-                <Upload size={22} className="text-[var(--text-muted)]" />
-                <span className="break-all text-[13.5px] font-medium text-[var(--text-h)]">{fileName || 'Choose a CSV file'}</span>
               </button>
               <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
               {fileProblem && <p className="text-[12.5px] text-[var(--error)]">{fileProblem}</p>}
@@ -251,15 +283,17 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                   <Preview rows={file.rows} />
                 </>
               )}
-            </Section>
+            </FormSection>
           )}
 
           {step === 1 && (
             <>
-              <Section title="Lead status" hint="Every lead in this file starts with it.">
+              <FormSection icon={ClipboardCheck} title="Lead status">
+                <p className="text-[12px] text-[var(--text-muted)]">Every lead in this file starts with it.</p>
                 <StageStatusFields value={status} onChange={setPicked} noneLabel="No status" />
-              </Section>
-              <Section title="Labels" hint="Added to every lead in this file.">
+              </FormSection>
+              <FormSection icon={Tag} title="Labels">
+                <p className="text-[12px] text-[var(--text-muted)]">Added to every lead in this file.</p>
                 {labels.length > 0 && (
                   <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
                     {labels.map((l) => {
@@ -284,12 +318,13 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                     {createLabel.isPending ? 'Adding…' : 'Add label'}
                   </Button>
                 </div>
-              </Section>
-              <Section title="Assign to staff" hint="This applies to this file only; the pipeline’s settings don’t change.">
+              </FormSection>
+              <FormSection icon={Users} title="Assign to staff">
+                <p className="text-[12px] text-[var(--text-muted)]">This applies to this file only; the pipeline’s settings don’t change.</p>
                 <fieldset className="space-y-2">
                   <legend className="sr-only">Assign to staff</legend>
                   {assignChoices.map((c) => (
-                    <label key={c.value} className={cn('flex cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-3', assignMode === c.value ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]')}>
+                    <label key={c.value} className={cn('flex cursor-pointer items-start gap-2.5 rounded-xl border p-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[var(--accent)]', assignMode === c.value ? 'border-[var(--accent)] bg-[var(--accent-bg)]' : 'border-[var(--border)]')}>
                       <input
                         type="radio"
                         name="upload-assign"
@@ -298,8 +333,11 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                           setAssignMode(c.value)
                           setStaffIds([])
                         }}
-                        className="mt-0.5 h-4 w-4 accent-[var(--accent)]"
+                        className="sr-only"
                       />
+                      <span aria-hidden className={cn('flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2', assignMode === c.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)]')}>
+                        {assignMode === c.value && <Check size={13} />}
+                      </span>
                       <span>
                         <span className="block text-[13.5px] font-semibold text-[var(--text-h)]">{c.label}</span>
                         <span className="block text-[12px] text-[var(--text-muted)]">{c.text}</span>
@@ -327,6 +365,9 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                                 }
                                 className="h-4 w-4 accent-[var(--accent)]"
                               />
+                              <span aria-hidden className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--surface-hover)] text-[12px] font-bold text-[var(--text-h)]">
+                                {staffName(m).slice(0, 2).toUpperCase()}
+                              </span>
                               <span className="min-w-0 flex-1 truncate text-[13.5px] text-[var(--text-h)]">{staffName(m)}</span>
                               {reason && <span className="shrink-0 text-[11.5px] text-[var(--warning)]">{reason}</span>}
                             </label>
@@ -335,12 +376,13 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                       })}
                     </ul>
                   ))}
-              </Section>
+              </FormSection>
             </>
           )}
 
           {step === 2 && file && (
-            <Section title="Check before uploading" hint="Duplicates are checked across all pipelines and skipped.">
+            <FormSection icon={UserCheck} title="Check before uploading">
+              <p className="text-[12px] text-[var(--text-muted)]">Duplicates are checked across all pipelines and skipped.</p>
               <dl className="divide-y divide-[var(--border)] text-[13.5px]">
                 {[
                   ['File', fileName],
@@ -358,7 +400,7 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
               </dl>
               {fileProblem && <p className="text-[12.5px] text-[var(--error)]">{fileProblem}</p>}
               <Preview rows={file.rows} />
-            </Section>
+            </FormSection>
           )}
         </div>
       </div>

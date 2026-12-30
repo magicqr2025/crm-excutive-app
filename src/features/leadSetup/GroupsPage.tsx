@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Pencil, Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Input, Textarea } from '@/components/ui/Input'
@@ -19,40 +19,43 @@ export function GroupsPage() {
   const remove = useSetupAction((groupId: string) => deleteGroup(groupId), 'Group deleted', REFRESH)
 
   return (
-    <SetupPage
-      title="Contact Groups"
-      subtitle="To fill a group, select contacts on the Contacts page."
-      query={query}
-      action={
-        <Button onClick={() => setEditing('new')}>
-          <Plus size={15} /> Add group
+    <SetupPage bare title="Groups" subtitle="To fill a group, select contacts on the Contacts page." query={query} action={null}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[12.5px] text-[var(--text-muted)]">
+          {groups.length} group{groups.length === 1 ? '' : 's'}
+        </p>
+        <Button className="h-10 rounded-xl" onClick={() => setEditing('new')}>
+          <Plus size={16} /> Add group
         </Button>
-      }
-    >
+      </div>
       {groups.length === 0 ? (
         <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">No groups yet.</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {groups.map((group) => (
-            <li key={group.id} className="flex items-center gap-2.5 rounded-2xl bg-[var(--surface)] py-2.5 pl-3.5 pr-2 ring-1 ring-[var(--border)]">
-              <span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full" style={{ background: group.color }} />
+            <li key={group.id} className="flex items-center gap-3 rounded-2xl bg-[var(--surface)] p-2.5 ring-1 ring-[var(--border)]">
+              {/* The group's own colour, as a tint behind its icon. */}
+              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl" style={{ background: `color-mix(in srgb, ${group.color} 16%, transparent)`, color: group.color }}>
+                <Users size={20} />
+              </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14.5px] font-semibold text-[var(--text-h)]">{group.name}</span>
                 <span className="block truncate text-[12px] text-[var(--text-muted)]">
                   {group.member_count ?? 0} contact{group.member_count === 1 ? '' : 's'}
-                  {group.description ? ` · ${group.description}` : ''}
                 </span>
+                {group.description && <span className="block truncate text-[12px] text-[var(--text-muted)]">{group.description}</span>}
               </span>
-              <button type="button" onClick={() => setEditing(group)} aria-label={`Edit ${group.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]">
+              <button type="button" onClick={() => setEditing(group)} aria-label={`Edit ${group.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-hover)] text-[var(--text-h)]">
                 <Pencil size={15} />
               </button>
-              <button type="button" onClick={() => setDeleting(group)} aria-label={`Delete ${group.name}`} className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--error)] hover:bg-[var(--surface-hover)]">
+              <button type="button" onClick={() => setDeleting(group)} aria-label={`Delete ${group.name}`} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--error-bg)] text-[var(--error)]">
                 <Trash2 size={15} />
               </button>
             </li>
           ))}
         </ul>
       )}
+      <p className="text-center text-[12px] text-[var(--text-muted)]">To fill a group, select contacts on the Contacts page.</p>
 
       {editing && <GroupDialog group={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {deleting && (
@@ -98,17 +101,17 @@ function GroupDialog({ group, onClose }: { group: Group | null; onClose: () => v
       <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
         <Dialog.Body className="space-y-4">
           <Field label="Name *">
-            <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} className="h-11" />
+            <Input value={name} maxLength={100} onChange={(e) => setName(e.target.value)} className="h-11 rounded-xl" />
           </Field>
           <Field label="Description">
-            <Textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} />
+            <Textarea value={description} maxLength={500} rows={3} onChange={(e) => setDescription(e.target.value)} className="rounded-xl" />
           </Field>
           <Field label="Colour">
             <ColorPicker value={color} onChange={setColor} />
           </Field>
         </Dialog.Body>
         <Dialog.Footer>
-          <Button type="submit" className="w-full justify-center" disabled={!name.trim() || save.isPending}>
+          <Button type="submit" className="h-11 w-full justify-center rounded-xl" disabled={!name.trim() || save.isPending}>
             {save.isPending ? 'Saving…' : 'Save'}
           </Button>
         </Dialog.Footer>

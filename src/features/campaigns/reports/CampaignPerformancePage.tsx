@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, Filter, List, PhoneCall, SlidersHorizontal } from 'lucide-react'
+import { AlertTriangle, CircleDashed, Info, List, PhoneCall, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
@@ -11,7 +11,7 @@ import { fetchReportLeads } from '@/api/pipelineReportsApi'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { rupees } from '@/features/performance/performanceUtils'
-import { TeamHeader } from '@/features/team/teamParts'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { useTeam } from '@/features/team/teamQueries'
 import { SELECT_CLASSES, errorText, staffName } from '@/features/team/teamUtils'
 import { notStartedLink } from './notStartedLink'
@@ -39,6 +39,7 @@ export function CampaignPerformancePage() {
   const [params, setParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const [sort, setSort] = useState('created')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const filters: ReportFilters = {
     staffId: params.get('staff') ?? '',
     stageId: params.get('stage') ?? '',
@@ -85,71 +86,120 @@ export function CampaignPerformancePage() {
   const stageStatuses = (statuses.data ?? []).filter((s) => s.stage_id === filters.stageId)
   const newStage = stages.data?.find((s) => s.lead_stage.trim().toLowerCase() === 'new')
   const filtered = Object.values(filters).some(Boolean)
+  const filterCount = Object.values(filters).filter(Boolean).length
+  // A lead sits in one pipeline, so lead counts add up across the pipelines listed. Revenue does not, so it isn't totalled.
+  const sum = rows.reduce(
+    (t, r) => ({ ...t, total: t.total + r.numbers.total, notStarted: t.notStarted + r.numbers.notStarted, inProgress: t.inProgress + r.numbers.inProgress, closed: t.closed + r.numbers.closed }),
+    { total: 0, notStarted: 0, inProgress: 0, closed: 0 },
+  )
+  const ready = !loading && !failed
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader title="Campaign Performance" subtitle="Leads, progress, conversion and revenue by pipeline." backTo="/campaigns" />
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 pb-10 pt-5 md:px-6">
-        <section aria-label="Filters" className="space-y-3 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)]">
-          <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
-              <SlidersHorizontal size={14} aria-hidden /> Filters
-            </p>
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <PageHeader title="Campaign Performance" />
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-2.5 px-3 pb-6 pt-3 md:px-6">
+        <div className="flex items-center gap-1.5">
+          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search pipelines…" aria-label="Search pipelines" className="h-10 min-w-0 flex-1" />
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((v) => !v)}
+            aria-expanded={filtersOpen}
+            aria-label={filterCount ? `Filters (${filterCount} on)` : 'Filters'}
+            title="Filters"
+            className={cn(
+              'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border',
+              filtersOpen || filtered ? 'border-[var(--accent-border)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
+            )}
+          >
+            <SlidersHorizontal size={16} />
+            {filterCount > 0 && <span className="absolute -right-1.5 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-semibold text-white">{filterCount}</span>}
+          </button>
+        </div>
+
+        {filtersOpen && (
+          <section aria-label="Filters" className="space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <select aria-label="Staff member" value={filters.staffId} onChange={(e) => patch({ staff: e.target.value })} className={SELECT_CLASSES}>
+                <option value="">All staff</option>
+                {team.map((m) => (
+                  <option key={m.user_id} value={m.user_id}>
+                    {staffName(m)}
+                  </option>
+                ))}
+              </select>
+              <select aria-label="Lead stage" value={filters.stageId} onChange={(e) => patch({ stage: e.target.value, status: '' })} className={SELECT_CLASSES}>
+                <option value="">All stages</option>
+                {(stages.data ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.lead_stage}
+                  </option>
+                ))}
+              </select>
+              {/* A status belongs to a stage, so the stage is picked first. */}
+              <select aria-label="Lead status" value={filters.statusId} disabled={!filters.stageId} onChange={(e) => patch({ status: e.target.value })} className={cn(SELECT_CLASSES, 'disabled:opacity-60')}>
+                <option value="">{filters.stageId ? 'All statuses' : 'Choose a stage first'}</option>
+                {stageStatuses.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.lead_status}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-2 sm:max-w-sm">
+              <label className="text-[11.5px] font-medium text-[var(--text-muted)]">
+                From
+                <Input type="date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} />
+              </label>
+              <label className="text-[11.5px] font-medium text-[var(--text-muted)]">
+                To
+                <Input type="date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} />
+              </label>
+            </div>
             {filtered && (
               <Button variant="ghost" size="sm" onClick={() => setParams(new URLSearchParams(), { replace: true })}>
-                Reset
+                Reset filters
               </Button>
             )}
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            <select aria-label="Staff member" value={filters.staffId} onChange={(e) => patch({ staff: e.target.value })} className={SELECT_CLASSES}>
-              <option value="">All staff</option>
-              {team.map((m) => (
-                <option key={m.user_id} value={m.user_id}>
-                  {staffName(m)}
-                </option>
-              ))}
-            </select>
-            <select aria-label="Lead stage" value={filters.stageId} onChange={(e) => patch({ stage: e.target.value, status: '' })} className={SELECT_CLASSES}>
-              <option value="">All stages</option>
-              {(stages.data ?? []).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.lead_stage}
-                </option>
-              ))}
-            </select>
-            {/* A status belongs to a stage, so the stage is picked first. */}
-            <select aria-label="Lead status" value={filters.statusId} disabled={!filters.stageId} onChange={(e) => patch({ status: e.target.value })} className={cn(SELECT_CLASSES, 'disabled:opacity-60')}>
-              <option value="">{filters.stageId ? 'All statuses' : 'Choose a stage first'}</option>
-              {stageStatuses.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.lead_status}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="grid min-w-0 flex-1 grid-cols-2 gap-2 sm:max-w-sm">
-              <Input type="date" aria-label="From date" value={filters.from} onChange={(e) => patch({ from: e.target.value })} />
-              <Input type="date" aria-label="To date" value={filters.to} onChange={(e) => patch({ to: e.target.value })} />
-            </div>
-          </div>
-          <p className="rounded-xl bg-[var(--accent-bg)] px-3 py-2.5 text-[12px] text-[var(--text)]">
-            Lead counts: {filters.from || filters.to ? 'leads added in the chosen dates' : 'all time'}. Revenue: payments after refunds from {formatDate(period.from)} to {formatDate(period.to)}. A
-            contact in two pipelines counts in both, so don’t add revenue across pipelines.
-          </p>
-        </section>
+          </section>
+        )}
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search pipelines…" aria-label="Search pipelines" className="h-11 sm:flex-1" />
-          <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value)} className={cn(SELECT_CLASSES, 'sm:w-52')}>
-            {Object.entries(SORTS).map(([key, s]) => (
-              <option key={key} value={key}>
-                {key === 'created' ? s.label : `Most: ${s.label}`}
-              </option>
-            ))}
-          </select>
+        <div className="scroll-x-quiet flex gap-1.5" role="group" aria-label="Sort by">
+          {Object.entries(SORTS).map(([key, s]) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={sort === key}
+              title={key === 'created' ? s.label : `Most: ${s.label}`}
+              onClick={() => setSort(key)}
+              className={cn(
+                'h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-semibold',
+                sort === key ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
+              )}
+            >
+              {key === 'created' ? 'Newest' : s.label}
+            </button>
+          ))}
         </div>
+
+        <p className="flex gap-1.5 text-[11.5px] leading-snug text-[var(--text-muted)]">
+          <Info size={13} className="mt-px shrink-0" />
+          <span>
+            Leads: {filters.from || filters.to ? 'added in the chosen dates' : 'all time'}. Revenue: after refunds, {formatDate(period.from)} to {formatDate(period.to)}. A contact in two pipelines counts in both, so don’t add
+            revenue across pipelines.
+          </span>
+        </p>
+
+        {ready && rows.length > 0 && (
+          <section aria-label="All pipelines listed" className="rounded-2xl border border-[var(--accent-border)] bg-[var(--accent-bg)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[12.5px] font-semibold text-[var(--text-h)]">
+                {rows.length} pipeline{rows.length === 1 ? '' : 's'} · {sum.total.toLocaleString()} leads
+              </p>
+              <p className="font-mono-num text-[12.5px] font-bold text-[var(--success)]">{conversion({ ...rows[0].numbers, ...sum })}% converted</p>
+            </div>
+            <Split {...sum} />
+          </section>
+        )}
 
         {loading ? (
           <PageLoader label="Loading leads and payments…" />
@@ -165,49 +215,45 @@ export function CampaignPerformancePage() {
         ) : rows.length === 0 ? (
           <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">{pipelines.data?.length ? 'No pipeline matches.' : 'No pipelines yet.'}</p>
         ) : (
-          <ul className="grid grid-cols-1 items-stretch gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 items-stretch gap-2.5 md:grid-cols-2 xl:grid-cols-3">
             {rows.map(({ id, name, createdAt, numbers: n }) => (
-              <li key={id} className="flex flex-col gap-3.5 rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-                    <Filter size={18} aria-hidden />
+              <li key={id} className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+                <div className="flex items-center gap-3">
+                  {/* Conversion, as a ring. */}
+                  <span
+                    title="Conversion"
+                    aria-label={`Conversion ${conversion(n)}%`}
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full"
+                    style={{ background: `conic-gradient(var(--success) ${Math.min(100, conversion(n))}%, var(--surface-hover) 0)` }}
+                  >
+                    <span className="font-mono-num flex h-9 w-9 items-center justify-center rounded-full bg-[var(--surface)] text-[11px] font-bold text-[var(--text-h)]">{conversion(n)}%</span>
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="break-words text-[14.5px] font-semibold leading-tight text-[var(--text-h)]">{name}</p>
-                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">Created {formatDate(createdAt)}</p>
+                    <p className="mt-0.5 text-[11.5px] text-[var(--text-muted)]">
+                      {n.total.toLocaleString()} leads · {formatDate(createdAt)}
+                    </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-[var(--success-bg)] px-2 py-0.5 font-mono-num text-[11.5px] font-semibold text-[var(--success)]">{conversion(n)}%</span>
+                  <div className="shrink-0 text-right">
+                    <p className="font-mono-num text-[15px] font-bold text-[var(--text-h)]">{rupees(n.revenue)}</p>
+                    <p className="text-[10.5px] text-[var(--text-muted)]">Revenue</p>
+                  </div>
                 </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]" aria-hidden>
-                  <div className="h-full rounded-full bg-[var(--success)]" style={{ width: `${Math.min(100, conversion(n))}%` }} />
-                </div>
-                <dl className="grid grid-cols-3 gap-2">
-                  {[
-                    ['Total leads', n.total.toLocaleString()],
-                    ['Not started', n.notStarted.toLocaleString()],
-                    ['In progress', n.inProgress.toLocaleString()],
-                    ['Closed', n.closed.toLocaleString()],
-                    ['Conversion', `${conversion(n)}%`],
-                    ['Revenue', rupees(n.revenue)],
-                  ].map(([label, value]) => (
-                    <div key={label} className="min-w-0 rounded-xl bg-[var(--surface-hover)] px-2.5 py-2">
-                      <dd className="truncate font-mono-num text-[14.5px] font-semibold text-[var(--text-h)]" title={value}>
-                        {value}
-                      </dd>
-                      <dt className="truncate text-[11px] text-[var(--text-muted)]">{label}</dt>
-                    </div>
-                  ))}
-                </dl>
+                <Split total={n.total} notStarted={n.notStarted} inProgress={n.inProgress} closed={n.closed} />
                 {isStuck(n) && (
-                  <p className="flex items-center gap-1.5 rounded-xl bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] font-medium text-[var(--warning)]">
-                    <AlertTriangle size={14} aria-hidden /> {untouchedShare(n)}% of leads not started
+                  <p className="flex items-center gap-1.5 rounded-lg bg-[var(--warning-bg)] px-2.5 py-1.5 text-[12px] font-medium text-[var(--warning)]">
+                    <AlertTriangle size={13} aria-hidden /> {untouchedShare(n)}% of leads not started
                   </p>
                 )}
-                <div className="mt-auto flex flex-wrap gap-2">
+                <div className="mt-auto flex gap-1.5">
                   <LinkButton to={`/campaigns/${id}/leads`}>
                     <List size={14} /> Leads
                   </LinkButton>
-                  {n.notStarted > 0 && newStage && <LinkButton to={notStartedLink(id, newStage.id, filters)}>Not started</LinkButton>}
+                  {n.notStarted > 0 && newStage && (
+                    <LinkButton to={notStartedLink(id, newStage.id, filters)}>
+                      <CircleDashed size={14} /> Not started
+                    </LinkButton>
+                  )}
                   <LinkButton to={`/campaigns/${id}/call-logs`}>
                     <PhoneCall size={14} /> Calls
                   </LinkButton>
@@ -217,6 +263,33 @@ export function CampaignPerformancePage() {
           </ul>
         )}
       </div>
+    </div>
+  )
+}
+
+/** How the leads divide: one bar, with each part's count under it. */
+function Split({ total, notStarted, inProgress, closed }: { total: number; notStarted: number; inProgress: number; closed: number }) {
+  const parts = [
+    { label: 'Not started', value: notStarted, color: 'var(--error)' },
+    { label: 'In progress', value: inProgress, color: 'var(--accent)' },
+    { label: 'Closed', value: closed, color: 'var(--success)' },
+  ]
+  return (
+    <div className="mt-1">
+      <div className="flex h-2 overflow-hidden rounded-full bg-[var(--surface-hover)]" aria-hidden>
+        {parts.map((p) => (
+          <div key={p.label} style={{ width: `${total > 0 ? (p.value / total) * 100 : 0}%`, background: p.color }} />
+        ))}
+      </div>
+      <dl className="mt-1.5 grid grid-cols-3 gap-1">
+        {parts.map((p) => (
+          <div key={p.label} className="flex min-w-0 items-center gap-1.5">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: p.color }} />
+            <dd className="font-mono-num text-[13px] font-bold text-[var(--text-h)]">{p.value.toLocaleString()}</dd>
+            <dt className="truncate text-[11px] text-[var(--text-muted)]">{p.label}</dt>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }

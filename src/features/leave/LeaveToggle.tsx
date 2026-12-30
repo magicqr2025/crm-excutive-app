@@ -10,11 +10,11 @@ import { useToast } from '@/components/ui/useToast'
 import { cn } from '@/lib/utils'
 
 /**
- * Header switch for "On leave". While on, the executive gets no new leads (automatic distribution
+ * Side menu switch for "On leave" (a full row in the phone menu, an icon in the narrow rail). While on, the executive gets no new leads (automatic distribution
  * and Start Calling skip them); leads they already have stay with them. It never turns off by
- * itself, so the header keeps showing it until they (or an admin) switch it off.
+ * itself, so the menu keeps showing it until they (or an admin) switch it off.
  */
-export function LeaveToggle() {
+export function LeaveToggle({ variant }: { variant: 'menu' | 'rail' }) {
   const user = useAuthStore((s) => s.user)
   const isOwner = useAuthStore((s) => s.isOwner)
   const activeBusinessId = useAuthStore((s) => s.activeBusinessId)
@@ -48,23 +48,25 @@ export function LeaveToggle() {
       type="button"
       role="switch"
       aria-checked={!onLeave}
+      aria-label={onLeave ? 'Not working' : 'Working'}
       disabled={setLeave.isPending}
       onClick={() => (onLeave ? setLeave.mutate(false) : setConfirmOpen(true))}
       title={onLeave ? 'You are not working and not getting new leads. Tap to switch to Working.' : 'Switch off when you are on leave: you will get no new leads.'}
       className={cn(
-        'flex h-7 items-center gap-1.5 rounded-lg border px-2 text-[11.5px] font-medium transition-colors disabled:opacity-60',
+        'flex rounded-lg font-medium transition-colors disabled:opacity-60',
+        variant === 'menu' ? 'w-full items-center gap-3 px-3 py-2.5 text-[13.5px]' : 'w-full flex-col items-center gap-1 py-2 text-[9.5px] leading-tight',
         onLeave
-          ? 'border-[color-mix(in_srgb,var(--warning)_45%,transparent)] bg-[color-mix(in_srgb,var(--warning)_15%,transparent)] text-[var(--warning)]'
-          : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]',
+          ? 'bg-[color-mix(in_srgb,var(--warning)_15%,transparent)] text-[var(--warning)]'
+          : 'text-[var(--text)] hover:bg-[var(--surface-hover)]',
       )}
     >
-      <Briefcase size={13} />
-      {onLeave ? 'Not working' : <span className="max-sm:hidden">Working</span>}
+      {variant === 'menu' && <Briefcase size={17} aria-hidden className={onLeave ? undefined : 'text-[var(--text-muted)]'} />}
+      <span className={variant === 'menu' ? 'flex-1 text-left' : 'order-last text-center'}>{onLeave ? 'Not working' : 'Working'}</span>
       <span
         aria-hidden
-        className={cn('relative inline-flex h-3.5 w-6 items-center rounded-full transition-colors', onLeave ? 'bg-[var(--border)]' : 'bg-[var(--success)]')}
+        className={cn('relative inline-flex h-4 w-7 items-center rounded-full transition-colors', onLeave ? 'bg-[var(--border)]' : 'bg-[var(--success)]')}
       >
-        <span className={cn('inline-block h-2.5 w-2.5 rounded-full bg-white transition-transform', onLeave ? 'translate-x-0.5' : 'translate-x-3')} />
+        <span className={cn('inline-block h-3 w-3 rounded-full bg-white transition-transform', onLeave ? 'translate-x-0.5' : 'translate-x-3.5')} />
       </span>
     </button>
 

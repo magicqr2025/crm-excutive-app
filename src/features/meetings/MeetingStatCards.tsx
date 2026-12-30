@@ -34,7 +34,7 @@ interface MeetingStatCardsProps {
 export function MeetingStatCards({ view, counts, onSelect, allCard }: MeetingStatCardsProps) {
   const cards = allCard ? CARDS.map((c) => (c.value === 'all' ? { ...c, ...allCard } : c)) : CARDS
   return (
-    <div className="grid grid-cols-2 gap-2.5 pb-3 sm:grid-cols-3 lg:grid-cols-5">
+    <div className="flex gap-1.5">
       {cards.map((c) => {
         const active = view === c.value
         return (
@@ -42,18 +42,16 @@ export function MeetingStatCards({ view, counts, onSelect, allCard }: MeetingSta
             key={c.value}
             type="button"
             aria-pressed={active}
+            title={c.hint}
             onClick={() => onSelect(active ? 'all' : c.value)}
             className={cn(
-              'flex items-center gap-2.5 rounded-xl border bg-[var(--surface)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--surface-hover)]',
+              'flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-xl border bg-[var(--surface)] px-0.5 py-2 transition-colors',
               active ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]',
             )}
           >
-            <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full', c.chip)}>{c.icon}</span>
-            <span className="min-w-0">
-              <span className="block text-[12px] font-medium text-[var(--text-muted)]">{c.label}</span>
-              <span className="block font-display text-[20px] font-semibold leading-tight tabular-nums text-[var(--text-h)]">{counts ? (counts[c.value] ?? 0) : '–'}</span>
-              <span className="block truncate text-[11px] text-[var(--text-muted)]">{c.hint}</span>
-            </span>
+            <span className={cn('flex h-8 w-8 items-center justify-center rounded-full', c.chip)}>{c.icon}</span>
+            <span className="font-display text-[17px] font-bold leading-none tabular-nums text-[var(--text-h)]">{counts ? (counts[c.value] ?? 0) : '–'}</span>
+            <span className="max-w-full truncate text-[10.5px] font-medium text-[var(--text-muted)]">{c.label}</span>
           </button>
         )
       })}

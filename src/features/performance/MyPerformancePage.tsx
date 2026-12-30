@@ -1,7 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
-import { Input } from '@/components/ui/Input'
+import { useLocation } from 'react-router-dom'
+import { Activity, CalendarDays, Check, ChevronDown, MessageCircle, PhoneCall, Target, type LucideIcon } from 'lucide-react'
+import { Dialog } from '@/components/ui/Dialog'
+import { Avatar } from '@/components/ui/Avatar'
+import { CalendarField } from '@/components/ui/CalendarField'
 import { PageHeader } from '@/components/layout/PageHeader'
 import type { PerformancePeriod } from '@/api/crmApi'
 import { cn } from '@/lib/utils'
@@ -13,11 +15,11 @@ import { monthOptions, rangeForAllMonths, rangeForMonth, rangeForPreset, toDay }
 
 type TabId = 'interactions' | 'achievements' | 'whatsapp' | 'activity'
 
-const TABS: { value: TabId; label: string }[] = [
-  { value: 'interactions', label: 'Client Interactions' },
-  { value: 'achievements', label: 'Monthly Achievements' },
-  { value: 'whatsapp', label: 'WhatsApp Chats' },
-  { value: 'activity', label: 'Activity' },
+const TABS: { value: TabId; label: string; short: string; icon: LucideIcon }[] = [
+  { value: 'interactions', label: 'Client Interactions', short: 'Clients', icon: PhoneCall },
+  { value: 'achievements', label: 'Monthly Achievements', short: 'Target', icon: Target },
+  { value: 'whatsapp', label: 'WhatsApp Chats', short: 'Chats', icon: MessageCircle },
+  { value: 'activity', label: 'Activity', short: 'Activity', icon: Activity },
 ]
 
 // Inside the chosen month: the whole month, a quick range, or exact days.
@@ -30,10 +32,8 @@ const rangeLabel = ({ from, to }: { from: string; to: string }) => {
 
 const chipClass = (active: boolean) =>
   cn(
-    'h-8 shrink-0 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-medium transition-colors',
-    active
-      ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]'
-      : 'border-[var(--border)] text-[var(--text-muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-h)]',
+    'h-9 shrink-0 whitespace-nowrap rounded-full border px-3.5 text-[12.5px] font-semibold',
+    active ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
   )
 
 /**
@@ -54,11 +54,14 @@ export function MyPerformancePage({
     const [y, m] = wanted.split('-').map(Number)
     return [{ value: wanted, label: new Date(y, m - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) }, ...list]
   }, [viewing?.monthKey])
-  const [tab, setTab] = useState<TabId>(viewing?.tab ?? 'interactions')
+  // Home's "my month" card opens straight on Achievements.
+  const location = useLocation()
+  const [tab, setTab] = useState<TabId>(viewing?.tab ?? ((location.state as { tab?: string } | null)?.tab === 'achievements' ? 'achievements' : 'interactions'))
   // 'YYYY-MM', or 'all' for the last 12 months added together.
   const [monthKey, setMonthKey] = useState(viewing?.monthKey ?? monthOptions()[0].value)
   const [sub, setSub] = useState<Sub>('month')
   const today = toDay(new Date())
+  const [pickingMonth, setPickingMonth] = useState(false)
   const [custom, setCustom] = useState({ from: today, to: today })
 
   const isAll = monthKey === 'all'
@@ -91,57 +94,86 @@ export function MyPerformancePage({
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      {viewing && (
-        <Link to={viewing.backTo} className="flex h-10 shrink-0 items-center gap-1.5 self-start px-4 pt-1 text-[13px] font-medium text-[var(--accent-strong)] md:px-6">
-          <ArrowLeft size={15} /> Team Performance
-        </Link>
-      )}
-      <PageHeader
-        title={viewing ? viewing.name : "My Performance"}
-        subtitle={viewing ? 'Interactions, achievements and chats.' : tab === 'achievements' ? monthName(achievementsKey) : periodLabel}
-        action={
-          <select
-            aria-label="Month"
-            value={monthKey}
-            onChange={(e) => {
-              setMonthKey(e.target.value)
-              setSub('month')
-            }}
-            className="h-9 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-[13px] font-medium text-[var(--text-h)] outline-none focus:border-[var(--accent)]"
-          >
-            <option value="all">All months (last 12)</option>
-            {months.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-        }
-      />
+      <PageHeader title={viewing ? viewing.name : 'My Performance'} />
 
-      <div className="scrollbar-thin flex shrink-0 gap-1 overflow-x-auto border-b border-[var(--border)] px-4 md:px-6" role="tablist">
-        {TABS.map((t) => (
-          <button
-            key={t.value}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.value}
-            onClick={() => setTab(t.value)}
-            className={cn(
-              '-mb-px shrink-0 border-b-2 px-3 py-2.5 text-[13px] font-medium transition-colors',
-              tab === t.value ? 'border-[var(--accent)] text-[var(--text-h)]' : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-h)]',
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="mx-auto w-full max-w-4xl shrink-0 space-y-2.5 px-3 pt-3 md:px-6">
+        {viewing && (
+          <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+            <Avatar name={viewing.name} size={46} />
+            <div className="min-w-0">
+              <p className="truncate text-[16px] font-semibold text-[var(--text-h)]">{viewing.name}</p>
+              <p className="text-[12px] text-[var(--text-muted)]">Staff report</p>
+            </div>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setPickingMonth(true)}
+          aria-label={`Month: ${isAll ? 'All months' : monthName(monthKey)}`}
+          className="flex w-full items-center gap-2.5 rounded-2xl bg-[linear-gradient(120deg,var(--accent),var(--accent-strong))] px-3 py-2.5 text-left text-white shadow-[var(--shadow-sm)]"
+        >
+          <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20">
+            <CalendarDays size={17} />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold leading-tight">{isAll ? 'All months (last 12)' : monthName(monthKey)}</span>
+            <span className="block truncate text-[11.5px] text-white/85">Showing {tab === 'achievements' ? monthName(achievementsKey) : periodLabel}</span>
+          </span>
+          <ChevronDown size={18} aria-hidden />
+        </button>
+        <div className="grid grid-cols-4 gap-1.5" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              type="button"
+              role="tab"
+              aria-selected={tab === t.value}
+              aria-label={t.label}
+              title={t.label}
+              onClick={() => setTab(t.value)}
+              className={cn(
+                'flex min-w-0 flex-col items-center gap-1 rounded-2xl border py-2 text-[11.5px] font-semibold',
+                tab === t.value ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)]',
+              )}
+            >
+              <t.icon size={18} aria-hidden />
+              {t.short}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-8 pt-4 md:px-6">
+      {pickingMonth && (
+        <Dialog open onClose={() => setPickingMonth(false)} variant="sheet" className="sm:max-w-sm">
+          <Dialog.Header>
+            <Dialog.Title>Choose a month</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setPickingMonth(false)} />
+          </Dialog.Header>
+          <Dialog.Body className="px-2 py-2">
+            {[{ value: 'all', label: 'All months (last 12)' }, ...months].map((m) => (
+              <button
+                key={m.value}
+                type="button"
+                aria-pressed={monthKey === m.value}
+                onClick={() => {
+                  setMonthKey(m.value)
+                  setSub('month')
+                  setPickingMonth(false)
+                }}
+                className={cn('flex min-h-11 w-full items-center gap-2 rounded-xl px-3 text-left text-[14px] font-medium', monthKey === m.value ? 'bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'text-[var(--text-h)] hover:bg-[var(--surface-hover)]')}
+              >
+                <span className="flex-1">{m.label}</span>
+                {monthKey === m.value && <Check size={17} aria-hidden />}
+              </button>
+            ))}
+          </Dialog.Body>
+        </Dialog>
+      )}
+
+      <div className="mx-auto w-full max-w-4xl space-y-3 px-3 pb-8 pt-3 md:px-6">
         {(tab === 'interactions' || tab === 'activity') && (
           <div className="space-y-2">
-            <div className="scrollbar-thin -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:flex-wrap sm:px-0">
-              <span className="mr-1 shrink-0 text-[12.5px] font-medium text-[var(--text-muted)]">Period</span>
+            <div className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap" aria-label="Period">
               {chips.map((c) => (
                 <button key={c.value} type="button" onClick={() => setSub(c.value)} className={chipClass(sub === c.value)}>
                   {c.label}
@@ -149,25 +181,13 @@ export function MyPerformancePage({
               ))}
             </div>
             {sub === 'custom' && (
-              <div className="flex flex-wrap items-center gap-2">
-                {(['from', 'to'] as const).map((k, i) => (
-                  <span key={k} className="flex items-center gap-2">
-                    {i === 1 && <span className="text-[12px] text-[var(--text-muted)]">to</span>}
-                    <Input
-                      type="date"
-                      aria-label={k === 'from' ? 'From' : 'To'}
-                      value={custom[k]}
-                      // Nothing to report for days that haven't happened yet.
-                      max={k === 'from' && custom.to && custom.to < today ? custom.to : today}
-                      min={k === 'to' ? custom.from || undefined : undefined}
-                      onChange={(e) => setCustom((c) => ({ ...c, [k]: e.target.value > today ? today : e.target.value }))}
-                      className="h-8 w-36 px-2 pr-8 text-[12.5px]"
-                    />
-                  </span>
-                ))}
-                {!(custom.from && custom.to && custom.from <= custom.to) && (
-                  <span className="text-[12px] text-[var(--error)]">Pick a start day on or before the end day.</span>
-                )}
+              <div className="space-y-1">
+                <div className="grid max-w-sm grid-cols-2 gap-2">
+                  {/* Nothing to report for days that haven't happened yet. */}
+                  <CalendarField label="From" value={custom.from} max={custom.to && custom.to < today ? custom.to : today} onChange={(from) => setCustom((c) => ({ ...c, from }))} />
+                  <CalendarField label="To" value={custom.to} min={custom.from || undefined} max={today} onChange={(to) => setCustom((c) => ({ ...c, to }))} />
+                </div>
+                {!(custom.from && custom.to && custom.from <= custom.to) && <p className="text-[12px] text-[var(--error)]">Pick a start day on or before the end day.</p>}
               </div>
             )}
           </div>

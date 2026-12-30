@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
-import { List, Megaphone, Phone, Settings } from "lucide-react";
+import { Funnel, List, Phone, Settings } from "lucide-react";
 import { useToast } from "@/components/ui/useToast";
 import { useAuthStore } from "@/store/useAuthStore";
 import { fetchNextQueueLead } from "@/api/crmApi";
@@ -65,10 +65,10 @@ export function CampaignCard({ campaign }: { campaign: CrmMyLeadCampaign }) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-2xl bg-[var(--surface)] shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--border)] transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-      {/* Header band: a soft orange wash carries the name, so each pipeline reads as one block. */}
+      {/* Header band: a soft violet wash carries the name, so each pipeline reads as one block. */}
       <div className="flex items-center gap-3 bg-gradient-to-br from-[var(--accent-bg)] to-transparent px-4 pb-3 pt-4">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--surface)] text-[var(--accent-strong)] shadow-[var(--shadow-sm)]">
-          <Megaphone size={18} />
+          <Funnel size={18} />
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-h)]">
@@ -97,7 +97,7 @@ export function CampaignCard({ campaign }: { campaign: CrmMyLeadCampaign }) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-4 px-4 pb-4 pt-2">
+      <div className="flex flex-1 flex-col gap-3 px-4 pb-4 pt-1">
         {/* Progress: the big number, then a thick stacked bar of where the assigned leads stand. */}
         <div className="flex flex-col gap-2">
           <div className="flex items-baseline gap-2">
@@ -139,32 +139,14 @@ export function CampaignCard({ campaign }: { campaign: CrmMyLeadCampaign }) {
           </div>
         </div>
 
-        {/* The three counts as tiles: number big, in its segment's colour; label underneath. */}
-        <div className="grid grid-cols-3 gap-2">
+        {/* The three counts in one strip; each dot matches its part of the bar above. */}
+        <div className="grid grid-cols-3 divide-x divide-[var(--border)] rounded-xl bg-[var(--surface-hover)] py-2">
           {SEGMENTS.map((s) => (
-            <div
-              key={s.key}
-              className="flex min-w-0 flex-col gap-0.5 rounded-xl px-3 py-2.5"
-              style={{
-                background:
-                  counts[s.key] > 0
-                    ? `color-mix(in srgb, ${s.color} 10%, transparent)`
-                    : "var(--surface-hover)",
-              }}
-            >
-              <span
-                className="font-mono-num text-[18px] font-semibold leading-tight"
-                style={{
-                  color:
-                    counts[s.key] > 0
-                      ? `color-mix(in srgb, ${s.color} 80%, var(--text-h))`
-                      : "var(--text-muted)",
-                }}
-              >
-                {counts[s.key]}
-              </span>
-              <span className="truncate text-[11px] font-medium text-[var(--text-muted)]">
-                {s.label}
+            <div key={s.key} className="flex min-w-0 flex-col items-center gap-0.5 px-1">
+              <span className="font-mono-num text-[18px] font-bold leading-tight text-[var(--text-h)]">{counts[s.key]}</span>
+              <span className="flex max-w-full items-center gap-1 text-[11px] font-medium text-[var(--text-muted)]">
+                <span aria-hidden className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
+                <span className="truncate">{s.label}</span>
               </span>
             </div>
           ))}

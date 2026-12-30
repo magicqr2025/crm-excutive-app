@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Copy, Eye, History, MessageSquareReply, Trash2 } from 'lucide-react'
+import { Copy, Eye, History, MessageSquareReply, MoreVertical, Search, Trash2 } from 'lucide-react'
 import { deleteBotReply, duplicateBotReply, type BotReply } from '@/api/botsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
+import { Dialog } from '@/components/ui/Dialog'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -13,7 +14,7 @@ import { errorText } from '@/features/team/teamUtils'
 import { formatDate } from '@/lib/dateFormat'
 import { useBotReplies } from './useBotReplies'
 
-const MAX_CHIPS = 4
+const MAX_CHIPS = 3
 
 const matchText = (reply: BotReply) => (reply.config?.matchType === 'string' ? 'Contains the keyword' : 'Exact match')
 
@@ -41,6 +42,7 @@ export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRu
   const [search, setSearch] = useState('')
   const [copying, setCopying] = useState<BotReply | null>(null)
   const [deleting, setDeleting] = useState<BotReply | null>(null)
+  const [menuFor, setMenuFor] = useState<BotReply | null>(null)
 
   const done = () => queryClient.invalidateQueries({ queryKey: ['bot-replies'] })
   const onError = (e: unknown) => show({ title: errorText(e), tone: 'error' })
@@ -83,39 +85,83 @@ export function BotRepliesPanel({ botId, onViewRuns }: { botId: string; onViewRu
 
   return (
     <div className="space-y-3">
-      <p className="text-[12.5px] text-[var(--text-muted)]">To create a bot or change what it does, use the admin web app.</p>
-      {replies.length > 3 && <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or keyword…" aria-label="Search bot replies" className="h-11" />}
+      {replies.length > 3 && (
+        <div className="relative">
+          <Search size={16} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or keyword…" aria-label="Search bot replies" className="h-11 rounded-full pl-10" />
+        </div>
+      )}
       {visible.length === 0 ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center text-[13px] text-[var(--text-muted)]">
           <MessageSquareReply size={24} aria-hidden />
           {term ? 'No bot reply matches your search.' : 'No bot replies on this number yet.'}
         </div>
       ) : (
-        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
           {visible.map((reply) => (
-            <li key={reply.id} className="flex min-w-0 flex-col gap-2 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
-              <p className="break-words text-[14.5px] font-semibold text-[var(--text-h)]">{reply.referenceName}</p>
-              <Keywords words={reply.keywords} max={MAX_CHIPS} />
-              <p className="text-[12px] text-[var(--text-muted)]">
-                {matchText(reply)} · {reply.folder} · updated {formatDate(reply.updatedAt)}
-              </p>
-              <div className="mt-auto grid grid-cols-4 gap-1.5 pt-1">
-                {[
-                  { label: 'View', icon: Eye, run: () => navigate(`/admin/bots/replies/${reply.id}`), tone: '' },
-                  { label: 'Runs', icon: History, run: () => onViewRuns(reply.id), tone: '' },
-                  { label: 'Copy', icon: Copy, run: () => setCopying(reply), tone: '' },
-                  { label: 'Delete', icon: Trash2, run: () => setDeleting(reply), tone: 'text-[var(--error)]' },
-                ].map((action) => (
-                  <Button key={action.label} variant="secondary" className={`h-12 flex-col justify-center gap-0.5 px-1 text-[11.5px] ${action.tone}`} onClick={action.run}>
-                    <action.icon size={15} /> {action.label}
-                  </Button>
-                ))}
+            <li key={reply.id} className="flex min-w-0 flex-col gap-2.5 rounded-2xl bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+                  <MessageSquareReply size={18} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[14.5px] font-semibold text-[var(--text-h)]">{reply.referenceName}</p>
+                  <p className="truncate text-[11.5px] text-[var(--text-muted)]">
+                    {reply.folder} · updated {formatDate(reply.updatedAt)}
+                  </p>
+                </div>
+                <button type="button" onClick={() => setMenuFor(reply)} aria-label={`More actions for ${reply.referenceName}`} className="-mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
+                  <MoreVertical size={17} />
+                </button>
+              </div>
+              <div className="rounded-xl bg-[var(--surface-hover)] px-2.5 py-2">
+                <p className="mb-1 text-[11px] text-[var(--text-muted)]">{matchText(reply)}</p>
+                <Keywords words={reply.keywords} max={MAX_CHIPS} />
+              </div>
+              <div className="mt-auto grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => navigate(`/admin/bots/replies/${reply.id}`)} className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-bg)] text-[13px] font-semibold text-[var(--accent-strong)]">
+                  <Eye size={15} /> View
+                </button>
+                <button type="button" onClick={() => onViewRuns(reply.id)} className="flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-bg)] text-[13px] font-semibold text-[var(--accent-strong)]">
+                  <History size={15} /> Runs
+                </button>
               </div>
             </li>
           ))}
         </ul>
       )}
+      <p className="text-center text-[11.5px] text-[var(--text-muted)]">To create a bot or change what it does, use the admin web app.</p>
 
+      {menuFor && (
+        <Dialog open onClose={() => setMenuFor(null)} variant="sheet">
+          <Dialog.Header className="gap-2">
+            <Dialog.Title className="min-w-0 break-words">{menuFor.referenceName}</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setMenuFor(null)} />
+          </Dialog.Header>
+          <Dialog.Body className="space-y-2">
+            <Button
+              variant="secondary"
+              className="h-12 w-full justify-center gap-2 rounded-full"
+              onClick={() => {
+                setCopying(menuFor)
+                setMenuFor(null)
+              }}
+            >
+              <Copy size={16} /> Copy
+            </Button>
+            <Button
+              variant="secondary"
+              className="h-12 w-full justify-center gap-2 rounded-full text-[var(--error)]"
+              onClick={() => {
+                setDeleting(menuFor)
+                setMenuFor(null)
+              }}
+            >
+              <Trash2 size={16} /> Delete
+            </Button>
+          </Dialog.Body>
+        </Dialog>
+      )}
       {copying && (
         <ConfirmDialog title="Duplicate this bot reply?" confirmLabel="Duplicate" busy={duplicate.isPending} onConfirm={() => duplicate.mutate(copying.id)} onClose={() => setCopying(null)}>
           <p>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Check, Lock, Sparkles, TrendingUp, Wallet } from 'lucide-react'
 import type { CrmStaffTarget } from '@/api/crmApi'
+import { daysLeftIn, incentiveFor, inr } from './targetMath'
 
-const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`
 const monthName = (m: number, y: number) => `${new Date(2000, m - 1, 1).toLocaleDateString(undefined, { month: 'long' })} ${y}`
 
 function useMounted() {
@@ -11,23 +12,6 @@ function useMounted() {
     return () => cancelAnimationFrame(id)
   }, [])
   return mounted
-}
-
-function daysLeftIn(month: number, year: number): number | null {
-  const now = new Date()
-  if (now.getMonth() + 1 !== month || now.getFullYear() !== year) return null
-  return new Date(year, month, 0).getDate() - now.getDate() + 1
-}
-
-/** Incentive (only once the target is reached) is the slab rate applied to the part of the collected amount that falls inside each slab. */
-function incentiveFor(target: CrmStaffTarget): number {
-  // Nothing is paid until the collected amount reaches the target.
-  if (!(target.target_amount > 0 && target.achieved_amount >= target.target_amount)) return 0
-  const total = (target.incentive_slab ?? []).reduce((sum, slab) => {
-    const inSlab = Math.max(0, Math.min(slab.to, target.achieved_amount) - Math.max(slab.from, 0))
-    return sum + (inSlab * slab.rate) / 100
-  }, 0)
-  return Math.round(total)
 }
 
 interface Props {
@@ -52,7 +36,7 @@ export function TargetView({ target, month, year, monthLabel, name }: Props) {
   const perDay = daysLeft && due > 0 ? due / daysLeft : null
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-2.5">
       {target.carried_forward && target.carried_from_month && target.carried_from_year && (
         <p className="rounded-xl border border-[var(--accent-border)] bg-[var(--accent-bg)] px-4 py-2.5 text-[12.5px] text-[var(--accent-strong)]">
           The target from {monthName(target.carried_from_month, target.carried_from_year)} continues into {monthLabel} until an admin changes it.
@@ -97,21 +81,19 @@ export function TargetView({ target, month, year, monthLabel, name }: Props) {
         )}
       </section>
 
-      <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">This month’s pay</p>
-        <div className="mt-4 grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1.25fr]">
-          <PayPart label="Base salary" value={inr(target.base_salary)} />
-          <Operator>+</Operator>
-          <PayPart label="Incentive" value={inr(incentive)} accent />
-          <Operator>=</Operator>
-          <div className="rounded-2xl bg-[linear-gradient(135deg,var(--accent),var(--accent-strong))] px-5 py-4 text-[var(--ink)] shadow-[0_12px_30px_-14px_var(--accent)]">
-            <p className="text-[12px] opacity-75">Final salary</p>
-            <p className="font-mono-num mt-0.5 text-[28px] font-semibold leading-tight">{inr(finalSalary)}</p>
-          </div>
+      <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+        <h2 className="text-[13.5px] font-semibold text-[var(--text-h)]">This month’s pay</h2>
+        <dl className="mt-2 grid grid-cols-2 gap-2">
+          <PayPart icon={Wallet} color="#2563eb" label="Base salary" value={inr(target.base_salary)} />
+          <PayPart icon={Sparkles} color="#c97a1a" label="+ Incentive" value={inr(incentive)} />
+        </dl>
+        <div className="mt-2 flex items-center justify-between gap-3 rounded-xl bg-[linear-gradient(135deg,var(--accent),var(--accent-strong))] px-3.5 py-2.5 text-white">
+          <span className="text-[13px] font-medium">Final salary</span>
+          <span className="font-mono-num text-[22px] font-bold leading-tight">{inr(finalSalary)}</span>
         </div>
       </section>
 
-      {slabs.length > 0 && <SlabStairs slabs={slabs} target={target} incentive={incentive} />}
+      {slabs.length > 0 && <SlabList slabs={slabs} target={target} incentive={incentive} />}
     </div>
   )
 }
@@ -125,21 +107,22 @@ function HeroFact({ label, value }: { label: string; value: string }) {
   )
 }
 
-function PayPart({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+function PayPart({ icon: Icon, color, label, value }: { icon: typeof Wallet; color: string; label: string; value: string }) {
   return (
-    <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-hover)] px-5 py-4">
-      <p className="text-[12px] text-[var(--text-muted)]">{label}</p>
-      <p className={`font-mono-num mt-0.5 text-[24px] font-semibold ${accent ? 'text-[var(--accent-strong)]' : 'text-[var(--text-h)]'}`}>{value}</p>
+    <div className="flex min-w-0 items-center gap-2 rounded-xl border border-[var(--border)] p-2">
+      <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full" style={{ background: `color-mix(in srgb, ${color} 15%, transparent)`, color }}>
+        <Icon size={15} />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-[10.5px] leading-tight text-[var(--text-muted)]">{label}</dt>
+        <dd className="font-mono-num truncate text-[15px] font-bold text-[var(--text-h)]">{value}</dd>
+      </div>
     </div>
   )
 }
 
-function Operator({ children }: { children: string }) {
-  return <span className="text-center text-[22px] font-light text-[var(--text-muted)]">{children}</span>
-}
-
 /** Half-circle dial: 10% ticks, slab thresholds as notches, progress arc and a knob at the current position. */
-function Dial({ pct, reached, slabs, target }: { pct: number; reached: boolean; slabs: CrmStaffTarget['incentive_slab'] & object; target: number }) {
+export function Dial({ pct, reached, slabs, target }: { pct: number; reached: boolean; slabs: CrmStaffTarget['incentive_slab'] & object; target: number }) {
   const mounted = useMounted()
   const cx = 150
   const cy = 150
@@ -204,64 +187,54 @@ function Dial({ pct, reached, slabs, target }: { pct: number; reached: boolean; 
   )
 }
 
-/** Each slab is a step taller than the last; the fill shows how much of that step has been climbed. */
-function SlabStairs({ slabs, target, incentive }: { slabs: NonNullable<CrmStaffTarget['incentive_slab']>; target: CrmStaffTarget; incentive: number }) {
+/** One row per slab: its rate and range, how far through it the month is, and what it has earned. */
+function SlabList({ slabs, target, incentive }: { slabs: NonNullable<CrmStaffTarget['incentive_slab']>; target: CrmStaffTarget; incentive: number }) {
   const mounted = useMounted()
   const achieved = target.achieved_amount
-  const maxRate = Math.max(...slabs.map((s) => s.rate), 1)
   const next = slabs.find((s) => achieved < s.from)
   const openEnded = (to: number) => to >= target.target_amount * 10
 
   return (
-    <section className="rounded-3xl border border-[var(--border)] bg-[var(--surface)] p-5 sm:p-6">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-[var(--text-muted)]">Incentive slabs</p>
-          <h2 className="font-display mt-1 text-[18px] font-semibold text-[var(--text-h)]">
-            {next ? `${inr(next.from - achieved)} more unlocks ${next.rate}%` : 'You’re earning at the top rate'}
-          </h2>
-        </div>
-        <p className="text-[12.5px] text-[var(--text-muted)]">
-          Earned so far: <span className="font-semibold text-[var(--text-h)]">{inr(incentive)}</span>
+    <section className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-[13.5px] font-semibold text-[var(--text-h)]">Incentive slabs</h2>
+        <p className="text-[12px] text-[var(--text-muted)]">
+          Earned <span className="font-mono-num font-semibold text-[var(--text-h)]">{inr(incentive)}</span>
         </p>
       </div>
+      <p className="mt-2 flex items-center gap-2 rounded-xl bg-[var(--accent-bg)] px-3 py-2 text-[12.5px] font-semibold text-[var(--accent-strong)]">
+        <TrendingUp size={15} className="shrink-0" />
+        {next ? `${inr(next.from - achieved)} more unlocks ${next.rate}%` : 'You’re earning at the top rate'}
+      </p>
 
-      <div className="mt-6 flex items-end gap-2 sm:gap-3">
+      <ul className="mt-2 space-y-2">
         {slabs.map((s, i) => {
           const span = openEnded(s.to) ? Math.max(target.target_amount * 0.5, 1) : Math.max(s.to - s.from, 1)
           const climbed = Math.min(1, Math.max(0, (achieved - s.from) / span))
           const state = climbed >= 1 ? 'done' : climbed > 0 ? 'active' : 'locked'
           const earned = (Math.max(0, Math.min(s.to, achieved) - s.from) * s.rate) / 100
-          const height = 96 + (s.rate / maxRate) * 96
+          const tone =
+            state === 'done' ? 'bg-[var(--success-bg)] text-[var(--success)]' : state === 'active' ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'
           return (
-            <div key={i} className="flex min-w-0 flex-1 flex-col">
-              <div className="mb-2 flex items-baseline justify-between gap-1">
-                <span className="font-mono-num text-[20px] font-semibold text-[var(--text-h)]">{s.rate}%</span>
-                <span className={`text-[11px] font-medium ${state === 'locked' ? 'text-[var(--text-muted)]' : 'text-[var(--accent-strong)]'}`}>
-                  {state === 'done' ? 'Cleared' : state === 'active' ? 'In progress' : 'Locked'}
-                </span>
-              </div>
-              <div
-                className={`relative overflow-hidden rounded-2xl border ${state === 'active' ? 'border-[var(--accent-border)]' : 'border-[var(--border)]'} bg-[var(--surface-hover)]`}
-                style={{ height }}
-              >
-                <div
-                  className="absolute inset-x-0 bottom-0 bg-[linear-gradient(180deg,#fbbf24,var(--accent))] transition-[height] duration-[900ms] ease-out motion-reduce:transition-none"
-                  style={{ height: mounted ? `${climbed * 100}%` : '0%', opacity: state === 'locked' ? 0 : 1 }}
-                />
-                <div className="absolute inset-x-0 bottom-0 p-2.5">
-                  <p className={`font-mono-num text-[12px] font-semibold ${climbed > 0.35 ? 'text-[var(--ink)]' : 'text-[var(--text-h)]'}`}>
-                    {state === 'locked' ? '—' : inr(earned)}
-                  </p>
+            <li key={i} className={`flex items-center gap-2.5 rounded-xl border p-2 ${state === 'active' ? 'border-[var(--accent-border)]' : 'border-[var(--border)]'}`}>
+              <span className={`font-mono-num flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[13px] font-bold ${tone}`}>{s.rate}%</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-mono-num truncate text-[12.5px] font-semibold text-[var(--text-h)]">
+                  {inr(s.from)} {openEnded(s.to) ? 'and above' : `– ${inr(s.to)}`}
+                </p>
+                <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--surface-hover)]">
+                  <div className="h-full rounded-full bg-[linear-gradient(90deg,#fbbf24,var(--accent))] transition-[width] duration-[900ms] ease-out motion-reduce:transition-none" style={{ width: mounted ? `${climbed * 100}%` : '0%' }} />
                 </div>
+                <p className="mt-0.5 flex items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                  {state === 'done' ? <Check size={11} /> : state === 'locked' ? <Lock size={11} /> : <TrendingUp size={11} />}
+                  {state === 'done' ? 'Cleared' : state === 'active' ? 'In progress' : 'Locked'}
+                </p>
               </div>
-              <p className="font-mono-num mt-2 truncate text-[11.5px] text-[var(--text-muted)]" title={`${inr(s.from)} – ${openEnded(s.to) ? 'and above' : inr(s.to)}`}>
-                {inr(s.from)} {openEnded(s.to) ? '+' : `– ${inr(s.to)}`}
-              </p>
-            </div>
+              <p className="font-mono-num shrink-0 text-[13.5px] font-bold text-[var(--text-h)]">{state === 'locked' ? '—' : inr(earned)}</p>
+            </li>
           )
         })}
-      </div>
+      </ul>
     </section>
   )
 }

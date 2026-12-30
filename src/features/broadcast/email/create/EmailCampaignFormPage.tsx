@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Clock, LayoutTemplate, Send, Users } from 'lucide-react'
 import { useEmailTemplates, useZeptomailStatus } from '@/api/queries'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/Button'
@@ -8,9 +8,10 @@ import { Field, Textarea } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { chipClass } from '@/features/reports/reportStyles'
 import { SaveBar, Section } from '@/features/team/teamParts'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
+import { cn } from '@/lib/utils'
 import { ContactPicker } from './ContactPicker'
 import { BATCH_SIZE, batchesOf, recipientsOf, type PickedLead, type RecipientMode } from './emailDraft'
 import { SendEmailsDialog, type PendingEmail } from './SendEmailsDialog'
@@ -55,10 +56,11 @@ export function EmailCampaignFormPage() {
     <PageHeader
       title="New email campaign"
       subtitle="Email many people at once."
-      action={
-        <Button size="sm" variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))}>
-          <ArrowLeft size={14} /> Back
-        </Button>
+      // Not the app's own Back: this one asks before throwing changes away.
+      leading={
+        <button type="button" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))} aria-label="Back" className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]">
+          <ArrowLeft size={17} />
+        </button>
       }
     />
   )
@@ -88,30 +90,32 @@ export function EmailCampaignFormPage() {
     <div className="flex h-full min-h-0 flex-col">
       {header}
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-3 px-4 py-4 md:px-6">
+        <div className="mx-auto max-w-3xl space-y-3 px-3 py-3 md:px-6">
           {/* Not while the popup is open: it says what happened itself. */}
           {!pending && <UnconfirmedSendWarning />}
-          <Section title="Template" hint="The email is written in ZeptoMail. Only templates that are switched on are listed.">
-            <Field label="Email template *">
-              <select value={template?.id ?? ''} onChange={(e) => setTemplateId(e.target.value)} className={`${SELECT_CLASSES} h-11 w-full`}>
-                <option value="">Pick a template</option>
-                {active.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
+          <Section title="Template" hint="The email is written in ZeptoMail. Only templates that are switched on are listed." icon={<LayoutTemplate size={19} />}>
+            <ChoiceField label="Email template *" value={template?.id ?? ''} onChange={setTemplateId} options={[{ value: '', label: 'Pick a template' }, ...active.map((t) => ({ value: t.id, label: t.label }))]} />
           </Section>
 
-          <Section title="Who gets it" hint="Choose contacts or type addresses. Only the one you have open is sent.">
-            <div className="flex gap-1.5" role="group" aria-label="Recipients">
-              <button type="button" aria-pressed={mode === 'contacts'} onClick={() => setMode('contacts')} className={chipClass(mode === 'contacts')}>
-                Contacts
-              </button>
-              <button type="button" aria-pressed={mode === 'emails'} disabled={!canType} onClick={() => setMode('emails')} className={`${chipClass(mode === 'emails')} disabled:opacity-50`}>
-                Typed addresses
-              </button>
+          <Section title="Who gets it" hint="Choose contacts or type addresses. Only the one you have open is sent." icon={<Users size={19} />}>
+            <div className="grid grid-cols-2 rounded-full bg-[var(--surface-hover)] p-1" role="group" aria-label="Recipients">
+              {(
+                [
+                  ['contacts', 'Contacts'],
+                  ['emails', 'Typed addresses'],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={mode === value}
+                  disabled={value === 'emails' && !canType}
+                  onClick={() => setMode(value)}
+                  className={cn('min-h-10 rounded-full px-2 text-[13px] font-semibold disabled:opacity-50', mode === value ? 'bg-[var(--accent)] text-white shadow-sm' : 'text-[var(--text-h)]')}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
             {!canType && <p className="text-[12px] text-[var(--text-muted)]">Typing addresses needs the “Custom Email Addresses” permission.</p>}
             {/* Kept mounted so switching tabs doesn't lose the search and filters. */}
@@ -120,7 +124,7 @@ export function EmailCampaignFormPage() {
             </div>
             {mode === 'emails' && (
               <Field label="Email addresses *" hint="Separate them with commas, spaces or new lines. Name and phone stay empty in the email for these.">
-                <Textarea rows={6} value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="a@example.com, b@example.com" />
+                <Textarea rows={6} value={typed} onChange={(e) => setTyped(e.target.value)} inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="a@example.com, b@example.com" className="rounded-xl" />
               </Field>
             )}
             {(recipients.invalid.length > 0 || recipients.repeated > 0) && (
@@ -136,20 +140,34 @@ export function EmailCampaignFormPage() {
             )}
           </Section>
 
-          <Section title="When" hint="Emails go out right away. Scheduling for later isn't available yet.">
-            <p className="text-[13px] text-[var(--text)]">
-              {total === 0
-                ? 'Nobody chosen yet.'
-                : batchCount > 1
-                  ? `${total.toLocaleString()} emails, handed to the server in ${batchCount} batches of up to ${BATCH_SIZE}. Each batch gets its own report.`
-                  : `${total.toLocaleString()} email${total === 1 ? '' : 's'}.`}
-            </p>
-          </Section>
+          <section className="flex items-start gap-3 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
+            <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+              <Clock size={19} />
+            </span>
+            <div className="min-w-0">
+              <h2 className="text-[14px] font-semibold text-[var(--text-h)]">Sends right away</h2>
+              <p className="text-[12px] text-[var(--text-muted)]">Scheduling for later isn't available yet.</p>
+              <p className="mt-1 text-[12.5px] text-[var(--text)]">
+                {total === 0
+                  ? 'Nobody chosen yet.'
+                  : batchCount > 1
+                    ? `${total.toLocaleString()} emails, handed to the server in ${batchCount} batches of up to ${BATCH_SIZE}. Each batch gets its own report.`
+                    : `${total.toLocaleString()} email${total === 1 ? '' : 's'}.`}
+              </p>
+            </div>
+          </section>
         </div>
       </div>
 
       <SaveBar note={`${total.toLocaleString()} email${total === 1 ? '' : 's'}. You confirm before anything is sent.`}>
-        <Button onClick={review}>Review and send</Button>
+        <div className="flex w-full gap-2">
+          <Button variant="secondary" onClick={() => (dirty ? setLeaving(true) : navigate(BACK))} className="h-11 justify-center rounded-full px-5">
+            Cancel
+          </Button>
+          <Button onClick={review} className="h-11 flex-1 justify-center gap-2 rounded-full">
+            <Send size={16} aria-hidden /> Review and send
+          </Button>
+        </div>
       </SaveBar>
 
       {pending && (

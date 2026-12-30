@@ -29,38 +29,41 @@ export function Kpi({
   const tint = color ?? (tone === 'success' ? 'var(--success)' : tone === 'warning' ? 'var(--warning)' : tone === 'error' ? 'var(--error)' : 'var(--accent)')
   const body = (
     <>
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg" style={{ background: `color-mix(in srgb, ${tint} 13%, transparent)`, color: tint }}>
-        <Icon size={16} aria-hidden />
+      <span className="flex max-w-full items-center justify-center gap-1">
+        <Icon size={14} aria-hidden className="shrink-0" style={{ color: tint }} />
+        <span
+          className={cn(
+            'min-w-0 truncate font-display font-semibold leading-tight tabular-nums',
+            value.length > 7 ? 'text-[15px]' : 'text-[20px]',
+            tone === 'warning' ? 'text-[var(--warning)]' : tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]',
+          )}
+        >
+          {value}
+        </span>
       </span>
-      <p className="mt-2.5 truncate text-[12px] font-medium text-[var(--text-muted)]">{label}</p>
-      <p
-        className={cn(
-          'mt-1 font-display text-[22px] font-semibold leading-none tracking-[-0.02em] tabular-nums',
-          tone === 'success' ? 'text-[var(--success)]' : tone === 'warning' ? 'text-[var(--warning)]' : tone === 'error' ? 'text-[var(--error)]' : 'text-[var(--text-h)]',
-        )}
-      >
-        {value}
-      </p>
-      {sub && <p className="mt-1 truncate text-[11px] text-[var(--text-muted)]">{sub}</p>}
+      <span className="block text-[12.5px] font-medium leading-tight text-[var(--text-h)]">{label}</span>
+      {sub && <span className="block text-[11.5px] leading-tight text-[var(--text-muted)]">{sub}</span>}
     </>
   )
   const box = cn(
-    'min-w-0 rounded-2xl bg-[var(--surface)] p-3.5 text-left shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 transition-shadow hover:shadow-[0_10px_24px_-12px_rgba(0,0,0,0.18)]',
-    active ? 'bg-[var(--accent-bg)] ring-[var(--accent)]' : 'ring-[var(--border)]',
+    'flex min-w-0 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-center shadow-[var(--shadow-sm)]',
+    active ? 'bg-[var(--accent-bg)] ring-2 ring-[var(--accent)]' : 'bg-[var(--surface)] ring-1 ring-[var(--border)]',
   )
   if (to) {
     return (
-      <Link to={to} className={cn(box, 'block hover:bg-[var(--surface-hover)]')}>
+      <Link to={to} className={box}>
         {body}
       </Link>
     )
   }
   return onClick ? (
-    <button type="button" onClick={onClick} className={cn(box, 'hover:bg-[var(--surface-hover)]')}>
+    <button type="button" onClick={onClick} aria-pressed={active} className={box}>
       {body}
     </button>
   ) : (
-    <div className={box}>{body}</div>
+    <div className={box}>
+      {body}
+    </div>
   )
 }
 

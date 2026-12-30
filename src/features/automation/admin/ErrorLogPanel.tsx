@@ -6,7 +6,8 @@ import { fetchBotErrorLogs } from '@/api/botsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { Segmented } from '@/features/broadcast/create/Segmented'
+import { errorText } from '@/features/team/teamUtils'
 import { formatDateTime } from '@/lib/dateFormat'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -50,13 +51,7 @@ export function ErrorLogPanel({ botId }: { botId: string }) {
 
   return (
     <div className="space-y-3">
-      <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Period" className={`${SELECT_CLASSES} h-11 w-full sm:w-48`}>
-        {[7, 30, 90].map((d) => (
-          <option key={d} value={d}>
-            Last {d} days
-          </option>
-        ))}
-      </select>
+      <Segmented label="Period" value={String(days)} options={[7, 30, 90].map((d) => ({ value: String(d), label: `${d} days` }))} onChange={(v) => setDays(Number(v))} />
 
       {query.isLoading ? (
         <PageLoader />
@@ -76,42 +71,61 @@ export function ErrorLogPanel({ botId }: { botId: string }) {
         </div>
       ) : (
         <>
-          <p className="text-[12.5px] text-[var(--text-muted)]">
-            {query.data!.total.toLocaleString()} failed message{query.data!.total === 1 ? '' : 's'}
-            {query.data!.total > items.length ? `, showing the latest ${items.length}` : ''}.
-          </p>
-          <ul className="space-y-1.5 rounded-2xl bg-[var(--error-bg)] p-3">
-            {topReasons.map(([title, count]) => (
-              <li key={title} className="flex items-start gap-2 text-[13px] text-[var(--text-h)]">
-                <AlertTriangle size={14} className="mt-0.5 shrink-0 text-[var(--error)]" aria-hidden />
-                <span className="min-w-0 break-words">
-                  <span className="font-semibold">{title}</span> · {count}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <ul className="space-y-2">
+          <div className="rounded-2xl bg-[var(--error-bg)] p-3.5">
+            <p className="flex items-baseline gap-2 text-[var(--error)]">
+              <span className="text-[26px] font-bold leading-none tabular-nums">{query.data!.total.toLocaleString()}</span>
+              <span className="text-[13px] font-semibold">
+                failed message{query.data!.total === 1 ? '' : 's'}
+                {query.data!.total > items.length ? `, showing the latest ${items.length}` : ''}
+              </span>
+            </p>
+            <ul className="mt-2.5 space-y-1.5">
+              {topReasons.map(([title, count]) => (
+                <li key={title} className="flex items-center gap-2 rounded-xl bg-[var(--surface)] px-2.5 py-2 text-[12.5px] text-[var(--text-h)]">
+                  <AlertTriangle size={14} className="shrink-0 text-[var(--error)]" aria-hidden />
+                  <span className="min-w-0 flex-1 break-words">{title}</span>
+                  <span className="shrink-0 font-bold tabular-nums">{count}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <ul className="space-y-2.5">
             {items.map((item) => (
-              <li key={item.id} className="space-y-1.5 rounded-2xl bg-[var(--surface)] p-3.5 ring-1 ring-[var(--border)]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="min-w-0 break-words text-[14px] font-semibold text-[var(--text-h)]">{item.contactName}</p>
+              <li key={item.id} className="space-y-2 rounded-2xl bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[14px] font-semibold uppercase text-[var(--accent-strong)]" aria-hidden>
+                    {item.contactName.charAt(0)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[14px] font-semibold text-[var(--text-h)]">{item.contactName}</p>
+                    <p className="truncate text-[11.5px] text-[var(--text-muted)]">+{item.contactPhone.replace(/^\+/, '')}</p>
+                    <p className="truncate text-[11.5px] text-[var(--text-muted)]">{formatDateTime(item.timestamp)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/inbox/${item.conversationId}`, { state: { backTo: '/admin/bots' } })}
+                    className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[var(--accent-bg)] px-3 text-[12.5px] font-semibold text-[var(--accent-strong)]"
+                  >
+                    <MessagesSquare size={14} /> Open chat
+                  </button>
+                </div>
+                <div className="rounded-xl rounded-tl-sm bg-[var(--surface-hover)] px-2.5 py-2">
+                  <p className="line-clamp-2 break-words text-[12.5px] text-[var(--text-h)]">{item.body || '—'}</p>
+                </div>
+                <p className="flex items-start gap-1.5 text-[12px] text-[var(--error)]">
+                  <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-hidden />
+                  <span className="min-w-0 break-words">
+                    <Reason text={item.reason} />
+                  </span>
+                </p>
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Badge tone={item.source === 'broadcast' ? 'info' : 'neutral'}>
                     {item.source === 'broadcast' ? <Send size={10} /> : <MessagesSquare size={10} />} {item.source === 'broadcast' ? (item.campaignName ?? 'Broadcast') : 'Chat / auto-reply'}
                   </Badge>
+                  <Badge tone="neutral">
+                    <span className="capitalize">{item.messageType}</span>
+                  </Badge>
                 </div>
-                <p className="text-[12px] text-[var(--text-muted)]">
-                  +{item.contactPhone.replace(/^\+/, '')} · {formatDateTime(item.timestamp)}
-                </p>
-                <p className="line-clamp-2 break-words text-[12.5px] text-[var(--text)]">
-                  <span className="capitalize text-[var(--text-muted)]">{item.messageType}: </span>
-                  {item.body || '—'}
-                </p>
-                <p className="break-words text-[12.5px] text-[var(--error)]">
-                  <Reason text={item.reason} />
-                </p>
-                <Button variant="secondary" className="h-10 gap-1.5" onClick={() => navigate(`/inbox/${item.conversationId}`, { state: { backTo: '/admin/bots' } })}>
-                  <MessagesSquare size={14} /> Open chat
-                </Button>
               </li>
             ))}
           </ul>

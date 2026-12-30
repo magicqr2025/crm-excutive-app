@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Link2, UserRound } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Button } from '@/components/ui/Button'
-import { Field, Input, Textarea } from '@/components/ui/Input'
+import { CalendarField } from '@/components/ui/CalendarField'
+import { Field, Textarea } from '@/components/ui/Input'
 import { ContactPicker } from '@/components/ui/ContactPicker'
 import { useToast } from '@/components/ui/useToast'
 import type { PaymentLinkRow } from '@/api/collectApi'
@@ -11,7 +13,7 @@ import { useCreatePaymentLink, usePaymentSetup } from '@/features/collect/collec
 import { inr, paymentMessage } from '@/features/collect/paymentLinkText'
 import { usePayOrigin } from '@/features/collect/usePayOrigin'
 import { usePayQr } from '@/features/collect/usePayQr'
-import { SELECT_CLASS } from '@/features/meetings/meetingUi'
+import { cn } from '@/lib/utils'
 import { buildWhatsAppNumber } from '@/lib/whatsapp'
 
 // Ported from orm-whatsapp's CreatePaymentLinkDialog: make a payment link for an amount, then copy, share or
@@ -65,6 +67,15 @@ function PaymentLinkForm({ onClose, contactId: fixedContactId, contactName, phon
     return Number(expiry)
   }
 
+  const expiries: { value: ExpiryChoice; label: string }[] = [
+    { value: 'default', label: `Default (${hours} h)` },
+    { value: '24', label: '1 day' },
+    { value: '168', label: '7 days' },
+    { value: '720', label: '30 days' },
+    { value: 'date', label: 'On a date' },
+    { value: 'never', label: 'Never' },
+  ]
+
   function submit() {
     const amt = amount.trim() ? Number(amount) : undefined
     if (amt !== undefined && !(amt > 0)) return show({ title: 'Enter a valid amount', tone: 'error' })
@@ -105,52 +116,75 @@ function PaymentLinkForm({ onClose, contactId: fixedContactId, contactName, phon
   return (
     <>
       <Dialog.Header>
-        <Dialog.Title>Payment link</Dialog.Title>
+        <Dialog.Title>New payment link</Dialog.Title>
         <Dialog.CloseButton onClose={onClose} />
       </Dialog.Header>
-      <Dialog.Body className="space-y-4">
+      <Dialog.Body className="space-y-3">
         {notReady && (
-          <p className="rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-[13px] text-[var(--warning)]">
+          <p className="rounded-xl border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-[13px] text-[var(--warning)]">
             Payment details aren’t set up yet. An admin needs to add the UPI or bank details first.
           </p>
         )}
+
+        {/* The amount is what the link is about, so it comes first and large. */}
+        <div className="rounded-2xl bg-[var(--accent-bg)] px-4 py-4 text-center ring-1 ring-[var(--accent-border)]">
+          <label htmlFor="link-amount" className="text-[12px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">
+            Amount
+          </label>
+          <div className="mt-1 flex items-center justify-center gap-1 text-[30px] font-bold text-[var(--text-h)]">
+            <span aria-hidden>₹</span>
+            <input
+              id="link-amount"
+              type="number"
+              min="0"
+              inputMode="decimal"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              placeholder="0"
+              className="w-40 border-b-2 border-[var(--accent-border)] bg-transparent text-center font-mono-num outline-none focus:border-[var(--accent)]"
+            />
+          </div>
+          <p className="mt-1.5 text-[12px] text-[var(--text-muted)]">Leave empty to let the client type the amount.</p>
+        </div>
+
         {fixedContactId ? (
-          <p className="text-[13px] text-[var(--text-muted)]">
-            For <span className="font-medium text-[var(--text-h)]">{contactName}</span>
+          <p className="flex items-center gap-2 rounded-xl bg-[var(--surface-hover)] px-3 py-3 text-[13.5px] font-medium text-[var(--text-h)]">
+            <UserRound size={16} aria-hidden className="text-[var(--accent-strong)]" /> For {contactName}
           </p>
         ) : (
           <Field label="Client" hint="Leave empty for a link anyone can use. You pick the client when approving.">
             <ContactPicker value={picked} onChange={setPicked} />
           </Field>
         )}
-        <Field label="Amount (₹)" hint="Leave empty to let the client type the amount.">
-          <Input type="number" min="0" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="e.g. 5000" />
-        </Field>
-        <Field label="Link expires">
-          <select value={expiry} onChange={(e) => setExpiry(e.target.value as ExpiryChoice)} className={SELECT_CLASS}>
-            <option value="default">Default ({hours} hours)</option>
-            <option value="24">In 1 day</option>
-            <option value="168">In 7 days</option>
-            <option value="720">In 30 days</option>
-            <option value="date">On a date…</option>
-            <option value="never">Never</option>
-          </select>
-        </Field>
-        {expiry === 'date' && (
-          <Field label="Expiry date *">
-            <Input type="date" min={new Date().toISOString().slice(0, 10)} value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} />
-          </Field>
-        )}
+
+        <div className="space-y-1.5">
+          <p className="text-[13px] font-medium text-[var(--text-h)]">Link expires</p>
+          <div role="group" aria-label="Link expires" className="grid grid-cols-3 gap-1.5">
+            {expiries.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                aria-pressed={expiry === o.value}
+                onClick={() => setExpiry(o.value)}
+                className={cn('h-10 rounded-xl border text-[12.5px] font-semibold', expiry === o.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]')}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        {expiry === 'date' && <CalendarField label="Expiry date *" min={new Date().toISOString().slice(0, 10)} value={expiryDate} onChange={setExpiryDate} />}
+
         <Field label="Note for the client" hint="Optional">
-          <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Advance for the website project" maxLength={300} />
+          <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Advance for the website project" maxLength={300} className="rounded-xl" />
         </Field>
       </Dialog.Body>
       <Dialog.Footer>
-        <Button variant="secondary" onClick={onClose}>
+        <Button variant="secondary" className="h-11 rounded-xl" onClick={onClose}>
           Cancel
         </Button>
-        <Button onClick={submit} disabled={create.isPending || notReady}>
-          {create.isPending ? 'Creating…' : 'Create link'}
+        <Button className="h-11 flex-1 justify-center gap-1.5 rounded-xl" onClick={submit} disabled={create.isPending || notReady}>
+          <Link2 size={16} /> {create.isPending ? 'Creating…' : 'Create link'}
         </Button>
       </Dialog.Footer>
     </>

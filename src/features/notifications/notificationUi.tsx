@@ -19,6 +19,24 @@ const ENTITY_ICONS: Record<string, ReactNode> = {
 
 export const notificationIcon = (entityType: string): ReactNode => ENTITY_ICONS[entityType] ?? <Bell size={15} />
 
+// A name and colour for each kind, so they can be told apart at a glance.
+const ENTITY_KINDS: Record<string, { label: string; color: string }> = {
+  followup: { label: 'Follow-up', color: '#d97706' },
+  meeting: { label: 'Meeting', color: '#2563eb' },
+  booking: { label: 'Booking', color: '#2563eb' },
+  booking_unclaimed: { label: 'Booking', color: '#2563eb' },
+  availability: { label: 'Availability', color: '#0891b2' },
+  task: { label: 'Task', color: '#7c3aed' },
+  ticket: { label: 'Ticket', color: '#dc2626' },
+  subscription: { label: 'Subscription', color: '#0d9488' },
+  payment_link: { label: 'Payment', color: '#059669' },
+  chat: { label: 'Team chat', color: '#16a34a' },
+  lead: { label: 'Lead', color: '#db2777' },
+  flag_request: { label: 'Flag', color: '#ea580c' },
+}
+
+export const notificationKind = (entityType: string) => ENTITY_KINDS[entityType] ?? { label: 'Update', color: '#64748b' }
+
 /** Where a notification opens in this app, or null when it has no screen here (e.g. team chat). */
 export function notificationRoute(entityType: string, entityId?: string | null): string | null {
   switch (entityType) {
@@ -40,7 +58,7 @@ export function notificationRoute(entityType: string, entityId?: string | null):
       // "A customer says they paid": only admins have a screen to check it on here.
       return useAuthStore.getState().isAdmin ? '/admin/collect?filter=submitted' : null
     case 'flag_request':
-      return '/contacts?tab=flags'
+      return '/flags?view=sent'
     case 'lead':
       return entityId ? `/contacts/${entityId}` : '/contacts'
     case 'chat':

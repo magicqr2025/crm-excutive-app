@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Pencil, Target } from 'lucide-react'
-import { Button } from '@/components/ui/Button'
+import { Handshake, IndianRupee, Pencil, Target, type LucideIcon } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { TargetDialog } from '@/features/reports/TargetDialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -12,15 +12,19 @@ import { rupees } from './performanceUtils'
 
 const day = (iso: string | null) => (iso ? formatDate(iso) : '—')
 
-function Section({ id, title, note, empty, children }: { id: string; title: string; note: string; empty: string | null; children: React.ReactNode }) {
+function Section({ id, title, icon: Icon, note, empty, children }: { id: string; title: string; icon: LucideIcon; note: string; empty: string | null; children: React.ReactNode }) {
   return (
-    <section id={id} className="scroll-mt-4">
-      <h2 className="mb-2.5 text-[15px] font-semibold text-[var(--text-h)]">
-        {title} <span className="text-[12.5px] font-normal text-[var(--text-muted)]">· {note}</span>
-      </h2>
-      <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
-        {empty ? <p className="px-4 py-6 text-center text-[13px] text-[var(--text-muted)]">{empty}</p> : <ul className="divide-y divide-[var(--border)] text-[13px]">{children}</ul>}
-      </div>
+    <section id={id} className="scroll-mt-4 overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]">
+      <header className="flex items-center gap-2.5 border-b border-[var(--border)] px-3 py-2.5">
+        <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white">
+          <Icon size={16} />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[14px] font-semibold text-[var(--text-h)]">{title}</h2>
+          <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">{note}</p>
+        </div>
+      </header>
+      {empty ? <p className="px-4 py-6 text-center text-[13px] text-[var(--text-muted)]">{empty}</p> : <ul className="divide-y divide-[var(--border)] text-[13px]">{children}</ul>}
     </section>
   )
 }
@@ -45,12 +49,12 @@ export function AchievementsTab({ month, year, monthLabel, staff }: { month: num
   const collected = payments.reduce((s, p) => s + p.amount, 0)
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-3">
       {staff && !target.isError && !sales.isError && (
-        <Button variant="outline" className="self-end" onClick={() => setEditing(true)}>
+        <button type="button" onClick={() => setEditing(true)} className="flex min-h-11 items-center justify-center gap-1.5 rounded-2xl bg-[var(--accent-bg)] text-[13.5px] font-semibold text-[var(--accent-strong)]">
           {target.data ? <Pencil size={14} /> : <Target size={14} />}
           {target.data ? 'Edit target' : 'Set target'}
-        </Button>
+        </button>
       )}
       {staff && editing && (
         <TargetDialog
@@ -73,11 +77,14 @@ export function AchievementsTab({ month, year, monthLabel, staff }: { month: num
       <Section
         id="sales-closed"
         title="Sales closed"
+        icon={Handshake}
         note={`${deals.length} deal${deals.length === 1 ? '' : 's'}, ${rupees(booked)} booked, ${rupees(pending)} still to collect`}
         empty={deals.length === 0 ? `No deals closed in ${monthLabel}.` : null}
       >
         {deals.map((d) => (
-          <li key={d.id} className="px-4 py-3">
+          <li key={d.id} className="flex items-start gap-2.5 px-3 py-2.5">
+            <Avatar name={d.contact_name} size={36} />
+            <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate font-medium text-[var(--text-h)]">{d.contact_name}</span>
               <span className="shrink-0 text-[11.5px] text-[var(--text-muted)]">{day(d.created_at)}</span>
@@ -87,6 +94,7 @@ export function AchievementsTab({ month, year, monthLabel, staff }: { month: num
               <span className="font-semibold text-[var(--text-h)]">{rupees(d.deal_amount)}</span>
               {d.pending_amount > 0 && <span className="ml-2 text-[var(--error)]">{rupees(d.pending_amount)} pending</span>}
             </p>
+            </div>
           </li>
         ))}
       </Section>
@@ -94,11 +102,14 @@ export function AchievementsTab({ month, year, monthLabel, staff }: { month: num
       <Section
         id="money-received"
         title="Money received"
+        icon={IndianRupee}
         note={`${rupees(collected)} net of refunds`}
         empty={payments.length === 0 ? `No payments received in ${monthLabel}.` : null}
       >
         {payments.map((p) => (
-          <li key={p.id} className="px-4 py-3">
+          <li key={p.id} className="flex items-start gap-2.5 px-3 py-2.5">
+            <Avatar name={p.contact_name} size={36} />
+            <div className="min-w-0 flex-1">
             <div className="flex items-baseline justify-between gap-2">
               <span className="truncate font-medium text-[var(--text-h)]">{p.contact_name}</span>
               <span className={cn('shrink-0 font-semibold tabular-nums', p.amount < 0 ? 'text-[var(--error)]' : 'text-[var(--text-h)]')}>
@@ -110,6 +121,7 @@ export function AchievementsTab({ month, year, monthLabel, staff }: { month: num
               {p.kind === 'refund' ? ' · refund' : p.mop ? ` · ${p.mop}` : ''}
               {p.from_earlier_month ? ' · earlier deal' : ''}
             </p>
+            </div>
           </li>
         ))}
       </Section>

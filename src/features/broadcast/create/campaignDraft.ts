@@ -61,6 +61,8 @@ export interface CampaignConfig {
   sessionWindowHours?: number
   includeLabelIds: string
   excludeLabelIds: string
+  includeGroupIds?: string[]
+  excludeGroupIds?: string[]
   country: string
   useRecentSubscribers: boolean
   assignLabelAfterBroadcast: string
@@ -80,6 +82,8 @@ export const DEFAULT_CONFIG: CampaignConfig = {
   sessionWindowHours: 24,
   includeLabelIds: '',
   excludeLabelIds: '',
+  includeGroupIds: [],
+  excludeGroupIds: [],
   country: '',
   useRecentSubscribers: false,
   assignLabelAfterBroadcast: '',
@@ -108,13 +112,15 @@ export function audienceConfig(config: CampaignConfig) {
     sessionWindowHours: windowHours(config),
     includeLabelIds: config.includeLabelIds,
     excludeLabelIds: config.excludeLabelIds,
+    includeGroupIds: config.includeGroupIds ?? [],
+    excludeGroupIds: config.excludeGroupIds ?? [],
     country: config.country,
     useRecentSubscribers: config.useRecentSubscribers,
   }
 }
 
 /** No filter at all on "any contact" means the whole contact list. */
-export const reachesEveryone = (c: CampaignConfig) => c.audienceType === 'any' && !c.includeLabelIds.trim() && !c.excludeLabelIds.trim() && !c.country && !c.useRecentSubscribers
+export const reachesEveryone = (c: CampaignConfig) => c.audienceType === 'any' && !c.includeLabelIds.trim() && !c.excludeLabelIds.trim() && !c.includeGroupIds?.length && !c.excludeGroupIds?.length && !c.country && !c.useRecentSubscribers
 
 // ---- The chosen template ----
 
@@ -264,7 +270,9 @@ export function campaignProblems(state: DraftState, now: number): Partial<Record
   const { config, template, kind, uploading } = state
   const problems: Partial<Record<CampaignField, string>> = {}
   if (!state.name.trim()) problems.name = 'Give the campaign a name.'
-  if (kind === 'custom') {
+  if (kind === 'custom' && !customAllowed(config)) {
+    problems.message = `WhatsApp only allows a custom message within 24 hours. For ${windowHours(config)} hours, use a template or choose 24h.`
+  } else if (kind === 'custom') {
     const custom = customProblem(config, uploading)
     if (custom) problems.message = custom
   } else if (!config.templateId || !template) {

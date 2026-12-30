@@ -1,5 +1,6 @@
 // Ported from orm-whatsapp: quick 1 / 2 / 4 hr buttons or a custom date + time, never in the past.
 import { useState } from 'react'
+import { CalendarField } from '@/components/ui/CalendarField'
 import { Field, Input } from '@/components/ui/Input'
 
 export type WhenPreset = 1 | 2 | 4 | 'custom'
@@ -82,9 +83,7 @@ export function FollowupWhenPicker({ value, onChange }: FollowupWhenPickerProps)
       </Field>
       {value.preset === 'custom' ? (
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Date *">
-            <Input type="date" min={today} value={value.date} onChange={(e) => onChange({ ...value, date: e.target.value })} />
-          </Field>
+          <CalendarField label="Date *" min={today} value={value.date} onChange={(date) => onChange({ ...value, date })} />
           <Field label="Time *">
             <Input
               type="time"

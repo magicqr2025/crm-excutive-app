@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Clock, MessageCircle } from 'lucide-react'
+import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useMyOpenChats } from '@/api/queries'
 import { cn } from '@/lib/utils'
@@ -33,12 +34,13 @@ export function ChatsTab({ staffId }: { staffId?: string }) {
           tone={data.waiting_on_us > 0 ? 'warning' : undefined}
         />
       </div>
-      <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+      <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]">
         {data.chats.map((c) => {
           const waiting = c.last_from === 'customer'
           return (
             <li key={c.conversation_id}>
-              <Link to={`/contacts/${c.lead_ref}`} className="flex items-start gap-3 px-4 py-3 hover:bg-[var(--surface-hover)]">
+              <Link to={`/contacts/${c.lead_ref}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-[var(--surface-hover)]">
+                <Avatar name={c.lead_name ?? 'Unknown'} size={42} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-semibold text-[var(--text-h)]">{c.lead_name}</p>
                   <p className="truncate text-[12.5px] text-[var(--text-muted)]">{c.last_message}</p>

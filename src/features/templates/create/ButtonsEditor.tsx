@@ -34,7 +34,7 @@ export function ButtonsEditor({ buttons, onChange, submitted }: { buttons: Draft
         {ADD_ORDER.map((type) => {
           const count = buttons.filter((b) => b.type === type).length
           return (
-            <Button key={type} type="button" variant="secondary" className="h-11 justify-center gap-1 px-2 text-[12.5px]" onClick={() => add(type)} disabled={buttons.length >= MAX_BUTTONS || count >= TYPES[type].limit}>
+            <Button key={type} type="button" variant="secondary" className="h-11 justify-center gap-1 rounded-full border-dashed px-2 text-[12.5px]" onClick={() => add(type)} disabled={buttons.length >= MAX_BUTTONS || count >= TYPES[type].limit}>
               <Plus size={13} /> {TYPES[type].addLabel}
             </Button>
           )
@@ -48,7 +48,7 @@ export function ButtonsEditor({ buttons, onChange, submitted }: { buttons: Draft
         const meta = TYPES[b.type]
         const e = errors.fields[b.id] ?? {}
         return (
-          <div key={b.id} className="space-y-3 rounded-xl p-3 ring-1 ring-[var(--border)]">
+          <div key={b.id} className="space-y-3 rounded-2xl border border-[var(--accent-border)] p-3">
             <div className="flex items-center gap-1">
               <meta.icon size={15} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
               <span className="mr-auto min-w-0 truncate text-[13px] font-semibold text-[var(--text-h)]">{meta.label}</span>
@@ -64,27 +64,27 @@ export function ButtonsEditor({ buttons, onChange, submitted }: { buttons: Draft
             </div>
             {b.type !== 'COPY_CODE' && (
               <Field label="Button text *" error={e.text} hint={`${b.text.trim().length}/${BUTTON_TEXT_MAX}`}>
-                <Input value={b.text} onChange={(ev) => update(b.id, { text: ev.target.value })} className="h-11" />
+                <Input value={b.text} onChange={(ev) => update(b.id, { text: ev.target.value })} className="h-11 rounded-xl" />
               </Field>
             )}
             {b.type === 'URL' && (
               <Field label="Link *" error={e.url} hint="Add {{1}} at the very end for a link that changes per customer.">
-                <Input value={b.url} onChange={(ev) => update(b.id, { url: ev.target.value })} placeholder="https://example.com" autoCapitalize="none" className="h-11" />
+                <Input value={b.url} onChange={(ev) => update(b.id, { url: ev.target.value })} placeholder="https://example.com" autoCapitalize="none" className="h-11 rounded-xl" />
               </Field>
             )}
             {b.type === 'URL' && urlHasVariable(b.url) && (
               <Field label="Example for {{1}} *" error={e.example}>
-                <Input value={b.example} onChange={(ev) => update(b.id, { example: ev.target.value })} className="h-11" />
+                <Input value={b.example} onChange={(ev) => update(b.id, { example: ev.target.value })} className="h-11 rounded-xl" />
               </Field>
             )}
             {b.type === 'PHONE_NUMBER' && (
               <Field label="Phone number *" error={e.phoneNumber} hint="With country code, e.g. +919876543210">
-                <Input value={b.phoneNumber} onChange={(ev) => update(b.id, { phoneNumber: ev.target.value })} inputMode="tel" className="h-11" />
+                <Input value={b.phoneNumber} onChange={(ev) => update(b.id, { phoneNumber: ev.target.value })} inputMode="tel" className="h-11 rounded-xl" />
               </Field>
             )}
             {b.type === 'COPY_CODE' && (
               <Field label="Offer code *" error={e.code} hint={`${b.code.trim().length}/${CODE_MAX} · shown as a “Copy offer code” button`}>
-                <Input value={b.code} onChange={(ev) => update(b.id, { code: ev.target.value })} className="h-11" />
+                <Input value={b.code} onChange={(ev) => update(b.id, { code: ev.target.value })} className="h-11 rounded-xl" />
               </Field>
             )}
           </div>

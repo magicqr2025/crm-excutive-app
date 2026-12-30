@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { PageLoader } from '@/components/ui/Spinner'
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Funnel, X } from 'lucide-react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Funnel, MoreVertical } from 'lucide-react'
+import { Dialog } from '@/components/ui/Dialog'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -10,18 +11,27 @@ import type { CampaignLeadListFilters, CampaignLeadScope } from '@/api/crmApi'
 import { CampaignLeadFilterDialog } from './CampaignLeadFilterDialog'
 import { NO_LEAD_FILTERS, UNASSIGNED, activeFilterCount, createdRangeFor, filtersFromParams, filtersToParams, type CampaignLeadFilters } from './campaignLeadFilters'
 import { cn } from '@/lib/utils'
+import { useHeaderTitle } from '@/store/usePageTitleStore'
 import { LeadCard } from '@/features/contacts/LeadCard'
 import { MoveLeadsBar } from './admin/MoveLeads'
 import { PipelineLeadTools } from './admin/PipelineLeadTools'
 import { PipelineOverview } from './reports/PipelineOverview'
 
 export function CampaignLeadsPage() {
-  const { campaignId = '' } = useParams<{ campaignId: string }>()
+  // The address holds the pipeline's unguessable id; older links still carry its number.
+  const { campaignId: urlId = '' } = useParams<{ campaignId: string }>()
+  const { search: query, state } = useLocation()
   const navigate = useNavigate()
   const userId = useAuthStore((s) => s.user?.id ?? '')
   // Admins see every lead in the pipeline (no staff filter) and can open any of them.
   const isAdmin = useAuthStore((s) => s.isAdmin)
-  const { data: campaigns = [] } = useMyLeadCampaigns()
+  const { data: campaigns = [], isLoading: loadingCampaigns } = useMyLeadCampaigns()
+  const campaign = campaigns.find((c) => c.id === urlId || c.ref === urlId)
+  const campaignId = campaign?.id ?? (/^\d+$/.test(urlId) ? urlId : '')
+  useEffect(() => {
+    if (campaign?.ref && urlId !== campaign.ref) navigate(`/campaigns/${campaign.ref}/leads${query}`, { replace: true, state })
+  }, [campaign, urlId, query, state, navigate])
+  useHeaderTitle(campaign?.name ?? 'Pipeline')
   // The search lives in the URL (?q=) so an "Also found in" link can open another
   // pipeline with the same search already applied.
   const [searchParams, setSearchParams] = useSearchParams()
@@ -40,6 +50,7 @@ export function CampaignLeadsPage() {
   const filters = useMemo(() => filtersFromParams(searchParams), [searchParams])
   const filterCount = activeFilterCount(filters)
   const [filterOpen, setFilterOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   const applyFilters = (next: CampaignLeadFilters) => setSearchParams((prev) => filtersToParams(next, prev), { replace: true })
   const listFilters = useMemo<CampaignLeadListFilters>(
     () => ({
@@ -72,39 +83,20 @@ export function CampaignLeadsPage() {
     isFetchingNextPage,
     fetchNextPage,
   } = useCampaignLeadsPage({ campaignId, staffId: isAdmin ? adminStaffId : userId, anyStaff: isAdmin, scope, search, filters: listFilters })
-  const campaign = campaigns.find((c) => c.id === campaignId)
   // Leads an admin ticked to move. Tied to the pipeline, so following "Also found in" starts with none.
   const [ticked, setTicked] = useState<{ pipelineId: string; ids: string[] }>({ pipelineId: campaignId, ids: [] })
   const selectedIds = ticked.pipelineId === campaignId ? ticked.ids : []
   const setSelectedIds = (ids: string[]) => setTicked({ pipelineId: campaignId, ids })
 
-  return (
-    <div className="flex h-full flex-col overflow-y-auto bg-[var(--surface)]">
-      <div className="flex items-center gap-3 border-b border-[var(--border)] px-4 py-2.5">
-        <button
-          onClick={() => navigate('/campaigns')}
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
-        >
-          <ArrowLeft size={17} />
-        </button>
-        <div>
-          <p className="text-[13.5px] font-semibold text-[var(--text-h)]">{campaign?.name ?? 'Pipeline'}</p>
-          {!search && <p className="text-[12px] text-[var(--text-muted)]">{total} leads</p>}
-        </div>
-      </div>
+  if (!campaignId) {
+    return loadingCampaigns ? <PageLoader fullPage /> : <p className="py-10 text-center text-[13px] text-[var(--text-muted)]">Pipeline not found.</p>
+  }
 
-      <div className="space-y-4 p-4">
-        {isAdmin && <PipelineLeadTools pipelineId={campaignId} />}
-        {isAdmin && (
-          <PipelineOverview
-            pipelineId={campaignId}
-            selectedStaffId={filters.staffId}
-            onPickStaff={(staffId) => applyFilters({ ...filters, staffId })}
-            onPickNotStarted={(stageId) => applyFilters({ ...filters, stageId, statusId: '' })}
-          />
-        )}
+  return (
+    <div className="flex h-full flex-col overflow-y-auto bg-[var(--bg)]">
+      <div className="space-y-2.5 p-3 sm:p-4">
         <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1 [&>form]:max-w-none">
+          <div className="min-w-0 flex-1 [&>form]:max-w-none [&_input]:rounded-full">
             <SearchBox value={search} onSubmit={setSearch} placeholder="Search by name or phone…" />
           </div>
           <button
@@ -113,7 +105,7 @@ export function CampaignLeadsPage() {
             aria-label={filterCount > 0 ? `Filters (${filterCount} on)` : 'Filters'}
             title="Filters"
             className={cn(
-              'relative flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
+              'relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full border bg-[var(--surface)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
               filterCount > 0 ? 'border-[var(--accent-border)] bg-[var(--accent-bg)]' : 'border-[var(--border)]',
             )}
           >
@@ -124,24 +116,31 @@ export function CampaignLeadsPage() {
               </span>
             )}
           </button>
-          {filterCount > 0 && (
-            <button
-              type="button"
-              onClick={() => applyFilters(NO_LEAD_FILTERS)}
-              aria-label="Clear filters"
-              title="Clear filters"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
-            >
-              <X size={15} />
+          {isAdmin && (
+            <button type="button" onClick={() => setToolsOpen(true)} aria-label="Pipeline actions" title="Pipeline actions" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]">
+              <MoreVertical size={17} />
             </button>
           )}
         </div>
-        <CampaignLeadFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onApply={applyFilters} showStaff={isAdmin} />
-        {search && !isLoading && (
-          <p className="text-[12px] text-[var(--text-muted)]">
-            {total} {total === 1 ? 'result' : 'results'} for “{search}”
-          </p>
+        {isAdmin && (
+          <PipelineOverview
+            pipelineId={campaignId}
+            selectedStaffId={filters.staffId}
+            onPickStaff={(staffId) => applyFilters({ ...filters, staffId })}
+            onPickNotStarted={(stageId) => applyFilters({ ...filters, stageId, statusId: '' })}
+          />
         )}
+        <CampaignLeadFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} value={filters} onApply={applyFilters} showStaff={isAdmin} />
+        <div className="flex items-center justify-between gap-2 px-1">
+          <p className="min-w-0 text-[12.5px] font-semibold text-[var(--text-muted)]">
+            {isLoading ? '' : search ? `${total} ${total === 1 ? 'result' : 'results'} for “${search}”` : `${total} ${total === 1 ? 'lead' : 'leads'}`}
+          </p>
+          {filterCount > 0 && (
+            <button type="button" onClick={() => applyFilters(NO_LEAD_FILTERS)} className="shrink-0 text-[12.5px] font-semibold text-[var(--accent-strong)]">
+              Clear filters
+            </button>
+          )}
+        </div>
         {search && otherPipelines.length > 0 && (
           <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 rounded-lg border border-[var(--border)] bg-[var(--surface-hover)] px-3 py-2 text-[12.5px] text-[var(--text-muted)]">
             <span>Also found in:</span>
@@ -176,7 +175,7 @@ export function CampaignLeadsPage() {
                 : 'No leads for you in this pipeline yet.'}
           </p>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
             {leads.map((lead) => {
               // Another executive's lead: view-only, can't be called from here.
               const ownedByOther = Boolean(lead.assign_to_staff_id) && lead.assign_to_staff_id !== userId
@@ -199,6 +198,7 @@ export function CampaignLeadsPage() {
                   locked={othersLead}
                   statusFallback="Fresh Inquiry"
                   hidePipelines
+                  plain
                   selection={isAdmin ? { checked, onToggle: () => setSelectedIds(checked ? selectedIds.filter((x) => x !== lead.id) : [...selectedIds, lead.id]) } : undefined}
                 />
               )
@@ -206,6 +206,17 @@ export function CampaignLeadsPage() {
           </div>
         )}
         <InfiniteScrollFooter hasNextPage={Boolean(hasNextPage)} isFetchingNextPage={isFetchingNextPage} onLoadMore={() => void fetchNextPage()} />
+        {toolsOpen && (
+          <Dialog open variant="sheet" onClose={() => setToolsOpen(false)}>
+            <Dialog.Header>
+              <Dialog.Title>Pipeline actions</Dialog.Title>
+              <Dialog.CloseButton onClose={() => setToolsOpen(false)} />
+            </Dialog.Header>
+            <Dialog.Body>
+              <PipelineLeadTools pipelineId={campaignId} />
+            </Dialog.Body>
+          </Dialog>
+        )}
         {isAdmin && <MoveLeadsBar pipelineId={campaignId} leadIds={selectedIds} onClear={() => setSelectedIds([])} onMoved={() => setSelectedIds([])} />}
       </div>
     </div>

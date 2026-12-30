@@ -1,6 +1,7 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
+import { CalendarCheck, CalendarDays, Clock, Link2, MapPin, NotebookPen, UserCog, Video, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Field, Input, Textarea } from '@/components/ui/Input'
+import { Input, Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
 import { useCreateMeeting, useStaffList } from '@/api/queries'
 import type { MeetingReminder } from '@/api/crmApi'
@@ -11,7 +12,7 @@ import { FreeTimePicker } from './FreeTimePicker'
 import { MeetingReminderPicker } from './MeetingReminderPicker'
 import { DEFAULT_LENGTH, LENGTH_OPTIONS, SELECT_CLASS } from './meetingUi'
 
-// One way to add a meeting, used on the Meetings page and on a lead's page:
+// The new meeting page's form. Two ways to add a meeting:
 //  - "Booking link": books a free slot from one of your booking links and emails the invite.
 //  - "Pick a free time": choose who holds it, how long, and one of their free times. Busy times are
 //    never offered, so nobody gets two meetings at once. No invite is sent.
@@ -19,15 +20,35 @@ import { DEFAULT_LENGTH, LENGTH_OPTIONS, SELECT_CLASS } from './meetingUi'
 type Mode = 'link' | 'free'
 
 const TYPE_OPTIONS = [
-  { value: 'online', label: 'Online' },
-  { value: 'in-person', label: 'In person' },
+  { value: 'online', label: 'Online', icon: Video },
+  { value: 'in-person', label: 'In person', icon: MapPin },
 ] as const
 
 function lengthLabel(minutes: number) {
-  if (minutes < 60 || minutes % 60 !== 0) return `${minutes} minutes`
-  const hours = minutes / 60
-  return `${hours} hour${hours > 1 ? 's' : ''}`
+  if (minutes < 60 || minutes % 30 !== 0) return `${minutes} min`
+  return `${minutes / 60} hr`
 }
+
+/** One block of the form: an icon, its name and the fields. */
+export function FormSection({ icon: Icon, title, children }: { icon: LucideIcon; title: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2.5 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]">
+      <h2 className="flex items-center gap-2 text-[13.5px] font-semibold text-[var(--text-h)]">
+        <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+          <Icon size={14} />
+        </span>
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
+const choice = (on: boolean) =>
+  cn(
+    'flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors',
+    on ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)] hover:bg-[var(--surface-hover)]',
+  )
 
 interface MeetingCreateFormProps {
   /** The client; null until one is chosen (Meetings page). */
@@ -86,86 +107,68 @@ export function MeetingCreateForm({ contactId, onDone }: MeetingCreateFormProps)
   }
 
   return (
-    <div className="space-y-4">
-      <div role="tablist" className="flex rounded-lg bg-[var(--surface-hover)] p-1">
+    <div className="space-y-2.5">
+      <div role="tablist" className="flex gap-2">
         {(
           [
-            { value: 'free', label: 'Pick a free time' },
-            { value: 'link', label: 'Booking link' },
+            { value: 'free', label: 'Free time', icon: Clock },
+            { value: 'link', label: 'Booking link', icon: Link2 },
           ] as const
-        ).map((m) => (
-          <button
-            key={m.value}
-            type="button"
-            role="tab"
-            aria-selected={mode === m.value}
-            onClick={() => setMode(m.value)}
-            className={cn(
-              'h-9 flex-1 rounded-md px-3 text-[13px] font-medium transition-colors',
-              mode === m.value ? 'bg-[var(--surface)] text-[var(--accent-strong)] shadow-sm' : 'text-[var(--text-muted)] hover:text-[var(--text-h)]',
-            )}
-          >
-            {m.label}
+        ).map(({ value, label, icon: Icon }) => (
+          <button key={value} type="button" role="tab" aria-selected={mode === value} onClick={() => setMode(value)} className={cn(choice(mode === value), 'flex-1')}>
+            <Icon size={15} /> {label}
           </button>
         ))}
       </div>
 
       {mode === 'link' ? (
-        <>
+        <FormSection icon={Link2} title="Booking link">
           <p className="text-[12px] text-[var(--text-muted)]">Books a slot from your booking link and emails the client an invite.</p>
           <FreeTimeBooking contactId={contactId} onBooked={onDone} />
-        </>
+        </FormSection>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Meeting assignee">
-              <select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={SELECT_CLASS}>
-                <option value="">Me</option>
-                {others.map((s) => (
-                  <option key={s.user_id} value={s.user_id}>
-                    {`${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || `Staff #${s.user_id}`}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Length">
-              <select value={length} onChange={(e) => setLength(Number(e.target.value))} className={SELECT_CLASS}>
-                {LENGTH_OPTIONS.map((m) => (
-                  <option key={m} value={m}>
-                    {lengthLabel(m)}
-                  </option>
-                ))}
-              </select>
-            </Field>
+          <FormSection icon={UserCog} title="Who and how long">
+            <select aria-label="Meeting assignee" value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)} className={SELECT_CLASS}>
+              <option value="">Me</option>
+              {others.map((s) => (
+                <option key={s.user_id} value={s.user_id}>
+                  {`${s.first_name ?? ''} ${s.last_name ?? ''}`.trim() || `Staff #${s.user_id}`}
+                </option>
+              ))}
+            </select>
+            <div className="scroll-x-quiet flex gap-1.5" role="group" aria-label="Length">
+              {LENGTH_OPTIONS.map((m) => (
+                <button key={m} type="button" aria-pressed={length === m} onClick={() => setLength(m)} className={cn(choice(length === m), 'shrink-0')}>
+                  {lengthLabel(m)}
+                </button>
+              ))}
+            </div>
+          </FormSection>
+          <FormSection icon={CalendarDays} title="Date and time">
+            <FreeTimePicker staffId={assigneeId} staffName={assigneeName} durationMinutes={length} value={startIso} onChange={pickTime} />
+          </FormSection>
+          <FormSection icon={NotebookPen} title="Details">
+            <div className="flex gap-2" role="group" aria-label="Meeting type">
+              {TYPE_OPTIONS.map(({ value, label, icon: Icon }) => (
+                <button key={value} type="button" aria-pressed={type === value} onClick={() => setType(value)} className={cn(choice(type === value), 'flex-1')}>
+                  <Icon size={15} /> {label}
+                </button>
+              ))}
+            </div>
+            {type === 'online' && <Input aria-label="Meeting link" value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} placeholder="Meeting link (optional)" />}
+            <Input type="number" inputMode="decimal" min="0" aria-label="Pricing" value={pricing} onChange={(e) => setPricing(e.target.value)} placeholder="Price ₹ (optional)" />
+            <Textarea aria-label="Agenda or notes" value={summary} onChange={(e) => setSummary(e.target.value)} rows={2} placeholder="Agenda / notes (optional)" />
+            <MeetingReminderPicker value={reminder} onChange={setReminder} />
+          </FormSection>
+          {/* Stays in reach at the bottom of the screen. */}
+          <div className="sticky bottom-0 -mx-3 border-t border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 sm:-mx-4 sm:px-4">
+            {(!contactId || !startIso) && <p className="mb-1.5 text-center text-[12px] text-[var(--text-muted)]">{!contactId ? 'Choose a contact first.' : 'Pick a free time.'}</p>}
+            <Button className="h-11 w-full justify-center" onClick={submit} disabled={!contactId || !startIso || createMeeting.isPending}>
+              <CalendarCheck size={16} />
+              {createMeeting.isPending ? 'Scheduling…' : 'Schedule meeting'}
+            </Button>
           </div>
-          <FreeTimePicker staffId={assigneeId} staffName={assigneeName} durationMinutes={length} value={startIso} onChange={pickTime} />
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Meeting type">
-              <select value={type} onChange={(e) => setType(e.target.value as typeof type)} className={SELECT_CLASS}>
-                {TYPE_OPTIONS.map((t) => (
-                  <option key={t.value} value={t.value}>
-                    {t.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Pricing" hint="Optional">
-              <Input type="number" inputMode="decimal" min="0" value={pricing} onChange={(e) => setPricing(e.target.value)} placeholder="0" />
-            </Field>
-          </div>
-          {type === 'online' && (
-            <Field label="Meeting link" hint="Optional">
-              <Input value={meetingLink} onChange={(e) => setMeetingLink(e.target.value)} placeholder="https://meet.google.com/…" />
-            </Field>
-          )}
-          <Field label="Agenda / notes" hint="Optional">
-            <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} rows={3} placeholder="What this meeting is for" />
-          </Field>
-          <MeetingReminderPicker value={reminder} onChange={setReminder} />
-          <Button className="h-11 w-full justify-center" onClick={submit} disabled={!contactId || !startIso || createMeeting.isPending}>
-            {createMeeting.isPending ? 'Scheduling…' : 'Schedule meeting'}
-          </Button>
-          {!contactId && <p className="text-center text-[12px] text-[var(--text-muted)]">Choose a contact first.</p>}
         </>
       )}
     </div>

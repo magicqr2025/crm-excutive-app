@@ -14,8 +14,8 @@ interface LeadWhatsAppButtonsProps {
   countryCode?: string | null
   /** The lead's owner; the owner (and any admin) sees the Inbox button. */
   ownerStaffId?: string | null
-  /** sm: compact icons; bar: full-width labelled buttons for list cards; md (default): the lead page. */
-  size?: 'sm' | 'md' | 'bar'
+  /** sm: compact icons; bar: full-width labelled buttons for list cards; tile: round icons with a name under, for the lead page; md (default): the lead page. */
+  size?: 'sm' | 'md' | 'bar' | 'tile'
   className?: string
 }
 
@@ -81,6 +81,37 @@ export function LeadWhatsAppButtons({ contactId, phone, countryCode, ownerStaffI
       onError: (error) =>
         show({ title: 'Could not open the WhatsApp chat', description: error instanceof Error ? error.message : undefined, tone: 'error' }),
     })
+  }
+
+  // Round buttons with a name under each; they sit as columns in the parent's row.
+  if (size === 'tile') {
+    const column = 'flex w-full flex-col items-center gap-1 text-[11.5px] font-medium text-[var(--text-h)]'
+    const circle = 'flex h-10 w-10 items-center justify-center rounded-full'
+    return (
+      <>
+        <HoverLabel label="Personal WhatsApp" className="min-w-0 flex-1">
+          <a href={personalWhatsAppUrl(number)} target="_blank" rel="noopener noreferrer" aria-label="Personal WhatsApp" className={column}>
+            <span className={cn(circle, 'bg-[#25D366] text-white')}>
+              <WhatsAppIcon size={19} />
+            </span>
+            WhatsApp
+          </a>
+        </HoverLabel>
+        {showCompany && (
+          <HoverLabel
+            label={!isLoading && !connected ? 'No company WhatsApp number connected yet' : 'Open chat in Inbox (company WhatsApp)'}
+            className={cn('min-w-0 flex-1', companyDisabled && 'cursor-not-allowed')}
+          >
+            <button type="button" onClick={openCompanyChat} disabled={companyDisabled} aria-label="Open chat in Inbox" className={cn(column, 'disabled:pointer-events-none disabled:opacity-50')}>
+              <span className={cn(circle, 'bg-[var(--accent-bg)] text-[var(--accent-strong)]')}>
+                <Inbox size={17} strokeWidth={2.2} />
+              </span>
+              Inbox
+            </button>
+          </HoverLabel>
+        )}
+      </>
+    )
   }
 
   // Card action bar: two equal, labelled buttons across the card's width.
@@ -150,11 +181,11 @@ export function LeadWhatsAppButtons({ contactId, phone, countryCode, ownerStaffI
             aria-label="Open chat in Inbox"
             className={cn(
               'flex shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] font-semibold text-[var(--accent-strong)] transition-colors hover:bg-[var(--accent)] hover:text-white disabled:pointer-events-none disabled:bg-[var(--surface-hover)] disabled:text-[var(--text-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)]',
-              sm ? 'h-8 gap-1.5 px-3 text-[12px]' : 'h-10 gap-2 px-4 text-[13px]',
+              sm ? 'h-8 w-8' : 'h-10 gap-2 px-4 text-[13px]',
             )}
           >
             <Inbox size={sm ? 14 : 17} strokeWidth={2.2} />
-            Inbox
+            {!sm && 'Inbox'}
           </button>
         </HoverLabel>
       )}

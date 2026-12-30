@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Check, ChevronRight, PhoneOff } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { Check, ChevronRight, Clock, Flag, PhoneOff, User } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { timeAgo } from '@/features/notifications/notificationUi'
 import { formatDateTime } from '@/lib/dateFormat'
+import { cn } from '@/lib/utils'
 import type { FlagRequest } from '@/api/flagRequestsApi'
 import { ReplyFlagDialog } from './FlagDialogs'
+import { openCard } from './openCard'
 import { REASON_LABEL, STATUS_LABEL, STATUS_TONE, isOverdue } from './flagRequestText'
 
 /**
@@ -16,27 +18,42 @@ import { REASON_LABEL, STATUS_LABEL, STATUS_TONE, isOverdue } from './flagReques
 export function FlagRequestCard({ request, onLeadPage = false }: { request: FlagRequest; onLeadPage?: boolean }) {
   const [answering, setAnswering] = useState<'talked' | 'not_talked' | null>(null)
   const overdue = isOverdue(request)
+  const navigate = useNavigate()
+  const detail = `/contacts/${request.lead_id}?tab=flags`
 
   return (
-    <article className="space-y-2 rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--surface)] p-3.5">
-      {!onLeadPage && (
-        <Link to={`/contacts/${request.lead_id}?tab=flags`} className="flex items-center justify-between gap-2">
-          <span className="min-w-0 break-words text-[15px] font-semibold text-[var(--text-h)]">{request.contact_name ?? 'Unknown contact'}</span>
-          <ChevronRight size={17} className="shrink-0 text-[var(--text-muted)]" />
-        </Link>
-      )}
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge>
-          <span className="h-2 w-2 rounded-full" style={{ background: request.flag_color }} />
-          {request.flag_name}
-        </Badge>
-        <Badge tone={STATUS_TONE[request.status]}>{STATUS_LABEL[request.status]}</Badge>
-        {overdue && <Badge tone="error">Overdue</Badge>}
+    <article
+      onClick={onLeadPage ? undefined : (e) => openCard(e, () => navigate(detail))}
+      className={cn('space-y-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-sm)]', !onLeadPage && 'cursor-pointer hover:bg-[var(--surface-hover)]')}
+    >
+      <div className="flex items-center gap-2.5">
+        <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white" style={{ background: request.flag_color }}>
+          <Flag size={17} />
+        </span>
+        <div className="min-w-0 flex-1">
+          {!onLeadPage && (
+            <Link to={detail} className="flex items-center gap-1">
+              <span className="truncate text-[15px] font-semibold text-[var(--text-h)]">{request.contact_name ?? 'Unknown contact'}</span>
+              <ChevronRight size={15} className="shrink-0 text-[var(--text-muted)]" />
+            </Link>
+          )}
+          <span className="block truncate text-[12px] font-medium text-[var(--text)]">{request.flag_name}</span>
+        </div>
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          <Badge tone={STATUS_TONE[request.status]}>{STATUS_LABEL[request.status]}</Badge>
+          {overdue && <Badge tone="error">Overdue</Badge>}
+        </div>
       </div>
-      <p className="break-words rounded-lg bg-[var(--surface-hover)] px-3 py-2 text-[13px] text-[var(--text)]">“{request.message}”</p>
-      <p className="text-[12px] text-[var(--text-muted)]">
-        <span className="font-medium text-[var(--text-h)]">{request.sent_by_name}</span> → {request.assignee_name ?? 'Unassigned'} · {timeAgo(request.created_at)}
-        {request.due_at && <span className={overdue ? 'text-[var(--error)]' : undefined}> · reply by {formatDateTime(request.due_at)}</span>}
+      <p className="break-words rounded-xl bg-[var(--surface-hover)] px-3 py-2 text-[13.5px] text-[var(--text-h)]">{request.message}</p>
+      <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[var(--text-muted)]">
+        <span className="flex items-center gap-1">
+          <User size={12} aria-hidden />
+          <span className="font-medium text-[var(--text-h)]">{request.sent_by_name}</span> → {request.assignee_name ?? 'Unassigned'}
+        </span>
+        <span className="flex items-center gap-1">
+          <Clock size={12} aria-hidden /> {timeAgo(request.created_at)}
+        </span>
+        {request.due_at && <span className={overdue ? 'font-semibold text-[var(--error)]' : undefined}>Reply by {formatDateTime(request.due_at)}</span>}
       </p>
       {request.replies.map((reply) => (
         <p key={reply.id} className="border-l-2 border-[var(--border)] pl-2.5 text-[13px] text-[var(--text)]">

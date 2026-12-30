@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Archive, ArrowLeft, AtSign, FileText, Hash, ListChecks, Paperclip, Send, Settings2, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
@@ -6,7 +6,7 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { Textarea } from '@/components/ui/Input'
 import { useToast } from '@/components/ui/useToast'
 import { avatarColor, cn } from '@/lib/utils'
-import { formatClock } from '@/features/inbox/inboxFormat'
+import { formatClock, formatDayLabel } from '@/features/inbox/inboxFormat'
 import { fetchChatAttachment, lookupTeammates, type ChatAttachment, type ChatLookupItem, type ChatMessage, type ChatTagInput } from '@/api/chatApi'
 import { taskTypeLabel } from '@/features/tasks/taskUi'
 import type { TaskType } from '@/api/crmApi'
@@ -99,26 +99,41 @@ function MessageItem({
   message,
   mine,
   showName,
+  channelNames,
   meId,
   onMakeTask,
 }: {
   message: ChatMessage
   mine: boolean
   showName: boolean
+  channelNames: boolean
   meId: string | undefined
   onMakeTask?: () => void
 }) {
   const tasks = message.refs.filter((r) => r.kind === 'task')
   const tags = message.refs.filter((r) => r.kind !== 'task' && r.kind !== 'staff')
   return (
-    <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
+    <div className={cn('flex', mine ? 'justify-end pl-10' : 'justify-start pr-10')}>
       <div
         className={cn(
-          'max-w-[82%] rounded-2xl px-3 py-2 text-[14px] text-[var(--text-h)]',
-          mine ? 'rounded-tr-sm bg-[var(--accent-bg)]' : 'rounded-tl-sm border border-[var(--border)] bg-[var(--surface)]',
+          'relative min-w-24 max-w-full rounded-xl px-2.5 pb-1 pt-1.5 text-[14.5px] text-[var(--text-h)] shadow-[0_1px_1.5px_rgba(0,0,0,0.14)]',
+          // Yours is tinted; the tint is mixed into the surface so the wallpaper never shows through.
+          mine ? 'bg-[color-mix(in_srgb,var(--accent)_18%,var(--surface))]' : 'bg-[var(--surface)]',
+          showName && (mine ? 'rounded-tr-none' : 'rounded-tl-none'),
         )}
       >
-        {!mine && showName && (
+        {showName && (
+          <span
+            aria-hidden
+            className={cn(
+              'absolute top-0 h-2.5 w-2',
+              mine
+                ? '-right-2 bg-[color-mix(in_srgb,var(--accent)_18%,var(--surface))] [clip-path:polygon(0_0,100%_0,0_100%)]'
+                : '-left-2 bg-[var(--surface)] [clip-path:polygon(0_0,100%_0,100%_100%)]',
+            )}
+          />
+        )}
+        {!mine && showName && channelNames && (
           <p className="mb-0.5 text-[12px] font-semibold" style={{ color: avatarColor(message.author_name) }}>
             {message.author_name}
           </p>
@@ -300,24 +315,24 @@ export function TeamChatThreadPage() {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[var(--bg)]">
-      <div className="flex shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-3 py-2.5">
+      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--border)] bg-[var(--surface)] py-2 pl-1 pr-1.5 shadow-[var(--shadow-sm)]">
         <button
           type="button"
           onClick={() => navigate('/team-chat')}
           aria-label="Back to Team Chat"
-          className="flex h-9 w-9 items-center justify-center rounded-lg text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+          className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] hover:bg-[var(--surface-hover)]"
         >
-          <ArrowLeft size={17} />
+          <ArrowLeft size={20} />
         </button>
         {channel.is_direct ? (
-          <Avatar name={channel.name} size={36} />
+          <Avatar name={channel.name} size={40} />
         ) : (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white">
             {channel.is_archived ? <Archive size={16} /> : <Hash size={17} />}
           </span>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-semibold text-[var(--text-h)]">{channel.name}</p>
+          <p className="truncate text-[15.5px] font-semibold leading-tight text-[var(--text-h)]">{channel.name}</p>
           {!channel.is_direct && (
             <p className="truncate text-[12px] text-[var(--text-muted)]">
               {[`${channel.member_count} member${channel.member_count === 1 ? '' : 's'}`, channel.is_archived && 'Archived', channel.description].filter(Boolean).join(' · ')}
@@ -338,13 +353,13 @@ export function TeamChatThreadPage() {
         )}
       </div>
 
-      <div ref={scrollRef} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-4">
+      <div ref={scrollRef} className="chat-wall min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3">
         {hasNextPage && (
           <button
             type="button"
             disabled={isFetchingNextPage}
             onClick={() => void fetchNextPage()}
-            className="mx-auto block rounded-full border border-[var(--border)] px-3 py-1 text-[12px] text-[var(--text-muted)] hover:bg-[var(--surface-hover)]"
+            className="mx-auto block rounded-full bg-[var(--surface)] px-4 py-1.5 text-[12px] font-semibold text-[var(--accent-strong)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]"
           >
             {isFetchingNextPage ? 'Loading…' : 'Load earlier messages'}
           </button>
@@ -352,14 +367,31 @@ export function TeamChatThreadPage() {
         {isLoading ? (
           <PageLoader />
         ) : messages.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">No messages yet. Say hello.</p>
+          <p className="mx-auto my-8 w-fit rounded-full bg-[var(--surface)] px-4 py-2 text-[12.5px] text-[var(--text-muted)] ring-1 ring-[var(--border)]">No messages yet. Say hello.</p>
         ) : (
-          messages.map((m) => <MessageItem key={m.id} message={m} mine={m.author_id === me?.id} showName={!channel.is_direct} meId={me?.id} onMakeTask={canAssign ? () => setAssigning({ title: m.body }) : undefined} />)
+          messages.map((m, i) => {
+            const before = messages[i - 1]
+            const newDay = !before || new Date(before.created_at).toDateString() !== new Date(m.created_at).toDateString()
+            // The first message of a run by one person gets the tail and, in a channel, the name.
+            const first = newDay || before.author_id !== m.author_id
+            return (
+              <Fragment key={m.id}>
+                {newDay && (
+                  <div className="sticky top-0 z-[1] flex justify-center py-1.5">
+                    <span className="rounded-lg bg-[var(--surface)] px-3 py-1 text-[11.5px] font-semibold text-[var(--text-muted)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">{formatDayLabel(m.created_at)}</span>
+                  </div>
+                )}
+                <div className={first && i > 0 ? 'pt-1.5' : undefined}>
+                  <MessageItem message={m} mine={m.author_id === me?.id} showName={first} channelNames={!channel.is_direct} meId={me?.id} onMakeTask={canAssign ? () => setAssigning({ title: m.body }) : undefined} />
+                </div>
+              </Fragment>
+            )
+          })
         )}
       </div>
 
       {canPost ? (
-        <div className="relative shrink-0 border-t border-[var(--border)] bg-[var(--surface)]">
+        <div className="chat-wall relative shrink-0 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
           {trigger && results.length > 0 && (
             <ul className="absolute bottom-full left-3 right-3 z-10 mb-1 max-h-52 overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1 shadow-lg">
               {results.map((item) => (
@@ -380,7 +412,7 @@ export function TeamChatThreadPage() {
             </ul>
           )}
           {files.length > 0 && (
-            <div className="flex flex-wrap gap-1.5 px-3 pt-2">
+            <div className="mx-2 flex flex-wrap gap-1.5 rounded-2xl bg-[var(--surface)] p-2 shadow-[var(--shadow-sm)]">
               {files.map((f, i) => (
                 <span key={`${f.name}-${i}`} className="inline-flex max-w-full items-center gap-1 rounded-md border border-[var(--border)] px-2 py-1 text-[12px]">
                   <span className="truncate">{f.name}</span>
@@ -391,7 +423,7 @@ export function TeamChatThreadPage() {
               ))}
             </div>
           )}
-          <div className="flex items-end gap-2 p-3">
+          <div className="flex items-end gap-1.5 p-2">
             <input
               ref={fileRef}
               type="file"
@@ -402,53 +434,38 @@ export function TeamChatThreadPage() {
                 e.target.value = ''
               }}
             />
-            <button
-              type="button"
-              onClick={() => fileRef.current?.click()}
-              disabled={send.isPending}
-              aria-label="Attach a file"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
-            >
-              <Paperclip size={18} />
-            </button>
-            {canAddTask && (
-              <button
-                type="button"
-                onClick={() => setAssigning({ title: '' })}
-                disabled={send.isPending}
-                aria-label="Assign a task"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
-              >
-                <ListChecks size={18} />
+            <div className="flex min-w-0 flex-1 items-end rounded-3xl border border-[var(--border)] bg-[var(--surface)] px-1 shadow-[var(--shadow-sm)]">
+              {!channel.is_direct && (
+                <button type="button" onClick={insertAt} disabled={send.isPending} aria-label="Mention a teammate" title="Mention a teammate" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40">
+                  <AtSign size={19} />
+                </button>
+              )}
+              <Textarea
+                ref={areaRef}
+                value={text}
+                onChange={(e) => onTextChange(e.target.value, e.target.selectionStart)}
+                placeholder="Message"
+                aria-label="Message"
+                rows={1}
+                className="max-h-32 min-h-11 min-w-0 flex-1 resize-none border-0 bg-transparent px-2 py-2.5 shadow-none focus:ring-0 [field-sizing:content]"
+              />
+              <button type="button" onClick={() => fileRef.current?.click()} disabled={send.isPending} aria-label="Attach a file" title="Attach a file" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40">
+                <Paperclip size={19} />
               </button>
-            )}
-            {channel.is_direct ? null : (
-              <button
-                type="button"
-                onClick={insertAt}
-                disabled={send.isPending}
-                aria-label="Mention a teammate"
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40"
-              >
-                <AtSign size={18} />
-              </button>
-            )}
-            <Textarea
-              ref={areaRef}
-              value={text}
-              onChange={(e) => onTextChange(e.target.value, e.target.selectionStart)}
-              placeholder="Type a message…"
-              rows={1}
-              className="max-h-32 min-h-10 flex-1 rounded-2xl py-2"
-            />
+              {canAddTask && (
+                <button type="button" onClick={() => setAssigning({ title: '' })} disabled={send.isPending} aria-label="Assign a task" title="Assign a task" className="flex h-11 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-muted)] hover:bg-[var(--surface-hover)] disabled:opacity-40">
+                  <ListChecks size={19} />
+                </button>
+              )}
+            </div>
             <button
               type="button"
               onClick={submit}
               disabled={(!text.trim() && files.length === 0) || send.isPending}
               aria-label="Send"
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[var(--ink)] disabled:opacity-40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white shadow-[var(--shadow-sm)] disabled:opacity-50"
             >
-              <Send size={16} />
+              <Send size={18} />
             </button>
           </div>
         </div>

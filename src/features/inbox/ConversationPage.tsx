@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Info, RotateCcw } from 'lucide-react'
+import { ArrowLeft, RotateCcw } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
@@ -10,6 +10,7 @@ import { AiChatBar } from './AiChatBar'
 import { AiSendPrompt } from './AiSendPrompt'
 import { AssignAiAgentButton } from './AssignAiAgent'
 import { isAiAnswering } from './aiChat'
+import { ChatMenu } from './ChatMenu'
 import { Composer } from './Composer'
 import { InboxCallButton } from './InboxCallButton'
 import { ConversationInfoSheet } from './ConversationInfoSheet'
@@ -118,49 +119,35 @@ export function ConversationPage() {
 
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col bg-[var(--bg)]">
-      {/* Header: back, who, whether the 24-hour window is open, chat info. */}
-      <div className="flex shrink-0 items-center gap-2.5 border-b border-[var(--border)] bg-[var(--surface)]/95 px-2 py-2 backdrop-blur">
+      {/* The only header on this screen: back, who (tap for chat info), then the actions. */}
+      <div className="flex shrink-0 items-center gap-1 border-b border-[var(--border)] bg-[var(--surface)] py-2 pl-1 pr-1.5 shadow-[var(--shadow-sm)]">
         <button
           type="button"
           onClick={goBack}
           aria-label={backLabel}
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+          className="flex h-10 w-9 shrink-0 items-center justify-center rounded-full text-[var(--text-h)] hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
         >
-          <ArrowLeft size={19} />
+          <ArrowLeft size={21} />
         </button>
-        <span className="relative shrink-0">
+        <button type="button" onClick={() => setInfoOpen(true)} aria-label={`Chat info for ${conversation.contactName}`} className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-0.5 text-left">
           <Avatar name={conversation.contactName} size={40} />
-          <span
-            aria-hidden
-            className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-[var(--surface)] ${sessionOpen ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'}`}
-          />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em] text-[var(--text-h)]">{conversation.contactName}</p>
-          <p className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px]">
-            <span className={`shrink-0 font-semibold ${sessionOpen ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}>
-              {sessionOpen ? 'Session open' : 'Session closed'}
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[16px] font-semibold leading-tight text-[var(--text-h)]">{conversation.contactName}</span>
+            <span className="block truncate text-[12px] tabular-nums text-[var(--text-muted)]">{conversation.contactPhone}</span>
+            <span className={`flex items-center gap-1 text-[11.5px] font-semibold leading-tight ${sessionOpen ? 'text-[var(--success)]' : 'text-[var(--warning)]'}`}>
+              <span aria-hidden className={`h-1.5 w-1.5 shrink-0 rounded-full ${sessionOpen ? 'bg-[var(--success)]' : 'bg-[var(--warning)]'}`} />
+              <span className="truncate">{sessionOpen ? 'Session open' : 'Session closed'}</span>
             </span>
-            <span aria-hidden className="text-[var(--text-muted)]">·</span>
-            <span className="truncate font-mono-num text-[var(--text-muted)]">{conversation.contactPhone}</span>
-          </p>
-        </div>
+          </span>
+        </button>
         <AssignAiAgentButton conversation={conversation} sessionOpen={sessionOpen} />
         <InboxCallButton conversation={conversation} />
-        <button
-          type="button"
-          onClick={() => setInfoOpen(true)}
-          aria-label="Chat info"
-          title="Chat info"
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)] hover:bg-[var(--accent)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
-        >
-          <Info size={18} />
-        </button>
+        <ChatMenu onInfo={() => setInfoOpen(true)} />
       </div>
 
       <AiChatBar conversation={conversation} />
 
-      <div ref={scrollRef} className="chat-wall min-h-0 flex-1 space-y-1.5 overflow-y-auto px-3 py-3">
+      <div ref={scrollRef} className="chat-wall min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2">
         {isLoadingMessages ? (
           <PageLoader />
         ) : messages.length === 0 ? (
@@ -171,7 +158,7 @@ export function ConversationPage() {
             {/* A day divider wherever the date changes. */}
             {(i === 0 || new Date(messages[i - 1].timestamp).toDateString() !== new Date(m.timestamp).toDateString()) && (
               <div className="sticky top-0 z-[1] flex justify-center py-2">
-                <span className="rounded-full bg-[var(--surface)]/90 px-3 py-1 text-[11px] font-semibold text-[var(--text-muted)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-[var(--border)] backdrop-blur">
+                <span className="rounded-lg bg-[var(--surface)] px-3 py-1 text-[11.5px] font-semibold text-[var(--text-muted)] shadow-[0_1px_2px_rgba(0,0,0,0.05)] ring-1 ring-[var(--border)] backdrop-blur">
                   {formatDayLabel(m.timestamp)}
                 </span>
               </div>

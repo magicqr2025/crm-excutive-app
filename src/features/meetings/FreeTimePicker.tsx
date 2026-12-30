@@ -24,6 +24,7 @@ interface FreeTimePickerProps {
 
 export function FreeTimePicker({ staffId, staffName, durationMinutes, value, onChange }: FreeTimePickerProps) {
   const [today] = useState(() => toDateStr(new Date()))
+  const [tomorrow] = useState(() => toDateStr(new Date(Date.now() + 24 * 60 * 60 * 1000)))
   const [date, setDate] = useState(today)
   const { data, isLoading, isError, error } = useMeetingFreeTimes({ staffId: staffId || undefined, date, durationMinutes })
   const slots = data?.slots ?? []
@@ -43,15 +44,36 @@ export function FreeTimePicker({ staffId, staffName, durationMinutes, value, onC
   return (
     <div className="space-y-3">
       <Field label="Date *">
-        <Input
-          type="date"
-          min={today}
-          value={date}
-          onChange={(e) => {
-            setDate(e.target.value)
-            onChange('')
-          }}
-        />
+        <div className="flex items-center gap-1.5">
+          {[
+            { label: 'Today', value: today },
+            { label: 'Tomorrow', value: tomorrow },
+          ].map((q) => (
+            <button
+              key={q.label}
+              type="button"
+              onClick={() => {
+                setDate(q.value)
+                onChange('')
+              }}
+              aria-pressed={date === q.value}
+              className={cn('h-10 shrink-0 rounded-full border px-3 text-[13px] font-semibold', date === q.value ? 'border-[var(--accent)] bg-[var(--accent)] text-white' : 'border-[var(--border)] text-[var(--text-h)]')}
+            >
+              {q.label}
+            </button>
+          ))}
+          <Input
+            type="date"
+            aria-label="Date"
+            min={today}
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value)
+              onChange('')
+            }}
+            className="min-w-0 flex-1"
+          />
+        </div>
       </Field>
       <div className="space-y-2">
         <p className="flex items-center gap-1.5 text-[13px] font-medium text-[var(--text-h)]">
@@ -61,7 +83,7 @@ export function FreeTimePicker({ staffId, staffName, durationMinutes, value, onC
         {isError && <p className="text-[12px] text-[var(--error)]">{error instanceof Error ? error.message : 'Could not load free times'}</p>}
         {data && slots.length === 0 && (
           <p className="flex items-center gap-2 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-[13px] text-[var(--warning)]">
-            <CalendarX2 size={15} /> {staffName || 'This person'} is fully booked on this day. Pick another date.
+            <CalendarX2 size={15} /> {staffName === 'You' ? 'You are' : `${staffName || 'This person'} is`} fully booked on this day. Pick another date.
           </p>
         )}
         {slots.length > 0 && (

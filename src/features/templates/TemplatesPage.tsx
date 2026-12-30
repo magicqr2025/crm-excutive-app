@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
-import { FileText, Plus, RefreshCw, Trash2 } from 'lucide-react'
+import { ChevronRight, FileText, Plus, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { botLabel, fetchBots } from '@/api/botsApi'
 import { deleteTemplate, fetchTemplates, syncTemplates, type MessageTemplate, type TemplateStatus } from '@/api/templatesApi'
+import { PageHeader } from '@/components/layout/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
@@ -11,10 +12,10 @@ import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useToast } from '@/components/ui/useToast'
 import { ConfirmDialog } from '@/features/leadSetup/setupParts'
-import { chipClass } from '@/features/reports/reportStyles'
-import { TeamHeader } from '@/features/team/teamParts'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { formatDate } from '@/lib/dateFormat'
+import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/store/useAuthStore'
 import { TemplatePreview } from './TemplatePreview'
 
@@ -74,42 +75,39 @@ export function TemplatesPage() {
 
   return (
     <div className="flex h-full flex-col overflow-y-auto">
-      <TeamHeader
-        title="Templates"
-        subtitle="WhatsApp message templates."
-        backTo="/admin"
-        action={
-          <div className="flex items-center gap-1.5">
-            <Button variant="secondary" className="h-10 gap-1.5" onClick={() => bot && sync.mutate(bot.id)} disabled={!bot || sync.isPending}>
-              <RefreshCw size={15} className={sync.isPending ? 'animate-spin motion-reduce:animate-none' : ''} /> {sync.isPending ? 'Syncing…' : 'Sync'}
-            </Button>
-            <Button className="h-10 gap-1" onClick={() => navigate('/admin/templates/new')} disabled={!bot}>
-              <Plus size={15} /> New
-            </Button>
-          </div>
-        }
-      />
-      <div className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-10 pt-3 md:px-6">
+      <PageHeader title="Templates" />
+      <div className="mx-auto w-full max-w-4xl space-y-3 px-3 pb-10 pt-3 md:px-6">
+        <div className="relative">
+          <Search size={17} aria-hidden className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or ID…" aria-label="Search templates" className="h-11 rounded-full pl-10" />
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" className="h-11 justify-center gap-2 rounded-full" onClick={() => bot && sync.mutate(bot.id)} disabled={!bot || sync.isPending}>
+            <RefreshCw size={16} className={sync.isPending ? 'animate-spin motion-reduce:animate-none' : ''} /> {sync.isPending ? 'Syncing…' : 'Sync'}
+          </Button>
+          <Button className="h-11 justify-center gap-2 rounded-full" onClick={() => navigate('/admin/templates/new')} disabled={!bot}>
+            <Plus size={17} /> New template
+          </Button>
+        </div>
         {bots.data && !bot && (
           <p className="rounded-lg bg-[var(--warning-bg)] px-3 py-2 text-[12.5px] text-[var(--text)]">
             No WhatsApp number is connected, so templates can't be synced. Connect one in the admin web app: Control Panel → Integrations → WhatsApp.
           </p>
         )}
         {connected.length > 1 && (
-          <select value={bot?.id ?? ''} onChange={(e) => setBotId(e.target.value)} aria-label="Number to sync from" className={`${SELECT_CLASSES} h-11 w-full`}>
-            {connected.map((b) => (
-              <option key={b.id} value={b.id}>
-                Sync from {botLabel(b)}
-              </option>
-            ))}
-          </select>
+          <ChoiceField label="Sync from" value={bot?.id ?? ''} onChange={setBotId} options={connected.map((b) => ({ value: b.id, label: botLabel(b) }))} />
         )}
-        <p className="text-[12.5px] text-[var(--text-muted)]">A template on WhatsApp can't be edited. To change one, create a new template.</p>
-        <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or ID…" aria-label="Search templates" className="h-11" />
-        <div className="scrollbar-thin flex gap-1.5 overflow-x-auto pb-1" aria-label="Filter by status">
+        <div className="grid grid-cols-4 border-b border-[var(--border)]" role="group" aria-label="Filter by status">
           {(['', 'APPROVED', 'PENDING', 'REJECTED'] as const).map((value) => (
-            <button key={value || 'all'} type="button" aria-pressed={status === value} onClick={() => setStatus(value)} className={chipClass(status === value)}>
-              {value ? STATUS[value].label : 'All'} ({value ? matching.filter((t) => t.status === value).length : matching.length})
+            <button
+              key={value || 'all'}
+              type="button"
+              aria-pressed={status === value}
+              onClick={() => setStatus(value)}
+              className={cn('-mb-px flex min-h-13 min-w-0 flex-col items-center justify-center border-b-[3px] py-1.5', status === value ? 'border-[var(--accent)] text-[var(--accent-strong)]' : 'border-transparent text-[var(--text-muted)]')}
+            >
+              <span className="text-[17px] font-bold leading-tight">{value ? matching.filter((t) => t.status === value).length : matching.length}</span>
+              <span className="truncate text-[12px] font-semibold">{value ? STATUS[value].label : 'All'}</span>
             </button>
           ))}
         </div>
@@ -132,25 +130,29 @@ export function TemplatesPage() {
             {templates.length === 0 ? 'No templates yet. Tap Sync to get them from WhatsApp.' : 'No templates match.'}
           </div>
         ) : (
-          <ul className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <ul className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {visible.map((t) => (
-              <li key={t.id}>
+              <li key={t.id} className="min-w-0">
                 <button type="button" onClick={() => setViewingId(t.id)} className="flex h-full w-full flex-col gap-1.5 rounded-2xl bg-[var(--surface)] p-3.5 text-left ring-1 ring-[var(--border)] hover:bg-[var(--surface-hover)]">
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 break-all text-[14px] font-semibold text-[var(--text-h)]">{t.name}</span>
+                  <span className="flex w-full items-start justify-between gap-2">
+                    <span className="min-w-0 break-all text-[14.5px] font-semibold text-[var(--text-h)]">{t.name}</span>
                     <Badge tone={STATUS[t.status].tone}>{STATUS[t.status].label}</Badge>
                   </span>
-                  <span className="line-clamp-2 break-words text-[13px] text-[var(--text)]">{t.body || 'No text'}</span>
+                  <span className="line-clamp-2 break-words text-[13px] text-[var(--text-muted)]">{t.body || 'No text'}</span>
                   {t.status === 'REJECTED' && <span className="line-clamp-2 break-words text-[12px] text-[var(--error)]">{rejectionText(t)}</span>}
-                  <span className="mt-auto text-[12px] text-[var(--text-muted)]">
-                    {title(t.category)} · {title(t.type.toUpperCase())}
-                    {!t.metaManaged && ' · CRM only'} · updated {formatDate(t.updatedAt)}
+                  <span className="mt-auto flex w-full items-center gap-2 pt-1 text-[11.5px] text-[var(--text-muted)]">
+                    <span className="min-w-0 flex-1 truncate">
+                      {title(t.category)} · {title(t.type.toUpperCase())}
+                      {!t.metaManaged && ' · CRM only'} · {formatDate(t.updatedAt)}
+                    </span>
+                    <ChevronRight size={16} aria-hidden className="shrink-0" />
                   </span>
                 </button>
               </li>
             ))}
           </ul>
         )}
+        <p className="px-1 text-center text-[12px] text-[var(--text-muted)]">A template on WhatsApp can't be edited. To change one, create a new template.</p>
       </div>
 
       {viewing && (

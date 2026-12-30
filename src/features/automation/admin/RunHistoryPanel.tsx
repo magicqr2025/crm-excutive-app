@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { History, MessagesSquare } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleDot, Clock, History, MessagesSquare, SlidersHorizontal, XCircle } from 'lucide-react'
 import { fetchFlowRun, fetchFlowRuns, fetchFlowRunSummary, type FlowRun, type FlowRunSummary } from '@/api/flowRunsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Dialog } from '@/components/ui/Dialog'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { PageLoader } from '@/components/ui/Spinner'
-import { errorText, SELECT_CLASSES } from '@/features/team/teamUtils'
+import { errorText } from '@/features/team/teamUtils'
+import { ChoiceField } from '@/features/tickets/ChoiceField'
 import { formatDateTime } from '@/lib/dateFormat'
 import { usePagedList } from '@/lib/usePagedList'
 import { cn } from '@/lib/utils'
@@ -30,6 +31,14 @@ const FILTERS: { value: OutcomeFilter; label: string }[] = [
   { value: 'failed', label: 'Stopped: failed' },
 ]
 
+const MARK: Partial<Record<FlowRun['outcome'], { icon: typeof Clock; tone: string }>> & { running: { icon: typeof Clock; tone: string } } = {
+  completed: { icon: CheckCircle2, tone: 'text-[var(--success)]' },
+  completed_with_errors: { icon: AlertTriangle, tone: 'text-[var(--warning)]' },
+  waiting: { icon: Clock, tone: 'text-[var(--info)]' },
+  failed: { icon: XCircle, tone: 'text-[var(--error)]' },
+  running: { icon: CircleDot, tone: 'text-[var(--text-muted)]' },
+}
+
 const who = (r: FlowRun) => r.contact_name ?? (r.contact_phone ? `+${r.contact_phone.replace(/^\+/, '')}` : 'Unknown')
 
 /** Every time an automation ran for a customer: how it ended and, for one automation, how far each step got. */
@@ -39,6 +48,7 @@ export function RunHistoryPanel({ botId, flowId, onFlow }: { botId: string; flow
   const [outcome, setOutcome] = useState<OutcomeFilter>('')
   const [days, setDays] = useState(30)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [filtering, setFiltering] = useState(false)
 
   const base = { bot_id: botId, keyword_reply_id: flowId || undefined, days }
   const summary = useQuery({ queryKey: ['flow-runs', businessId, 'summary', base], queryFn: () => fetchFlowRunSummary(base), refetchInterval: 30_000 })
@@ -52,34 +62,21 @@ export function RunHistoryPanel({ botId, flowId, onFlow }: { botId: string; flow
     refetchInterval: 30_000,
   })
   const chosen = replies.find((r) => r.id === flowId)
+  const filterCount = [flowId, outcome, days !== 30].filter(Boolean).length
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <select value={flowId} onChange={(e) => onFlow(e.target.value)} aria-label="Automation" className={`${SELECT_CLASSES} h-11 min-w-0 flex-1 basis-full sm:basis-48`}>
-          <option value="">All automations</option>
-          {replies.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.referenceName}
-            </option>
-          ))}
-          {/* A deleted automation still has its history. */}
-          {flowId && !chosen && <option value={flowId}>Deleted automation</option>}
-        </select>
-        <select value={outcome} onChange={(e) => setOutcome(e.target.value as OutcomeFilter)} aria-label="Result" className={`${SELECT_CLASSES} h-11 min-w-0 flex-1 basis-40`}>
-          {FILTERS.map((f) => (
-            <option key={f.value} value={f.value}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Period" className={`${SELECT_CLASSES} h-11 min-w-0 flex-1 basis-32`}>
-          {PERIODS.map((p) => (
-            <option key={p} value={p}>
-              Last {p} days
-            </option>
-          ))}
-        </select>
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-semibold text-[var(--text-h)]">{flowId ? (chosen?.referenceName ?? 'Deleted automation') : 'All automations'}</p>
+          <p className="truncate text-[12px] text-[var(--text-muted)]">
+            {FILTERS.find((f) => f.value === outcome)?.label} · Last {days} days
+          </p>
+        </div>
+        <button type="button" onClick={() => setFiltering(true)} className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface)] px-3.5 text-[13px] font-semibold text-[var(--text-h)] ring-1 ring-[var(--border)]">
+          <SlidersHorizontal size={15} /> Filter
+          {filterCount > 0 && <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[11px] text-white">{filterCount}</span>}
+        </button>
       </div>
 
       {summary.data && <SummaryCards summary={summary.data} active={outcome} onPick={(v) => setOutcome((c) => (c === v ? '' : v))} />}
@@ -97,27 +94,33 @@ export function RunHistoryPanel({ botId, flowId, onFlow }: { botId: string; flow
           {outcome || flowId ? 'No run matches these filters.' : 'No runs in this period. They appear when a customer triggers an automation.'}
         </div>
       ) : (
-        <ul className="space-y-2">
+        <ul className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl bg-[var(--surface)] shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
           {list.items.map((r) => {
             const result = OUTCOME[r.outcome] ?? OUTCOME.completed
+            const mark = MARK[r.outcome] ?? MARK.running
             return (
               <li key={r.id}>
-                <button type="button" onClick={() => setOpenId(r.id)} className="block w-full rounded-2xl bg-[var(--surface)] p-3.5 text-left ring-1 ring-[var(--border)] hover:bg-[var(--surface-hover)]">
-                  <span className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="min-w-0 break-words text-[14px] font-semibold text-[var(--text-h)]">{r.flow_name}</span>
-                    <Badge tone={result.tone}>{result.label}</Badge>
+                <button type="button" onClick={() => setOpenId(r.id)} className="flex w-full items-start gap-2.5 p-3 text-left hover:bg-[var(--surface-hover)]">
+                  <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--surface-hover)]', mark.tone)}>
+                    <mark.icon size={18} aria-hidden />
                   </span>
-                  <span className="mt-1 block text-[12.5px] text-[var(--text)]">
-                    {who(r)} · {triggerText(r)}
-                  </span>
-                  <span className="mt-0.5 block text-[12px] text-[var(--text-muted)]">
-                    {formatDateTime(r.started_at)} · {whereItStopped(r)}
-                  </span>
-                  {r.error_code && (
-                    <span className="mt-1 block">
-                      <CodeChip code={r.error_code} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--text-h)]">{who(r)}</span>
+                      <Badge tone={result.tone}>{result.label}</Badge>
                     </span>
-                  )}
+                    <span className="block truncate text-[12.5px] text-[var(--text)]">{r.flow_name}</span>
+                    <span className="block truncate text-[12px] text-[var(--text-muted)]">{triggerText(r)}</span>
+                    <span className="block text-[11.5px] text-[var(--text-muted)]">
+                      {formatDateTime(r.started_at)} · {whereItStopped(r)}
+                    </span>
+                    {r.error_code && (
+                      <span className="mt-1 block">
+                        <CodeChip code={r.error_code} />
+                      </span>
+                    )}
+                  </span>
+                  <ChevronRight size={16} aria-hidden className="mt-2.5 shrink-0 text-[var(--text-muted)]" />
                 </button>
               </li>
             )
@@ -127,6 +130,34 @@ export function RunHistoryPanel({ botId, flowId, onFlow }: { botId: string; flow
       <InfiniteScrollFooter hasNextPage={Boolean(list.hasNextPage)} isFetchingNextPage={list.isFetchingNextPage} onLoadMore={() => void list.fetchNextPage()} />
       <p className="text-[12px] text-[var(--text-muted)]">History is kept for 90 days.</p>
 
+      {filtering && (
+        <Dialog open onClose={() => setFiltering(false)} variant="sheet">
+          <Dialog.Header className="gap-2">
+            <Dialog.Title>Filter runs</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setFiltering(false)} />
+          </Dialog.Header>
+          <Dialog.Body className="space-y-3">
+            <ChoiceField
+              label="Automation"
+              value={flowId}
+              options={[
+                { value: '', label: 'All automations' },
+                ...replies.map((r) => ({ value: r.id, label: r.referenceName })),
+                // A deleted automation still has its history.
+                ...(flowId && !chosen ? [{ value: flowId, label: 'Deleted automation' }] : []),
+              ]}
+              onChange={onFlow}
+            />
+            <ChoiceField label="Result" value={outcome} options={FILTERS} onChange={(v) => setOutcome(v as OutcomeFilter)} />
+            <ChoiceField label="Period" value={String(days)} options={PERIODS.map((p) => ({ value: String(p), label: `Last ${p} days` }))} onChange={(v) => setDays(Number(v))} />
+          </Dialog.Body>
+          <Dialog.Footer>
+            <Button className="w-full justify-center rounded-full" onClick={() => setFiltering(false)}>
+              Show runs
+            </Button>
+          </Dialog.Footer>
+        </Dialog>
+      )}
       {openId && <RunDialog id={openId} onClose={() => setOpenId(null)} />}
     </div>
   )
@@ -141,21 +172,21 @@ function SummaryCards({ summary, active, onPick }: { summary: FlowRunSummary; ac
     { value: 'failed', label: 'Failed', count: o.failed, tone: 'text-[var(--error)]' },
   ]
   return (
-    <div>
-      <p className="mb-1.5 text-[12.5px] text-[var(--text-muted)]">
-        {summary.total.toLocaleString()} run{summary.total === 1 ? '' : 's'} in the last {summary.days} days
+    <div className="rounded-2xl bg-[var(--surface)] p-2 shadow-[var(--shadow-sm)] ring-1 ring-[var(--border)]">
+      <p className="px-1 pb-1.5 pt-0.5 text-[12px] text-[var(--text-muted)]">
+        <span className="font-semibold text-[var(--text-h)]">{summary.total.toLocaleString()}</span> run{summary.total === 1 ? '' : 's'} in the last {summary.days} days
       </p>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className="grid grid-cols-4 gap-1">
         {cards.map((c) => (
           <button
             key={c.value}
             type="button"
             aria-pressed={active === c.value}
             onClick={() => onPick(c.value)}
-            className={cn('rounded-xl bg-[var(--surface)] px-3 py-2 text-left ring-1', active === c.value ? 'ring-2 ring-[var(--accent)]' : 'ring-[var(--border)]')}
+            className={cn('min-w-0 rounded-xl px-0.5 py-1.5 text-center', active === c.value ? 'bg-[var(--accent-bg)] ring-2 ring-[var(--accent)]' : 'bg-[var(--surface-hover)]')}
           >
-            <span className={cn('block text-[20px] font-semibold tabular-nums', c.tone)}>{c.count.toLocaleString()}</span>
-            <span className="block text-[12px] text-[var(--text-muted)]">{c.label}</span>
+            <span className={cn('block text-[19px] font-bold leading-tight tabular-nums', c.tone)}>{c.count.toLocaleString()}</span>
+            <span className="block text-[10.5px] leading-tight text-[var(--text-muted)]">{c.label}</span>
           </button>
         ))}
       </div>
@@ -170,19 +201,20 @@ function StepFunnel({ steps }: { steps: FlowRunSummary['steps'] }) {
       <h3 className="border-b border-[var(--border)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--text-h)]">Step by step</h3>
       <ol className="divide-y divide-[var(--border)]">
         {steps.map((s, i) => (
-          <li key={s.node_id} className="px-3.5 py-2.5">
-            <p className="text-[13px] font-medium text-[var(--text-h)]">
-              {i + 1}. {s.title}
-            </p>
-            {s.detail && <p className="line-clamp-2 break-words text-[12px] text-[var(--text-muted)]">{s.detail}</p>}
-            <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[12px] tabular-nums text-[var(--text)]">
-              <span>Reached {s.reached}</span>
-              <span className="text-[var(--success)]">Worked {s.ok + s.waiting}</span>
-              <span className={s.failed > 0 ? 'font-semibold text-[var(--error)]' : ''}>Failed {s.failed}</span>
-              <span className={s.skipped > 0 ? 'text-[var(--warning)]' : ''}>Skipped {s.skipped}</span>
-              <span>Waiting now {s.waiting_now}</span>
-              <span>Ended here {s.ended_here + s.stopped_failed}</span>
-            </p>
+          <li key={s.node_id} className="flex gap-2.5 px-3.5 py-2.5">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-[12px] font-semibold text-white">{i + 1}</span>
+            <div className="min-w-0 flex-1">
+              <p className="break-words text-[13px] font-semibold text-[var(--text-h)]">{s.title}</p>
+              {s.detail && <p className="line-clamp-2 break-words text-[12px] text-[var(--text-muted)]">{s.detail}</p>}
+              <p className="mt-1.5 flex flex-wrap gap-1 text-[11.5px] tabular-nums text-[var(--text-h)] [&>span]:rounded-full [&>span]:bg-[var(--surface-hover)] [&>span]:px-2 [&>span]:py-0.5">
+                <span>Reached {s.reached}</span>
+                <span className="text-[var(--success)]">Worked {s.ok + s.waiting}</span>
+                <span className={s.failed > 0 ? 'font-semibold text-[var(--error)]' : ''}>Failed {s.failed}</span>
+                <span className={s.skipped > 0 ? 'text-[var(--warning)]' : ''}>Skipped {s.skipped}</span>
+                <span>Waiting now {s.waiting_now}</span>
+                <span>Ended here {s.ended_here + s.stopped_failed}</span>
+              </p>
+            </div>
           </li>
         ))}
       </ol>

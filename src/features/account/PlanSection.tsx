@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Crown, Layers, Lock } from 'lucide-react'
+import { Crown, Lock } from 'lucide-react'
 import { fetchMySubscription, SUBSCRIPTION_KEY } from '@/api/accountApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { PageLoader } from '@/components/ui/Spinner'
-import { Section } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
 import { formatDate } from '@/lib/dateFormat'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -23,8 +23,7 @@ export function PlanSection() {
   const subscription = useQuery({ queryKey: SUBSCRIPTION_KEY, queryFn: fetchMySubscription, enabled: isOwner })
 
   return (
-    <div className="space-y-4">
-      <h2 className="px-1 pt-2 text-[12px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">Plan</h2>
+    <div className="space-y-3">
       {access?.limited && (
         <p role="status" className="flex items-start gap-2 rounded-2xl bg-[var(--warning-bg)] px-4 py-3 text-[13px] text-[var(--text-h)]">
           <Lock size={15} aria-hidden className="mt-0.5 shrink-0 text-[var(--warning)]" />
@@ -49,15 +48,30 @@ export function PlanSection() {
           <CurrentPlan />
         )
       ) : (
-        <Section icon={<Crown size={18} />} title="Your plan" hint="Details and billing are with the business owner.">
+        <PlanCard title="Your plan" hint="Details and billing are with the business owner.">
           <p className="text-[13px] text-[var(--text)]">
             {access?.limited ? 'The plan is limited right now.' : 'The business plan is active.'} The plan name, price and renewal date are shown when the business owner signs in with Business Admin.
           </p>
           {(access?.locked_features?.length ?? 0) > 0 && <p className="text-[12.5px] text-[var(--text-muted)]">Switched off by the plan: {(access?.locked_features ?? []).join(', ')}.</p>}
-        </Section>
+        </PlanCard>
       )}
-      <p className="px-1 text-[12px] text-[var(--text-muted)]">To change or pay for a plan, use the admin web app.</p>
+      <p className="text-center text-[12px] text-[var(--text-muted)]">To change or pay for a plan, use the admin web app.</p>
     </div>
+  )
+}
+
+function PlanCard({ title, hint, children }: { title: string; hint: string; children: ReactNode }) {
+  return (
+    <section className="space-y-2 rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--border)]">
+      <div className="flex items-center gap-3">
+        <Crown size={18} aria-hidden className="shrink-0 text-[var(--accent-strong)]" />
+        <div>
+          <h2 className="text-[14px] font-semibold text-[var(--text-h)]">{title}</h2>
+          <p className="text-[12px] text-[var(--text-muted)]">{hint}</p>
+        </div>
+      </div>
+      {children}
+    </section>
   )
 }
 
@@ -67,9 +81,9 @@ function CurrentPlan() {
 
   if (!sub || !sub.plan) {
     return (
-      <Section icon={<Crown size={18} />} title="Your plan" hint="Nothing found.">
+      <PlanCard title="Your plan" hint="Nothing found.">
         <p className="text-[13px] text-[var(--text-muted)]">This account has no subscription yet. Choose one in the admin web app.</p>
-      </Section>
+      </PlanCard>
     )
   }
 
@@ -85,15 +99,15 @@ function CurrentPlan() {
 
   return (
     <>
-      <section className="rounded-2xl bg-[var(--surface)] p-4 shadow-[0_1px_2px_rgba(0,0,0,0.04)] ring-1 ring-[var(--accent-border)]">
+      <section className="rounded-2xl bg-[var(--surface)] p-4 ring-1 ring-[var(--accent-border)]">
         <div className="flex items-start gap-3">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-white">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-white">
             <Crown size={22} aria-hidden />
           </span>
           <div className="min-w-0">
             <p className="text-[11.5px] font-semibold uppercase tracking-wider text-[var(--accent-strong)]">Your plan</p>
             <div className="mt-0.5 flex flex-wrap items-center gap-2">
-              <h2 className="break-words text-[22px] font-bold leading-tight text-[var(--text-h)]">{plan.name}</h2>
+              <h2 className="break-words text-[18px] font-bold leading-tight text-[var(--text-h)]">{plan.name}</h2>
               <Badge tone={status === 'expired' ? 'error' : status === 'pending' ? 'warning' : trial ? 'ai' : 'success'}>
                 {trial ? `Trial · ${sub.daysRemaining ?? 0} days left` : status === 'active' ? 'Active' : status === 'expired' ? 'Expired' : 'Pending approval'}
               </Badge>
@@ -106,10 +120,7 @@ function CurrentPlan() {
           </div>
         </div>
         {plan.description && <p className="mt-3 text-[13px] text-[var(--text)]">{plan.description}</p>}
-      </section>
-
-      <Section icon={<Layers size={18} />} title="What it includes" hint="Set by the plan.">
-        <dl className="grid grid-cols-[110px_minmax(0,1fr)] gap-x-3 gap-y-2 text-[13px]">
+        <dl className="mt-3 grid grid-cols-[90px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-[var(--border)] pt-3 text-[13px]">
           <dt className="text-[var(--text-muted)]">Businesses</dt>
           <dd className="text-[var(--text-h)]">
             {used} {max == null ? 'in use, no limit' : `of ${max} used`}
@@ -140,7 +151,7 @@ function CurrentPlan() {
             </>
           )}
         </dl>
-      </Section>
+      </section>
     </>
   )
 }

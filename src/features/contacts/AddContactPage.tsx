@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Dialog } from '@/components/ui/Dialog'
+import { ArrowLeft, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input } from '@/components/ui/Input'
 import { CountryCodeInput } from '@/components/ui/CountryCodeInput'
@@ -17,15 +17,10 @@ import { normalizeMobileInput, validateEmail, validateMobile } from '@/lib/leadV
 const SELECT_CLASSES =
   'h-11 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-[16px] sm:h-10 sm:text-sm text-[var(--text-h)] outline-none transition-colors focus:border-[var(--accent-border)]'
 
-interface AddNewLeadDialogProps {
-  onClose: () => void
-}
-
 // An executive's new lead is always their own (crmbackend enforces it), so
 // unlike orm-whatsapp's admin dialog there's no assignee picker — only the
-// campaigns they're an agent on are offered. Mount it only while open, so the
-// form starts empty each time.
-export function AddNewLeadDialog({ onClose }: AddNewLeadDialogProps) {
+// campaigns they're an agent on are offered. A page of its own (/contacts/new).
+export function AddContactPage() {
   const navigate = useNavigate()
   const { show } = useToast()
   const { data: allStatuses = [] } = useLeadStatuses()
@@ -86,9 +81,16 @@ export function AddNewLeadDialog({ onClose }: AddNewLeadDialogProps) {
   const maxDigits = COUNTRY_CODES.find((c) => c.code === countryCode)?.maxLength
   const mobileError = shown('mobile') ?? (maxDigits !== undefined && phoneCheck.national.length > maxDigits ? errors.mobile : undefined)
 
+  // Back to where they came from; the Contacts list if the form was opened directly.
+  function goBack() {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (idx > 0) navigate(-1)
+    else navigate('/contacts', { replace: true })
+  }
+
+  // `replace`, so Back from the contact doesn't return to a filled-in form.
   function openContact(leadId: string) {
-    onClose()
-    navigate(`/contacts/${leadId}`)
+    navigate(`/contacts/${leadId}`, { replace: true })
   }
 
   function submit() {
@@ -111,8 +113,7 @@ export function AddNewLeadDialog({ onClose }: AddNewLeadDialogProps) {
           // Straight to the calling screen (Call button, timeline, disposition
           // form) so the executive can dial right away. Not auto-dialed: a call
           // still takes an explicit tap on Call.
-          onClose()
-          navigate(`/campaigns/${leadCampaignId}/call/${lead.id}`)
+          navigate(`/campaigns/${leadCampaignId}/call/${lead.id}`, { replace: true })
         },
         onError: (error) => {
           const info = duplicateLeadInfo(error)
@@ -139,13 +140,14 @@ export function AddNewLeadDialog({ onClose }: AddNewLeadDialogProps) {
   }
 
   return (
-    <Dialog open onClose={onClose} className="sm:max-w-2xl">
-      <Dialog.Header>
-        <Dialog.Title>Add New Lead</Dialog.Title>
-        <Dialog.CloseButton onClose={onClose} />
-      </Dialog.Header>
-      {/* One column on a phone, two from tablet width. */}
-      <Dialog.Body className="grid min-h-0 flex-1 grid-cols-1 content-start gap-x-4 gap-y-3 sm:grid-cols-2">
+    <div className="flex h-full flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-2xl px-4 pb-6 pt-3">
+          <button type="button" onClick={goBack} className="mb-3 flex h-10 items-center gap-1.5 rounded-full pr-3 text-[13.5px] font-semibold text-[var(--text-h)]">
+            <ArrowLeft size={18} aria-hidden /> Back
+          </button>
+          {/* One column on a phone, two from tablet width. */}
+          <div className="grid grid-cols-1 content-start gap-x-4 gap-y-3 rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-4 sm:grid-cols-2">
         <Field label="Name *" error={shown('name')}>
           <Input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => touch('name')} placeholder="Enter name" className="h-11 text-[16px] sm:h-10 sm:text-sm" autoFocus />
         </Field>
@@ -233,13 +235,16 @@ export function AddNewLeadDialog({ onClose }: AddNewLeadDialogProps) {
           </div>
         )}
         <p className="text-[12px] text-[var(--text-muted)] sm:col-span-2">This lead will be assigned to you.</p>
-      </Dialog.Body>
-      <Dialog.Footer>
-        <Button className="w-full justify-center" onClick={submit} disabled={quickCreateLead.isPending}>
-          {quickCreateLead.isPending ? 'Adding…' : 'Add Lead'}
+          </div>
+        </div>
+      </div>
+      <div className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <Button onClick={submit} className="mx-auto h-12 w-full max-w-2xl justify-center" disabled={quickCreateLead.isPending}>
+          <UserPlus size={17} aria-hidden />
+          {quickCreateLead.isPending ? 'Adding…' : 'Add contact'}
         </Button>
-      </Dialog.Footer>
-    </Dialog>
+      </div>
+    </div>
   )
 }
 

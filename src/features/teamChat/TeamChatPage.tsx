@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Archive, ChevronDown, Hash, Plus, X } from 'lucide-react'
+import { Archive, ChevronDown, Hash, MessagesSquare, SquarePen } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
+import { Dialog } from '@/components/ui/Dialog'
 import { useToast } from '@/components/ui/useToast'
+import { useHeaderTitle } from '@/store/usePageTitleStore'
 import { cn } from '@/lib/utils'
 import { formatListTime } from '@/features/inbox/inboxFormat'
 import type { ChatChannel } from '@/api/chatApi'
@@ -17,37 +19,36 @@ function ChannelRow({ channel, meId, onOpen }: { channel: ChatChannel; meId: str
   const last = channel.last_message
   const prefix = last ? speakerPrefix(last, meId, channel.is_direct) : null
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-center gap-3 rounded-xl border border-[var(--border)] p-3 text-left hover:bg-[var(--surface-hover)]"
-    >
+    <button type="button" onClick={onOpen} className="flex w-full items-center gap-3 pl-3 text-left hover:bg-[var(--surface-hover)]">
       {channel.is_direct ? (
-        <Avatar name={channel.name} size={40} />
+        <Avatar name={channel.name} size={48} />
       ) : (
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[var(--accent-strong)]">
-          {channel.is_archived ? <Archive size={17} /> : <Hash size={18} />}
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white">
+          {channel.is_archived ? <Archive size={19} /> : <Hash size={21} />}
         </span>
       )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <p className="truncate text-[13.5px] font-semibold text-[var(--text-h)]">{channel.name}</p>
-          {channel.last_message_at && <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{formatListTime(channel.last_message_at)}</span>}
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <p className={cn('truncate text-[12.5px]', channel.unread_count > 0 ? 'font-medium text-[var(--text-h)]' : 'text-[var(--text-muted)]')}>
-            {last ? `${prefix ? `${prefix}: ` : ''}${messageSummary(last)}` : 'No messages yet'}
-          </p>
-          {channel.unread_count > 0 && (
-            <span className="shrink-0 rounded-full bg-[var(--success)] px-1.5 text-[11px] font-semibold leading-4 text-white">{channel.unread_count}</span>
+      <span className="min-w-0 flex-1 border-b border-[var(--border)] py-3 pr-3 [li:last-child_&]:border-b-0">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-[15px] font-semibold text-[var(--text-h)]">{channel.name}</span>
+          {channel.last_message_at && (
+            <span className={cn('shrink-0 text-[11px]', channel.unread_count > 0 ? 'font-semibold text-[var(--success)]' : 'text-[var(--text-muted)]')}>{formatListTime(channel.last_message_at)}</span>
           )}
-        </div>
-      </div>
+        </span>
+        <span className="mt-0.5 flex items-center justify-between gap-2">
+          <span className={cn('truncate text-[13px]', channel.unread_count > 0 ? 'font-semibold text-[var(--text-h)]' : 'text-[var(--text-muted)]')}>
+            {last ? `${prefix ? `${prefix}: ` : ''}${messageSummary(last)}` : 'No messages yet'}
+          </span>
+          {channel.unread_count > 0 && (
+            <span className="min-w-5 shrink-0 rounded-full bg-[var(--success)] px-1.5 text-center text-[11px] font-bold leading-5 text-white">{channel.unread_count}</span>
+          )}
+        </span>
+      </span>
     </button>
   )
 }
 
 export function TeamChatPage() {
+  useHeaderTitle('Team Chat')
   const navigate = useNavigate()
   const { show } = useToast()
   const [search, setSearch] = useState('')
@@ -78,42 +79,48 @@ export function TeamChatPage() {
     })
   }
 
+  const rows = (list: ChatChannel[]) => (
+    <ul className="overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-sm)]">
+      {list.map((c) => (
+        <li key={c.id}>
+          <ChannelRow channel={c} meId={meId} onOpen={() => navigate(`/team-chat/${c.id}`)} />
+        </li>
+      ))}
+    </ul>
+  )
+
   const section = (title: string, list: ChatChannel[]) =>
     list.length > 0 && (
-      <div className="space-y-2">
-        <p className="px-1 text-[11.5px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">{title}</p>
-        {list.map((c) => (
-          <ChannelRow key={c.id} channel={c} meId={meId} onOpen={() => navigate(`/team-chat/${c.id}`)} />
-        ))}
-      </div>
+      <section className="space-y-1.5">
+        <h2 className="px-1 text-[11.5px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
+          {title} · {list.length}
+        </h2>
+        {rows(list)}
+      </section>
     )
 
   return (
     <div className="mx-auto flex h-full w-full max-w-lg flex-col">
-      <div className="shrink-0 space-y-3 p-4 pb-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto font-display text-[17px] font-semibold text-[var(--text-h)]">Team Chat</h1>
-          {isAdmin && (
-            <button
-              type="button"
-              onClick={() => setCreating(true)}
-              disabled={!me}
-              className="flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border)] px-3 text-[12.5px] font-medium text-[var(--text-h)] hover:bg-[var(--surface-hover)] disabled:opacity-50"
-            >
-              <Hash size={14} /> New channel
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setPickerOpen((v) => !v)}
-            className="flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[12.5px] font-medium text-[var(--ink)]"
-          >
-            {pickerOpen ? <X size={14} /> : <Plus size={14} />}
-            {pickerOpen ? 'Close' : 'New chat'}
-          </button>
+      <div className="flex shrink-0 items-center gap-2 p-3 pb-2">
+        <div className="min-w-0 flex-1 [&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+          <SearchBox value={search} onSubmit={setSearch} placeholder="Search chats…" />
         </div>
-        {pickerOpen ? (
-          <div className="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-[var(--border)] p-2">
+        {isAdmin && (
+          <button type="button" onClick={() => setCreating(true)} disabled={!me} aria-label="New channel" title="New channel" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[var(--border)] bg-[var(--surface)] text-[var(--text-h)] disabled:opacity-50">
+            <Hash size={19} />
+          </button>
+        )}
+        <button type="button" onClick={() => setPickerOpen(true)} aria-label="New chat" title="New chat" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[var(--accent)] text-white">
+          <SquarePen size={19} />
+        </button>
+      </div>
+      {pickerOpen && (
+        <Dialog open onClose={() => setPickerOpen(false)} variant="sheet" className="sm:max-w-sm">
+          <Dialog.Header>
+            <Dialog.Title>New chat</Dialog.Title>
+            <Dialog.CloseButton onClose={() => setPickerOpen(false)} />
+          </Dialog.Header>
+          <Dialog.Body className="px-2 py-2">
             {loadingPeople ? (
               <PageLoader />
             ) : people.length === 0 ? (
@@ -125,28 +132,27 @@ export function TeamChatPage() {
                   type="button"
                   disabled={openDirect.isPending}
                   onClick={() => startDirect(p.staff_id)}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left hover:bg-[var(--surface-hover)] disabled:opacity-50"
+                  className="flex min-h-13 w-full items-center gap-3 rounded-xl px-3 py-2 text-left hover:bg-[var(--surface-hover)] disabled:opacity-50"
                 >
-                  <Avatar name={p.name} size={30} />
-                  <span className="truncate text-[13px] text-[var(--text-h)]">{p.name}</span>
+                  <Avatar name={p.name} size={38} />
+                  <span className="truncate text-[14px] font-medium text-[var(--text-h)]">{p.name}</span>
                 </button>
               ))
             )}
-          </div>
-        ) : (
-          <SearchBox value={search} onSubmit={setSearch} placeholder="Search chats…" />
-        )}
-      </div>
+          </Dialog.Body>
+        </Dialog>
+      )}
 
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-4">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-4">
         {isLoading ? (
           <PageLoader />
         ) : isError ? (
           <p className="py-8 text-center text-[13px] text-[var(--error)]">{error instanceof Error ? error.message : "Couldn't load chats."}</p>
         ) : visible.length === 0 && archived.length === 0 ? (
-          <p className="py-8 text-center text-[13px] text-[var(--text-muted)]">
-            {search ? `No chats match “${search}”.` : 'No chats yet. Tap New chat to message a colleague.'}
-          </p>
+          <div className="flex flex-col items-center gap-2 py-12 text-center text-[13px] text-[var(--text-muted)]">
+            <MessagesSquare size={28} aria-hidden />
+            {search ? `No chats match “${search}”.` : 'No chats yet. Tap the pencil button to message a colleague.'}
+          </div>
         ) : (
           <>
             {section('Channels', groups)}
@@ -161,7 +167,7 @@ export function TeamChatPage() {
                 >
                   <ChevronDown size={14} className={cn('transition-transform', !showArchived && '-rotate-90')} /> Archived ({archived.length})
                 </button>
-                {showArchived && archived.map((c) => <ChannelRow key={c.id} channel={c} meId={meId} onOpen={() => navigate(`/team-chat/${c.id}`)} />)}
+                {showArchived && rows(archived)}
               </div>
             )}
           </>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { CheckSquare, Filter, X } from 'lucide-react'
+import { Check, CheckSquare, Filter, X } from 'lucide-react'
 import { fetchLeadsPage, type CrmLead } from '@/api/crmApi'
 import { useMyLeadCampaigns } from '@/api/queries'
 import { Button } from '@/components/ui/Button'
@@ -98,9 +98,15 @@ export function ContactPicker({ selected, onChange }: ContactPickerProps) {
         <div className="min-w-0 flex-1">
           <SearchBox value={search} onSubmit={setSearch} placeholder="Name, phone or email…" />
         </div>
-        <Button type="button" variant="outline" onClick={() => setFilterOpen(true)} className="h-10 shrink-0 gap-1.5">
-          <Filter size={15} /> Filter{filterCount > 0 ? ` (${filterCount})` : ''}
-        </Button>
+        <button
+          type="button"
+          onClick={() => setFilterOpen(true)}
+          aria-label={`Filter${filterCount > 0 ? ` (${filterCount} on)` : ''}`}
+          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border ${filterCount > 0 ? 'border-[var(--accent)] bg-[var(--accent-bg)] text-[var(--accent-strong)]' : 'border-[var(--border)] text-[var(--text-h)]'}`}
+        >
+          <Filter size={16} />
+          {filterCount > 0 && <span className="absolute -right-1 -top-1 flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10.5px] font-bold text-white">{filterCount}</span>}
+        </button>
       </div>
       <CampaignLeadFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} value={panel} onApply={setPanel} showStaff pipelines={pipelines} applyLabel="Show contacts" />
       {chips.length > 0 && (
@@ -116,7 +122,7 @@ export function ContactPicker({ selected, onChange }: ContactPickerProps) {
         </div>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[var(--surface-hover)] px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--accent-bg)] px-3 py-2">
         <span className="text-[13px] font-semibold text-[var(--text-h)]">{selected.size.toLocaleString()} selected</span>
         <span className="flex items-center gap-2">
           {selected.size > 0 && (
@@ -140,15 +146,20 @@ export function ContactPicker({ selected, onChange }: ContactPickerProps) {
       ) : list.items.length === 0 ? (
         <p className="rounded-lg border border-dashed border-[var(--border)] px-3 py-6 text-center text-[13px] text-[var(--text-muted)]">{narrowed ? 'No contacts match.' : 'No contacts yet.'}</p>
       ) : (
-        <div className="max-h-[420px] overflow-y-auto rounded-xl ring-1 ring-[var(--border)]">
-          <ul className="divide-y divide-[var(--border)]">
+        <div className="max-h-[420px] overflow-y-auto">
+          <ul className="space-y-1.5">
             {list.items.map((lead) => {
               const usable = usableEmail(lead.contact_email)
               const ticked = selected.has(lead.id)
               return (
                 <li key={lead.id}>
-                  <label className={`flex min-h-12 items-center gap-3 px-3 py-2 ${usable ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'} ${ticked ? 'bg-[var(--accent-bg)]' : ''}`}>
-                    <input type="checkbox" checked={ticked} disabled={!usable} onChange={() => toggle(lead)} className="h-5 w-5 shrink-0 accent-[var(--accent)]" />
+                  <label
+                    className={`flex min-h-14 items-center gap-3 rounded-2xl border px-3 py-2 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--accent)] ${usable ? 'cursor-pointer' : 'cursor-not-allowed opacity-55'} ${ticked ? 'border-[var(--accent-border)] bg-[var(--accent-bg)]' : 'border-[var(--border)]'}`}
+                  >
+                    <input type="checkbox" checked={ticked} disabled={!usable} onChange={() => toggle(lead)} className="sr-only" />
+                    <span aria-hidden className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[13.5px] font-bold ${ticked ? 'bg-[var(--accent)] text-white' : 'bg-[var(--surface-hover)] text-[var(--text-muted)]'}`}>
+                      {ticked ? <Check size={17} /> : (lead.contact_name ?? 'U').charAt(0).toUpperCase()}
+                    </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] font-medium text-[var(--text-h)]">{lead.contact_name ?? 'Unnamed'}</span>
                       <span className="block truncate text-[12px] text-[var(--text-muted)]">

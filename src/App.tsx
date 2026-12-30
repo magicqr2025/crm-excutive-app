@@ -20,6 +20,7 @@ const TeamPerformancePage = lazy(() => import('@/features/reports/TeamPerformanc
 const StaffReportPage = lazy(() => import('@/features/reports/StaffReportPage').then((m) => ({ default: m.StaffReportPage })))
 const BusinessOverviewPage = lazy(() => import('@/features/reports/BusinessOverviewPage').then((m) => ({ default: m.BusinessOverviewPage })))
 const LeadStatusPage = lazy(() => import('@/features/leadSetup/LeadStatusPage').then((m) => ({ default: m.LeadStatusPage })))
+const FlagRequestsPage = lazy(() => import('@/features/flagRequests/FlagRequestsPage').then((m) => ({ default: m.FlagRequestsPage })))
 const FlagsPage = lazy(() => import('@/features/leadSetup/FlagsPage').then((m) => ({ default: m.FlagsPage })))
 const LabelsPage = lazy(() => import('@/features/leadSetup/LabelsPage').then((m) => ({ default: m.LabelsPage })))
 const GroupsPage = lazy(() => import('@/features/leadSetup/GroupsPage').then((m) => ({ default: m.GroupsPage })))
@@ -75,17 +76,25 @@ const PipelineCallLogsPage = lazy(() => import('@/features/campaigns/reports/Pip
 const CampaignPerformancePage = lazy(() => import('@/features/campaigns/reports/CampaignPerformancePage').then((m) => ({ default: m.CampaignPerformancePage })))
 const SalesDashboardPage = lazy(() => import('@/features/campaigns/reports/SalesDashboardPage').then((m) => ({ default: m.SalesDashboardPage })))
 const HomePage = lazy(() => import('@/features/home/HomePage').then((m) => ({ default: m.HomePage })))
+const AddContactPage = lazy(() => import('@/features/contacts/AddContactPage').then((m) => ({ default: m.AddContactPage })))
+const MenuPage = lazy(() => import('@/features/home/MenuPage').then((m) => ({ default: m.MenuPage })))
 const CampaignsPage = lazy(() => import('@/features/campaigns/CampaignsPage').then((m) => ({ default: m.CampaignsPage })))
 const CampaignLeadsPage = lazy(() => import('@/features/campaigns/CampaignLeadsPage').then((m) => ({ default: m.CampaignLeadsPage })))
 const LeadCallingPage = lazy(() => import('@/features/calling/LeadCallingPage').then((m) => ({ default: m.LeadCallingPage })))
 const FollowupsPage = lazy(() => import('@/features/followups/FollowupsPage').then((m) => ({ default: m.FollowupsPage })))
+const AddFollowupPage = lazy(() => import('@/features/followups/AddFollowupPage').then((m) => ({ default: m.AddFollowupPage })))
 const FollowupDetailPage = lazy(() => import('@/features/followups/FollowupDetailPage').then((m) => ({ default: m.FollowupDetailPage })))
 const ContactsPage = lazy(() => import('@/features/contacts/ContactsPage').then((m) => ({ default: m.ContactsPage })))
 const ContactDetailPage = lazy(() => import('@/features/contacts/ContactDetailPage').then((m) => ({ default: m.ContactDetailPage })))
 const CallLogsPage = lazy(() => import('@/features/callLogs/CallLogsPage').then((m) => ({ default: m.CallLogsPage })))
 const DealsPage = lazy(() => import('@/features/deals/DealsPage').then((m) => ({ default: m.DealsPage })))
+const AddDealPage = lazy(() => import('@/features/deals/AddDealPage').then((m) => ({ default: m.AddDealPage })))
+const DealDetailPage = lazy(() => import('@/features/deals/DealDetailPage').then((m) => ({ default: m.DealDetailPage })))
 const MeetingsPage = lazy(() => import('@/features/meetings/MeetingsPage').then((m) => ({ default: m.MeetingsPage })))
+const AddMeetingPage = lazy(() => import('@/features/meetings/AddMeetingPage').then((m) => ({ default: m.AddMeetingPage })))
 const MeetingDetailPage = lazy(() => import('@/features/meetings/MeetingDetailPage').then((m) => ({ default: m.MeetingDetailPage })))
+const EditMeetingPage = lazy(() => import('@/features/meetings/EditMeetingPage').then((m) => ({ default: m.EditMeetingPage })))
+const MeetingActionPage = lazy(() => import('@/features/meetings/MeetingActionPage').then((m) => ({ default: m.MeetingActionPage })))
 const BookingLinksPage = lazy(() => import('@/features/meetings/BookingLinksPage').then((m) => ({ default: m.BookingLinksPage })))
 const SubscriptionsPage = lazy(() => import('@/features/subscriptions/SubscriptionsPage').then((m) => ({ default: m.SubscriptionsPage })))
 const LeadBoardPage = lazy(() => import('@/features/leads/LeadBoardPage').then((m) => ({ default: m.LeadBoardPage })))
@@ -97,6 +106,9 @@ const TicketCreatePage = lazy(() => import('@/features/tickets/TicketCreatePage'
 const TicketDetailPage = lazy(() => import('@/features/tickets/TicketDetailPage').then((m) => ({ default: m.TicketDetailPage })))
 const TargetPage = lazy(() => import('@/features/target/TargetPage').then((m) => ({ default: m.TargetPage })))
 const PaymentsPage = lazy(() => import('@/features/payments/PaymentsPage').then((m) => ({ default: m.PaymentsPage })))
+const PaymentDetailPage = lazy(() => import('@/features/payments/PaymentDetailPage').then((m) => ({ default: m.PaymentDetailPage })))
+const PendingPaymentPage = lazy(() => import('@/features/payments/PendingPaymentPage').then((m) => ({ default: m.PendingPaymentPage })))
+const AddPaymentPage = lazy(() => import('@/features/payments/AddPaymentPage').then((m) => ({ default: m.AddPaymentPage })))
 const CallRecordingSettingsPage = lazy(() =>
   import('@/features/settings/CallRecordingSettingsPage').then((m) => ({ default: m.CallRecordingSettingsPage })),
 )
@@ -118,6 +130,7 @@ export default function App() {
           <Route path="/control-panel/integrations" element={<GoogleReturnPage />} />
           <Route element={<AppShell />}>
             <Route path="/home" element={<HomePage />} />
+            <Route path="/menu" element={<MenuPage />} />
             {/* Admin pages go inside this guard. */}
             <Route element={<RequireAdmin />}>
               <Route path="/admin" element={<AdminPage />} />
@@ -196,16 +209,26 @@ export default function App() {
             <Route path="/campaigns/:campaignId/leads" element={<CampaignLeadsPage />} />
             <Route path="/campaigns/:campaignId/call/:leadId" element={<LeadCallingPage />} />
             <Route path="/contacts" element={<ContactsPage />} />
+            <Route path="/contacts/new" element={<AddContactPage />} />
+            <Route path="/flags" element={<FlagRequestsPage />} />
             <Route path="/contacts/:leadId" element={<ContactDetailPage />} />
             <Route path="/inbox" element={<InboxPage />} />
             <Route path="/inbox/:conversationId" element={<ConversationPage />} />
             <Route path="/followups" element={<FollowupsPage />} />
+            <Route path="/followups/new" element={<AddFollowupPage />} />
             <Route path="/followups/:followupId" element={<FollowupDetailPage />} />
             <Route path="/call-logs" element={<CallLogsPage />} />
             <Route path="/deals" element={<DealsPage />} />
+            <Route path="/deals/new" element={<AddDealPage />} />
+            <Route path="/deals/:dealId" element={<DealDetailPage />} />
             <Route path="/meetings" element={<MeetingsPage />} />
             <Route path="/meetings/links" element={<BookingLinksPage />} />
+            <Route path="/meetings/new" element={<AddMeetingPage />} />
             <Route path="/meetings/:meetingId" element={<MeetingDetailPage />} />
+            <Route path="/meetings/:meetingId/edit" element={<EditMeetingPage />} />
+            <Route path="/meetings/:meetingId/complete" element={<MeetingActionPage kind="complete" />} />
+            <Route path="/meetings/:meetingId/reschedule" element={<MeetingActionPage kind="reschedule" />} />
+            <Route path="/meetings/:meetingId/transfer" element={<MeetingActionPage kind="transfer" />} />
             <Route path="/subscriptions" element={<SubscriptionsPage />} />
             <Route path="/lead-board" element={<LeadBoardPage />} />
             <Route path="/tasks" element={<TasksPage />} />
@@ -219,6 +242,9 @@ export default function App() {
             <Route path="/tickets/:ticketId" element={<TicketDetailPage />} />
             <Route path="/target" element={<TargetPage />} />
             <Route path="/payments" element={<PaymentsPage />} />
+            <Route path="/payments/new" element={<AddPaymentPage />} />
+            <Route path="/payments/pending/:pendingKey" element={<PendingPaymentPage />} />
+            <Route path="/payments/:paymentId" element={<PaymentDetailPage />} />
             <Route path="/team-chat" element={<TeamChatPage />} />
             <Route path="/team-chat/:channelId" element={<TeamChatThreadPage />} />
             <Route path="/performance" element={<MyPerformancePage />} />
