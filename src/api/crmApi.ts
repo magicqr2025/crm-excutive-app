@@ -200,7 +200,7 @@ export interface LeadListFilters {
   whatsapp?: 'subscribed' | 'unsubscribed'
 }
 
-export async function fetchLeadsPage(opts: {
+interface LeadPageOptions {
   staffId: string
   page: number
   search?: string
@@ -209,7 +209,9 @@ export async function fetchLeadsPage(opts: {
   filters?: LeadListFilters
   /** Admins only: every staff member's leads (no assign_to_staff_id), not just the caller's. */
   allStaff?: boolean
-}): Promise<PageResult<CrmLead>> {
+}
+
+function leadPageParams(opts: LeadPageOptions) {
   const f = opts.filters ?? {}
   const businessId = getActiveBusinessId()
   const params = new URLSearchParams({
@@ -232,8 +234,19 @@ export async function fetchLeadsPage(opts: {
     ...(f.createdTo ? { created_to: f.createdTo } : {}),
     ...(f.whatsapp ? { contact_filters: JSON.stringify({ whatsapp: f.whatsapp }) } : {}),
   })
-  const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
+  return params
+}
+
+export async function fetchLeadsPage(opts: LeadPageOptions): Promise<PageResult<CrmLead>> {
+  const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${leadPageParams(opts)}`, { headers: authHeaders() })
   return toPageResult(result.data, result.meta)
+}
+
+/** How many of the matching leads are in each stage, and in total. */
+export async function fetchLeadStageCounts(opts: Omit<LeadPageOptions, 'page' | 'perPage'>): Promise<{ total: number; stages: Record<string, number> }> {
+  const params = leadPageParams({ ...opts, page: 1, perPage: 1 })
+  params.set('stage_counts', '1')
+  return apiRequest(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
 }
 
 /** The open follow-ups of up to 500 contacts. */

@@ -106,6 +106,8 @@ async function openCrmSession(): Promise<OwnerSession> {
   const remembered = businesses.find((b) => b.id === saved)
   const activeBusinessId = (remembered ?? businesses[0]).id
   const me = await (remembered && early ? early : ensureSelf(activeBusinessId))
+  // Remembered even if never switched, so the next open can ask for both at once.
+  localStorage.setItem(BUSINESS_STORAGE_KEY, activeBusinessId)
 
   const email = me.user_email ?? ''
   const name = [me.first_name, me.last_name].filter(Boolean).join(' ') || email

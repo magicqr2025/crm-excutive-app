@@ -5,9 +5,10 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function initials(name: string) {
-  const parts = name.trim().split(/\s+/)
-  const first = parts[0]?.[0] ?? ''
-  const last = parts.length > 1 ? parts[parts.length - 1][0] : ''
+  // The first letter or digit of each word. Taking word[0] cut an emoji in half.
+  const letters = name.split(/\s+/).flatMap((word) => word.match(/[\p{L}\p{N}]/u) ?? [])
+  const first = letters[0] ?? ''
+  const last = letters.length > 1 ? letters[letters.length - 1] : ''
   return (first + last).toUpperCase()
 }
 

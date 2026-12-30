@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRightLeft, Check, Filter, KanbanSquare, User } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,9 +7,9 @@ import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { useToast } from '@/components/ui/useToast'
-import { useInfiniteQuery, useQueries, useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useLeadStageTypes, useLeadStatuses, useMyLeadCampaigns, useStaffList, useUpdateLead } from '@/api/queries'
-import { fetchLeadsPage, type CrmLead, type CrmLeadStatus } from '@/api/crmApi'
+import { fetchLeadStageCounts, fetchLeadsPage, type CrmLead, type CrmLeadStatus } from '@/api/crmApi'
 import { useAuthStore, useIsAdminOrManager } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
 
@@ -83,7 +83,23 @@ const fetchColumn = (q: BoardQuery, page: number, perPage: number, filters: { le
 
 /** One status column: its own leads, a page at a time. */
 function BoardColumn({ column, query, onOpen, onMove }: { column: Column; query: BoardQuery; onOpen: (lead: CrmLead) => void; onMove: (lead: CrmLead) => void }) {
+  // A column asks for its leads only once it is on screen or next to it: a business can have dozens
+  // of statuses, and asking for all of them at once leaves the last ones waiting in a queue.
+  const ref = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), {
+      root: el.closest('[data-board]'),
+      rootMargin: '0px 320px',
+    })
+    watcher.observe(el)
+    return () => watcher.disconnect()
+  }, [seen])
+
   const list = useInfiniteQuery({
+    enabled: seen,
     queryKey: ['my-leads', 'board', column.id, query],
     queryFn: ({ pageParam }) => fetchColumn(query, pageParam, COLUMN_PAGE, { leadStatusId: column.id }),
     initialPageParam: 1,
@@ -93,7 +109,7 @@ function BoardColumn({ column, query, onOpen, onMove }: { column: Column; query:
   const total = list.data?.pages[0]?.total
 
   return (
-    <section className="flex h-full w-[82vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-t-4 border-[var(--border)] bg-[var(--surface-hover)]" style={{ borderTopColor: column.color }}>
+    <section ref={ref} className="flex h-full w-[82vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-t-4 border-[var(--border)] bg-[var(--surface-hover)]" style={{ borderTopColor: column.color }}>
       <header className="flex shrink-0 items-center gap-2 px-3 py-2" style={{ background: `color-mix(in srgb, ${column.color} 12%, var(--surface))` }}>
         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
         <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--text-h)]">{column.label}</h2>
@@ -102,7 +118,7 @@ function BoardColumn({ column, query, onOpen, onMove }: { column: Column; query:
         </span>
       </header>
       <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-        {list.isLoading ? (
+        {list.isPending ? (
           <PageLoader />
         ) : list.isError && items.length === 0 ? (
           <p className="py-6 text-center text-[12px] text-[var(--error)]">Could not load these leads</p>
@@ -181,16 +197,16 @@ export function LeadBoardPage() {
 
   const hasFilters = search !== '' || pipelineId !== '' || staffId !== ''
   const pickedFilters = [pipelineId, staffId].filter(Boolean).length
-  // Only the numbers: one lead is asked for and the total comes with it.
-  const stageIds = [null, ...stageTypes.map((s) => s.id)]
-  const stageCounts = useQueries({
-    queries: stageIds.map((id) => ({
-      queryKey: ['my-leads', 'board-count', id, query],
-      queryFn: () => fetchColumn(query, 1, 1, { stageId: id ?? undefined }),
-    })),
+  // The numbers on the stage buttons, all in one request.
+  const counts = useQuery({
+    queryKey: ['my-leads', 'board-count', query],
+    queryFn: () =>
+      fetchLeadStageCounts({ staffId: query.staffId, allStaff: query.allStaff, unassigned: query.unassigned, search: query.search, filters: { campaignId: query.campaignId || undefined } }),
   })
-  const inStage = (id: string | null) => stageCounts[stageIds.indexOf(id)]?.data?.total
+  const inStage = (id: string | null) => (counts.data ? (id === null ? counts.data.total : (counts.data.stages[id] ?? 0)) : undefined)
   const everything = useQuery({
+    // Only the "of N" shown while filtering needs it.
+    enabled: hasFilters,
     queryKey: ['my-leads', 'board-count', 'everything', userId],
     queryFn: () => fetchColumn({ staffId: userId, allStaff: true, unassigned: false, search: '', campaignId: '' }, 1, 1, {}),
   })
@@ -262,7 +278,7 @@ export function LeadBoardPage() {
         </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-auto px-3 pb-3 pt-2 sm:px-4">
+      <div data-board className="min-h-0 flex-1 overflow-x-auto px-3 pb-3 pt-2 sm:px-4">
         {loadingStatuses ? (
           <PageLoader />
         ) : statuses.length === 0 ? (

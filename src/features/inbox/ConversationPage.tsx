@@ -91,9 +91,19 @@ export function ConversationPage() {
   }, [firstId])
 
   // To the bottom when the chat opens and when a new message arrives, not when older ones are added.
-  useEffect(() => {
+  // The two loading flags matter: the messages can arrive while the page still shows its loader, so
+  // there is nothing to scroll until both are done.
+  const stickToBottom = useRef(true)
+  useLayoutEffect(() => {
+    stickToBottom.current = true
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight })
-  }, [lastId, conversationId])
+  }, [lastId, conversationId, isLoadingConversation, isLoadingMessages])
+
+  // Pictures and audio get their height after the text is on screen, which pushes the newest one down.
+  function keepAtBottom() {
+    const box = scrollRef.current
+    if (box && stickToBottom.current) box.scrollTop = box.scrollHeight
+  }
 
   function showOlder() {
     if (!conversationId || !thread?.hasMore || !firstId || loadOlder.isPending) return
@@ -182,8 +192,12 @@ export function ConversationPage() {
       <div
         ref={scrollRef}
         onScroll={(e) => {
-          if (e.currentTarget.scrollTop < 80) showOlder()
+          const box = e.currentTarget
+          stickToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+          if (box.scrollTop < 80) showOlder()
         }}
+        onLoadCapture={keepAtBottom}
+        onLoadedMetadataCapture={keepAtBottom}
         className="chat-wall min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-2"
       >
         {thread?.hasMore && (

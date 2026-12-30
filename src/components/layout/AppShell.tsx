@@ -49,7 +49,7 @@ export function AppShell() {
   const user = useAuthStore((s) => s.user)
   const isAdmin = useAuthStore((s) => s.isAdmin)
   // One contact's page: the header shows Back instead of the menu button.
-  const onContact = /^\/contacts\/(?!new$)[^/]+$/.test(pathname)
+  const onContact = /^\/contacts\/(?!new$|import$)[^/]+$/.test(pathname)
   const onNewMeeting = pathname === '/meetings/new'
   const onMeeting = /^\/meetings\/(?!new$|links$)[^/]+$/.test(pathname)
   const onDeal = /^\/deals\/(?!new$)[^/]+$/.test(pathname)
