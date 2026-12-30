@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useLeadStageTypes, useLeadStatuses, useMyLeadCampaigns } from '@/api/queries'
-import { fetchPayments } from '@/api/crmApi'
-import { fetchReportLeads } from '@/api/pipelineReportsApi'
+import { fetchPipelineStats } from '@/api/pipelineReportsApi'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { rupees } from '@/features/performance/performanceUtils'
@@ -61,21 +60,20 @@ export function CampaignPerformancePage() {
     )
 
   const pipelines = useMyLeadCampaigns()
-  const leads = useQuery({ queryKey: ['pipeline-report-leads', filters.staffId], queryFn: () => fetchReportLeads(filters.staffId) })
-  const payments = useQuery({ queryKey: ['pipeline-report-payments'], queryFn: async () => (await fetchPayments()).payments })
+  const stats = useQuery({ queryKey: ['pipeline-report-stats', filters.staffId], queryFn: () => fetchPipelineStats(filters.staffId) })
   const stages = useLeadStageTypes()
   const statuses = useLeadStatuses()
   const { data: team = [] } = useTeam()
 
   // Every source must have arrived, so a half-loaded report is never shown as zeros.
-  const sources = [pipelines, leads, payments, stages, statuses]
+  const sources = [pipelines, stats, stages, statuses]
   const loading = sources.some((q) => q.isLoading)
   const failed = sources.find((q) => q.isError)
 
   const numbers = useMemo(
-    () => pipelineNumbers((pipelines.data ?? []).map((p) => p.id), leads.data ?? [], statuses.data ?? [], stages.data ?? [], payments.data ?? [], filters),
+    () => pipelineNumbers((pipelines.data ?? []).map((p) => p.id), stats.data ?? { groups: [], contacts: [] }, statuses.data ?? [], stages.data ?? [], filters),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `filters` is rebuilt from these five values
-    [pipelines.data, leads.data, statuses.data, stages.data, payments.data, filters.staffId, filters.stageId, filters.statusId, filters.from, filters.to],
+    [pipelines.data, stats.data, statuses.data, stages.data, filters.staffId, filters.stageId, filters.statusId, filters.from, filters.to],
   )
   const rows: Row[] = (pipelines.data ?? [])
     .filter((p) => p.name.toLowerCase().includes(search.trim().toLowerCase()))

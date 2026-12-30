@@ -4,7 +4,7 @@ import { Check, ChevronDown, Users } from 'lucide-react'
 import { Dialog } from '@/components/ui/Dialog'
 import { Avatar } from '@/components/ui/Avatar'
 import { useLeadStageTypes, useLeadStatuses } from '@/api/queries'
-import { fetchPipelineLeads } from '@/api/pipelineReportsApi'
+import { fetchPipelineStats } from '@/api/pipelineReportsApi'
 import { cn } from '@/lib/utils'
 import { usePipelineAgents } from '../admin/pipelineQueries'
 import { pipelineNumbers } from './performanceData'
@@ -24,19 +24,19 @@ export function PipelineOverview({
   onPickStaff: (staffId: string) => void
   onPickNotStarted: (newStageId: string) => void
 }) {
-  const leads = useQuery({ queryKey: ['pipeline-overview-leads', pipelineId], queryFn: () => fetchPipelineLeads(pipelineId) })
+  const stats = useQuery({ queryKey: ['pipeline-report-stats', ''], queryFn: () => fetchPipelineStats('') })
   const agents = usePipelineAgents(pipelineId)
   const stages = useLeadStageTypes()
   const statuses = useLeadStatuses()
   const [pickingStaff, setPickingStaff] = useState(false)
 
-  const ready = !!leads.data && !!stages.data && !!statuses.data
+  const ready = !!stats.data && !!stages.data && !!statuses.data
   const numbers = ready
-    ? pipelineNumbers([pipelineId], leads.data!, statuses.data!, stages.data!, [], { staffId: '', stageId: '', statusId: '', from: '', to: '' }).get(pipelineId)!
+    ? pipelineNumbers([pipelineId], stats.data!, statuses.data!, stages.data!, { staffId: '', stageId: '', statusId: '', from: '', to: '' }).get(pipelineId)!
     : null
   const newStageId = stages.data?.find((s) => s.lead_stage.trim().toLowerCase() === 'new')?.id
 
-  if (leads.isError || agents.isError) return null
+  if (stats.isError || agents.isError) return null
   const picked = agents.data?.find((a) => a.agent_id === selectedStaffId)
 
   return (

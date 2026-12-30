@@ -6,8 +6,7 @@ import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Input'
 import { PageLoader } from '@/components/ui/Spinner'
 import { useLeadStageTypes, useLeadStatuses, useMyLeadCampaigns } from '@/api/queries'
-import { fetchMeetings, fetchPayments } from '@/api/crmApi'
-import { fetchOpenFollowups, fetchReportLeads } from '@/api/pipelineReportsApi'
+import { fetchComingMeetings, fetchPipelineStats } from '@/api/pipelineReportsApi'
 import { formatDate } from '@/lib/dateFormat'
 import { cn } from '@/lib/utils'
 import { pct, rupees } from '@/features/performance/performanceUtils'
@@ -55,16 +54,14 @@ export function SalesDashboardPage() {
 
   const [showFilters, setShowFilters] = useState(false)
   const pipelines = useMyLeadCampaigns()
-  const leads = useQuery({ queryKey: ['pipeline-report-leads', filters.staffId], queryFn: () => fetchReportLeads(filters.staffId) })
-  const payments = useQuery({ queryKey: ['pipeline-report-payments'], queryFn: async () => (await fetchPayments()).payments })
-  const followups = useQuery({ queryKey: ['pipeline-report-followups'], queryFn: fetchOpenFollowups })
-  const meetings = useQuery({ queryKey: ['pipeline-report-meetings'], queryFn: () => fetchMeetings() })
+  const stats = useQuery({ queryKey: ['pipeline-report-stats', filters.staffId], queryFn: () => fetchPipelineStats(filters.staffId) })
+  const meetings = useQuery({ queryKey: ['pipeline-report-meetings'], queryFn: fetchComingMeetings })
   const stages = useLeadStageTypes()
   const statuses = useLeadStatuses()
   const { data: team = [] } = useTeam()
 
   // Everything must have arrived, so a half-loaded dashboard is never shown as zeros.
-  const sources = [pipelines, leads, payments, followups, meetings, stages, statuses]
+  const sources = [pipelines, stats, meetings, stages, statuses]
   const loading = sources.some((q) => q.isLoading)
   const failed = sources.find((q) => q.isError)
   // The time the page was opened: "upcoming" and "overdue" are measured from it.
@@ -73,17 +70,17 @@ export function SalesDashboardPage() {
   const data = useMemo(
     () =>
       dashboardNumbers(
-        { leads: leads.data ?? [], statuses: statuses.data ?? [], stages: stages.data ?? [], payments: payments.data ?? [], followups: followups.data ?? [], meetings: meetings.data ?? [] },
+        { stats: stats.data ?? { groups: [], contacts: [] }, statuses: statuses.data ?? [], stages: stages.data ?? [], meetings: meetings.data ?? [] },
         filters,
         openedAt,
       ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `filters` is rebuilt from these six values
-    [leads.data, statuses.data, stages.data, payments.data, followups.data, meetings.data, openedAt, filters.pipelineId, filters.staffId, filters.stageId, filters.statusId, filters.from, filters.to],
+    [stats.data, statuses.data, stages.data, meetings.data, openedAt, filters.pipelineId, filters.staffId, filters.stageId, filters.statusId, filters.from, filters.to],
   )
 
   // Per pipeline, with every filter except the pipeline one.
   const all = pipelines.data ?? []
-  const perPipeline = pipelineNumbers(all.map((p) => p.id), leads.data ?? [], statuses.data ?? [], stages.data ?? [], payments.data ?? [], filters, openedAt)
+  const perPipeline = pipelineNumbers(all.map((p) => p.id), stats.data ?? { groups: [], contacts: [] }, statuses.data ?? [], stages.data ?? [], filters, openedAt)
   const newest = [...all].sort((a, b) => (new Date(b.created_at).getTime() || 0) - (new Date(a.created_at).getTime() || 0)).slice(0, 4)
 
   const { summary, period } = data
