@@ -11,7 +11,7 @@ export type UploadAssignMode = 'campaign' | 'distribute' | 'single' | 'on_demand
 export interface UploadInput {
   pipelineId: string
   fileName: string
-  rows: { name: string; phone: string }[]
+  rows: { name: string; phone: string; country_code?: string }[]
   /** The options below apply to this file's leads only. */
   leadStatusId?: string
   labelIds: string[]

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, ClipboardCheck, Download, FileSpreadsheet, Filter, History as HistoryIcon, Tag, Upload, UserCheck, Users } from 'lucide-react'
@@ -11,7 +11,11 @@ import { useLabels, useLeadStageTypes, useLeadStatuses } from '@/api/queries'
 import { addLabels } from '@/api/leadSetupApi'
 import { uploadBody, uploadLeads, type UploadAssignMode, type UploadInput } from '@/api/pipelineLeadsApi'
 import type { Pipeline, PipelineAgent } from '@/api/pipelineApi'
-import { downloadCsv } from '@/lib/csv'
+import { downloadCsv, safeText } from '@/lib/csv'
+import { checkRows } from '@/lib/checkRows'
+import { CountryCodeInput } from '@/components/ui/CountryCodeInput'
+import { WrongNumbers } from '@/components/WrongNumbers'
+import { ContactUploadLimitNotice, useContactUploadCheck } from '@/components/ContactLimit'
 import { cn } from '@/lib/utils'
 import { FormSection } from '@/features/meetings/MeetingCreateForm'
 import { SaveBar } from '@/features/team/teamParts'
@@ -138,6 +142,19 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
   const [assignMode, setAssignMode] = useState<UploadAssignMode>('campaign')
   const [staffIds, setStaffIds] = useState<string[]>([])
   const [result, setResult] = useState<{ created_count: number; duplicate_count: number } | null>(null)
+  // Used for rows whose number has no country code of its own.
+  const [countryCode, setCountryCode] = useState('91')
+  const checked = useMemo(() => checkRows(file?.rows ?? [], countryCode), [file, countryCode])
+  const validRows = useMemo(() => checked.filter((r) => r.valid), [checked])
+  const wrongRows = checked.filter((r) => !r.valid)
+  const missingCode = checked.filter((r) => !r.ownCode).length
+  const limit = useContactUploadCheck(result ? [] : validRows)
+
+  const downloadWrong = () =>
+    downloadCsv('wrong-numbers.csv', [
+      ['Name', 'Phone', 'Country Code', 'Problem'],
+      ...wrongRows.map((r) => [safeText(r.name), safeText(r.phone), r.countryCode, r.message]),
+    ])
 
   // Only this pipeline's active staff can be given leads from a file.
   const people = (team.data ?? []).filter((m) => m.status === '1' && pipeline.agent_ids.includes(m.user_id))
@@ -153,7 +170,7 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
   const request: UploadInput = {
     pipelineId: pipeline.id,
     fileName,
-    rows: file?.rows ?? [],
+    rows: validRows.map((r) => ({ name: r.name, phone: r.phone, country_code: r.countryCode })),
     leadStatusId: status.statusId || undefined,
     labelIds,
     assignMode,
@@ -162,8 +179,14 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
   const requestBytes = file ? new TextEncoder().encode(uploadBody(request)).length : 0
   const tooBig = requestBytes > MAX_UPLOAD_BYTES
   // About how many of this file's rows fit in one upload, rounded down to a round number.
-  const rowsPerFile = tooBig ? Math.max(100, Math.floor((file!.rows.length * MAX_UPLOAD_BYTES) / requestBytes / 100) * 100) : 0
-  const fileProblem = file?.error ?? (tooBig ? `This file is too large to upload in one go. Split it into files of about ${rowsPerFile} leads each.` : null)
+  const rowsPerFile = tooBig ? Math.max(100, Math.floor((validRows.length * MAX_UPLOAD_BYTES) / requestBytes / 100) * 100) : 0
+  const fileProblem =
+    file?.error ??
+    (tooBig
+      ? `This file is too large to upload in one go. Split it into files of about ${rowsPerFile} leads each.`
+      : file && validRows.length === 0
+        ? 'No number in this file is correct. Check the country, or correct the numbers below.'
+        : null)
   const optionsProblem =
     status.stageId && !status.statusId
       ? 'Choose a lead status for that stage, or choose “No status”.'
@@ -237,7 +260,8 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
   const assignSummary =
     assignMode === 'distribute' ? `Shared between ${staffIds.map(nameOf).join(', ')}` : assignMode === 'single' ? `All to ${nameOf(staffIds[0] ?? '')}` : assignChoices.find((c) => c.value === assignMode)!.label
 
-  const canContinue = step === 0 ? !!file && !fileProblem : !optionsProblem && !fileProblem
+  const countryProblem = missingCode > 0 && !countryCode
+  const canContinue = !limit.blocked && !limit.checking && !countryProblem && (step === 0 ? !!file && !fileProblem : !optionsProblem && !fileProblem)
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -267,9 +291,9 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                   <Upload size={22} />
                 </span>
                 <span className="break-all text-[14px] font-semibold text-[var(--text-h)]">{fileName || 'Choose a CSV file'}</span>
-                <span className="text-[12px] text-[var(--text-muted)]">A header row with Name and Phone.</span>
+                <span className="text-[12px] text-[var(--text-muted)]">A header row with Name and Phone. Country Code is optional.</span>
               </button>
-              <button type="button" onClick={() => downloadCsv('sample-leads.csv', [['Name', 'Phone'], ['John Doe', '9876543210'], ['Jane Smith', '9123456780']])} className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--border)] text-[13px] font-semibold text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
+              <button type="button" onClick={() => downloadCsv('sample-leads.csv', [['Name', 'Country Code', 'Phone'], ['Sample - delete this row', '91', '9876543210']])} className="flex h-10 w-full items-center justify-center gap-2 rounded-full border border-[var(--border)] text-[13px] font-semibold text-[var(--text-h)] hover:bg-[var(--surface-hover)]">
                 <Download size={14} /> Download sample file
               </button>
               <input ref={input} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void pick(e.target.files?.[0])} />
@@ -277,10 +301,20 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
               {file && !file.error && (
                 <>
                   <p className="text-[13px] text-[var(--text-h)]">
-                    <span className="font-semibold">{file.rows.length}</span> lead{file.rows.length === 1 ? '' : 's'} ready
-                    {file.skipped > 0 && <span className="text-[var(--warning)]"> · {file.skipped} row{file.skipped === 1 ? '' : 's'} left out (missing name or bad number)</span>}
+                    <span className="font-semibold">{validRows.length}</span> lead{validRows.length === 1 ? '' : 's'} ready
+                    {file.skipped > 0 && <span className="text-[var(--warning)]"> · {file.skipped} row{file.skipped === 1 ? '' : 's'} left out (missing name or number)</span>}
                   </p>
-                  <Preview rows={file.rows} />
+                  {missingCode > 0 && (
+                    <div className="space-y-1.5">
+                      <p className="text-[12.5px] text-[var(--text-muted)]">
+                        {missingCode} number{missingCode === 1 ? ' has' : 's have'} no country code in the file. Choose the country for {missingCode === 1 ? 'it' : 'them'}.
+                      </p>
+                      <CountryCodeInput value={countryCode} onChange={setCountryCode} className="max-w-[240px]" />
+                    </div>
+                  )}
+                  <WrongNumbers rows={wrongRows} onDownload={downloadWrong} />
+                  <ContactUploadLimitNotice check={limit.check} />
+                  <Preview rows={validRows} />
                 </>
               )}
             </FormSection>
@@ -386,7 +420,8 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
               <dl className="divide-y divide-[var(--border)] text-[13.5px]">
                 {[
                   ['File', fileName],
-                  ['Leads in file', String(file.rows.length)],
+                  ['Leads to upload', String(validRows.length)],
+                  ...(wrongRows.length ? [['Wrong numbers left out', String(wrongRows.length)]] : []),
                   ['Pipeline', pipeline.name],
                   ['Lead status', statuses.find((s) => s.id === status.statusId)?.lead_status ?? 'No status'],
                   ['Labels', labelIds.length ? labelIds.map((id) => labels.find((l) => l.id === id)?.name ?? '…').join(', ') : 'None'],
@@ -399,7 +434,8 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
                 ))}
               </dl>
               {fileProblem && <p className="text-[12.5px] text-[var(--error)]">{fileProblem}</p>}
-              <Preview rows={file.rows} />
+              <ContactUploadLimitNotice check={limit.check} />
+              <Preview rows={validRows} />
             </FormSection>
           )}
         </div>
@@ -417,7 +453,7 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
           </Button>
         ) : (
           <Button onClick={() => upload.mutate()} disabled={!canContinue || upload.isPending}>
-            {upload.isPending ? 'Uploading…' : `Upload ${file?.rows.length ?? 0} leads`}
+            {upload.isPending ? 'Uploading…' : `Upload ${validRows.length} leads`}
           </Button>
         )}
       </SaveBar>
@@ -427,14 +463,14 @@ function NewUpload({ pipeline, agents }: { pipeline: Pipeline; agents: PipelineA
 
 const PREVIEW_ROWS = 10
 
-function Preview({ rows }: { rows: { name: string; phone: string }[] }) {
+function Preview({ rows }: { rows: { name: string; phone: string; countryCode: string }[] }) {
   return (
     <div className="rounded-xl border border-[var(--border)]">
       <ul className="divide-y divide-[var(--border)]">
         {rows.slice(0, PREVIEW_ROWS).map((r, i) => (
           <li key={i} className="flex justify-between gap-3 px-3 py-2 text-[12.5px]">
             <span className="min-w-0 truncate text-[var(--text-h)]">{r.name}</span>
-            <span className="shrink-0 font-mono-num text-[var(--text-muted)]">{r.phone}</span>
+            <span className="shrink-0 font-mono-num text-[var(--text-muted)]">+{r.countryCode} {r.phone}</span>
           </li>
         ))}
       </ul>
