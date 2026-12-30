@@ -269,6 +269,25 @@ export async function setLeadLabels(leadId: string, labelIds: string[]): Promise
 
 // ---- Contact groups (managed in the main CRM; staff only add / remove their own leads) ----
 
+export interface ContactUploadCheck {
+  /** null = the plan sets no contact limit (the other numbers are null too). */
+  limit: number | null
+  used: number | null
+  remaining: number | null
+  new_count: number | null
+  allowed: boolean
+  message: string | null
+}
+
+/** Whether these rows fit the plan's contact limit; with no rows, just the limit and how much of it is used. */
+export async function checkContactUpload(rows: { phone: string; countryCode?: string }[]): Promise<ContactUploadCheck> {
+  return apiRequest<ContactUploadCheck>('/crm/contacts/upload-check', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ rows: rows.map((r) => ({ phone: r.phone, ...(r.countryCode ? { country_code: r.countryCode } : {}) })) }),
+  })
+}
+
 export interface CrmContactGroup {
   id: string
   name: string

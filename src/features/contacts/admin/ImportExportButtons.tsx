@@ -4,12 +4,12 @@ import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/useToast'
 import { fetchAllLeads } from '@/api/crmApi'
 import { downloadCsv, safeText } from '@/lib/csv'
-import { ImportContactsDialog } from './ImportContactsDialog'
+import { useNavigate } from 'react-router-dom'
 
 /** Admin tools on the Contacts page. */
 export function ImportExportButtons() {
   const toast = useToast()
-  const [importing, setImporting] = useState(false)
+  const navigate = useNavigate()
   const [exporting, setExporting] = useState(false)
 
   async function exportAll() {
@@ -39,13 +39,12 @@ export function ImportExportButtons() {
 
   return (
     <div className="flex gap-2">
-      <Button variant="secondary" size="sm" onClick={() => setImporting(true)}>
+      <Button variant="secondary" size="sm" onClick={() => navigate('/contacts/import')}>
         <Upload size={14} /> Import
       </Button>
       <Button variant="secondary" size="sm" onClick={() => void exportAll()} disabled={exporting} title="Downloads all contacts, not only the filtered ones">
         <Download size={14} /> {exporting ? 'Exporting…' : 'Export all'}
       </Button>
-      {importing && <ImportContactsDialog onClose={() => setImporting(false)} />}
     </div>
   )
 }
