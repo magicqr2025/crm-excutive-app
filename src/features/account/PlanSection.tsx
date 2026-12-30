@@ -8,6 +8,7 @@ import { PageLoader } from '@/components/ui/Spinner'
 import { errorText } from '@/features/team/teamUtils'
 import { formatDate } from '@/lib/dateFormat'
 import { useAuthStore } from '@/store/useAuthStore'
+import { ContactUsageLine } from '@/components/ContactLimit'
 import { channelLabel, effectiveStatus, nextRenewal, priceOf, softwareLabel } from './planUi'
 
 const REASON_TEXT = {
@@ -120,6 +121,9 @@ function CurrentPlan() {
           </div>
         </div>
         {plan.description && <p className="mt-3 text-[13px] text-[var(--text)]">{plan.description}</p>}
+        <div className="mt-3 empty:hidden">
+          <ContactUsageLine />
+        </div>
         <dl className="mt-3 grid grid-cols-[90px_minmax(0,1fr)] gap-x-3 gap-y-2 border-t border-[var(--border)] pt-3 text-[13px]">
           <dt className="text-[var(--text-muted)]">Businesses</dt>
           <dd className="text-[var(--text-h)]">
