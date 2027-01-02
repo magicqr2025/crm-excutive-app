@@ -3,16 +3,21 @@ import { parseCsv } from '@/lib/csv'
 
 export interface ImportRow {
   name: string
-  countryCode: string
+  /** The row's own "Country Code"; empty when the file has none. */
+  code: string
+  /** As typed: it is checked against the country before import. */
   phone: string
+  /** "Full Number" from an exported file. */
+  full: string
   email: string
   statusName: string
   labelNames: string[]
+  groupNames: string[]
 }
 
 export const TEMPLATE_ROWS = [
-  ['Name', 'Country Code', 'Mobile Number', 'Email', 'Lead Status', 'Labels'],
-  ['Jane Doe', '91', '9998887777', 'jane@example.com', '', 'VIP|Diwali Lead'],
+  ['Name', 'Country Code', 'Mobile Number', 'Email', 'Lead Status', 'Label', 'Group'],
+  ['Sample - delete this row', '91', '9998887777', 'sample@example.com', '', 'VIP', 'VIP'],
 ]
 
 /** Several labels in one cell: split by | ; or , */
@@ -34,16 +39,20 @@ export function readImportRows(text: string): ImportRow[] {
     email: column('email'),
     status: column('lead status', 'lead_status', 'status'),
     labels: column('labels', 'label', 'tags', 'tag'),
+    groups: column('group', 'groups'),
+    full: column('full number'),
   }
   return body.map((cells) => {
     const cell = (i: number) => (i === -1 ? '' : (cells[i] ?? '').trim())
     return {
       name: cell(at.name),
-      phone: cell(at.phone).replace(/\D/g, ''),
-      countryCode: cell(at.code).replace(/\D/g, ''),
+      phone: cell(at.phone),
+      code: cell(at.code).replace(/\D/g, ''),
+      full: cell(at.full).replace(/\D/g, ''),
       email: cell(at.email),
       statusName: cell(at.status),
       labelNames: splitNames(cell(at.labels)),
+      groupNames: splitNames(cell(at.groups)),
     }
   })
 }

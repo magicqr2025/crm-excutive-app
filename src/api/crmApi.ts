@@ -197,9 +197,10 @@ export interface LeadListFilters {
   /** ISO instants bounding when the lead was added. */
   createdFrom?: string
   createdTo?: string
+  whatsapp?: 'subscribed' | 'unsubscribed'
 }
 
-export async function fetchLeadsPage(opts: {
+interface LeadPageOptions {
   staffId: string
   page: number
   search?: string
@@ -208,7 +209,9 @@ export async function fetchLeadsPage(opts: {
   filters?: LeadListFilters
   /** Admins only: every staff member's leads (no assign_to_staff_id), not just the caller's. */
   allStaff?: boolean
-}): Promise<PageResult<CrmLead>> {
+}
+
+function leadPageParams(opts: LeadPageOptions) {
   const f = opts.filters ?? {}
   const businessId = getActiveBusinessId()
   const params = new URLSearchParams({
@@ -229,9 +232,27 @@ export async function fetchLeadsPage(opts: {
     ...(f.flagId ? { flag_id: f.flagId } : {}),
     ...(f.createdFrom ? { created_from: f.createdFrom } : {}),
     ...(f.createdTo ? { created_to: f.createdTo } : {}),
+    ...(f.whatsapp ? { contact_filters: JSON.stringify({ whatsapp: f.whatsapp }) } : {}),
   })
-  const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
+  return params
+}
+
+export async function fetchLeadsPage(opts: LeadPageOptions): Promise<PageResult<CrmLead>> {
+  const result = await apiRequestWithMeta<CrmLead[]>(`/crm/cust-res/get-list?${leadPageParams(opts)}`, { headers: authHeaders() })
   return toPageResult(result.data, result.meta)
+}
+
+/** How many of the matching leads are in each stage, and in total. */
+export async function fetchLeadStageCounts(opts: Omit<LeadPageOptions, 'page' | 'perPage'>): Promise<{ total: number; stages: Record<string, number> }> {
+  const params = leadPageParams({ ...opts, page: 1, perPage: 1 })
+  params.set('stage_counts', '1')
+  return apiRequest(`/crm/cust-res/get-list?${params}`, { headers: authHeaders() })
+}
+
+/** The open follow-ups of up to 500 contacts. */
+export async function fetchOpenFollowupsFor(contactIds: string[]): Promise<CrmFollowup[]> {
+  const query = new URLSearchParams({ business_id: getActiveBusinessId(), status: 'active', contact_ids: contactIds.slice(0, 500).join(',') })
+  return apiRequest<CrmFollowup[]>(`/crm/followup/list?${query}`, { headers: authHeaders() })
 }
 
 /** Leads carrying a call flag. The server limits staff to their own leads. */
@@ -268,6 +289,25 @@ export async function setLeadLabels(leadId: string, labelIds: string[]): Promise
 }
 
 // ---- Contact groups (managed in the main CRM; staff only add / remove their own leads) ----
+
+export interface ContactUploadCheck {
+  /** null = the plan sets no contact limit (the other numbers are null too). */
+  limit: number | null
+  used: number | null
+  remaining: number | null
+  new_count: number | null
+  allowed: boolean
+  message: string | null
+}
+
+/** Whether these rows fit the plan's contact limit; with no rows, just the limit and how much of it is used. */
+export async function checkContactUpload(rows: { phone: string; countryCode?: string }[]): Promise<ContactUploadCheck> {
+  return apiRequest<ContactUploadCheck>('/crm/contacts/upload-check', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ rows: rows.map((r) => ({ phone: r.phone, ...(r.countryCode ? { country_code: r.countryCode } : {}) })) }),
+  })
+}
 
 export interface CrmContactGroup {
   id: string
@@ -2309,12 +2349,6 @@ export async function updateTaskSubtask(id: string, subtaskId: string, patch: { 
 
 export async function deleteTaskSubtask(id: string, subtaskId: string): Promise<CrmTask> {
   return apiRequest<CrmTask>(`/crm/tasks/${encodeURIComponent(id)}/subtasks/${encodeURIComponent(subtaskId)}`, { method: 'DELETE', headers: authHeaders() })
-}
-
-// ---- Lead Board: every lead the caller can see, at once (the board needs the whole set to fill its columns) ----
-
-export async function fetchAllLeads(): Promise<CrmLead[]> {
-  return apiRequest<CrmLead[]>(`/crm/cust-res/get-list?business_id=${encodeURIComponent(getActiveBusinessId())}`, { headers: authHeaders() })
 }
 
 // ---- Raise priority ----

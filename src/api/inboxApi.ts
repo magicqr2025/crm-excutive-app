@@ -1,4 +1,4 @@
-import { apiRequest, apiRequestBlob, apiRequestForm } from '@/lib/apiClient'
+import { apiRequest, apiRequestBlob, apiRequestForm, apiRequestWithMeta } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -131,15 +131,57 @@ export async function fetchConnectionStatus(): Promise<ConnectionStatus> {
   return apiRequest<ConnectionStatus>(`/inbox/connection?${params}`, { headers: authHeaders() })
 }
 
-export async function fetchConversations(search?: string): Promise<Conversation[]> {
-  const params = new URLSearchParams({ business_id: getActiveBusinessId() })
-  if (search) params.set('search', search)
-  return apiRequest<Conversation[]>(`/inbox/conversations?${params}`, { headers: authHeaders() })
+/** One page of chats, newest first, plus how many match in all. */
+export async function fetchConversationsPage(query: Record<string, string>): Promise<{ items: Conversation[]; total: number }> {
+  const params = new URLSearchParams({ ...query, business_id: getActiveBusinessId() })
+  const result = await apiRequestWithMeta<Conversation[]>(`/inbox/conversations?${params}`, { headers: authHeaders() })
+  return { items: result.data, total: result.meta?.total ?? result.data.length }
 }
 
-export async function fetchMessages(conversationId: string): Promise<ConversationMessage[]> {
+/** The chats with the latest messages: enough to notice a new one without downloading them all. */
+export async function fetchRecentConversations(): Promise<Conversation[]> {
+  return (await fetchConversationsPage({ page: '1', per_page: '20', has_message: '1' })).items
+}
+
+/** How many chats have unread messages. */
+export async function fetchUnreadChatCount(): Promise<number> {
+  return (await fetchConversationsPage({ page: '1', per_page: '1', unread: '1' })).total
+}
+
+/** One chat, for the open window: it may not be among the pages the list has loaded. */
+export async function fetchConversation(conversationId: string): Promise<Conversation> {
   const params = new URLSearchParams({ business_id: getActiveBusinessId() })
-  return apiRequest<ConversationMessage[]>(`/inbox/conversations/${conversationId}/messages?${params}`, { headers: authHeaders() })
+  return apiRequest<Conversation>(`/inbox/conversations/${conversationId}?${params}`, { headers: authHeaders() })
+}
+
+/** A pipeline lead who has never chatted. */
+export interface ChatlessLead {
+  id: string
+  contact_id: string
+  contact_name: string | null
+  contact_phone: string | null
+  lead_status: string | null
+}
+
+export async function fetchChatlessLeads(campaign: string, search: string, perPage: number): Promise<{ items: ChatlessLead[]; total: number }> {
+  const params = new URLSearchParams({ business_id: getActiveBusinessId(), campaign, per_page: String(perPage) })
+  if (search) params.set('search', search)
+  const result = await apiRequestWithMeta<ChatlessLead[]>(`/inbox/chatless-leads?${params}`, { headers: authHeaders() })
+  return { items: result.data, total: result.meta?.total ?? result.data.length }
+}
+
+export const MESSAGES_PER_PAGE = 30
+export interface MessagePage {
+  messages: ConversationMessage[]
+  hasMore: boolean
+}
+
+/** The newest messages of a chat, or the ones before message `before`. */
+export async function fetchMessages(conversationId: string, before?: string): Promise<MessagePage> {
+  const params = new URLSearchParams({ business_id: getActiveBusinessId(), limit: String(MESSAGES_PER_PAGE) })
+  if (before) params.set('before', before)
+  const result = await apiRequestWithMeta<ConversationMessage[]>(`/inbox/conversations/${conversationId}/messages?${params}`, { headers: authHeaders() })
+  return { messages: result.data, hasMore: Boolean((result.meta as { has_more?: boolean } | undefined)?.has_more) }
 }
 
 export async function sendMessage(conversationId: string, text: string): Promise<ConversationMessage> {

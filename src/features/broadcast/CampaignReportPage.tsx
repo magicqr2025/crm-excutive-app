@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, CheckCheck, Eye, Pencil, RotateCcw, Search, Send, Trash2, XCircle } from 'lucide-react'
-import { fetchCampaign, type Campaign, type RecipientStatus } from '@/api/broadcastsApi'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { AlertTriangle, CheckCheck, Eye, Pencil, RotateCcw, Send, Trash2, XCircle } from 'lucide-react'
+import { RECIPIENTS_PER_PAGE, fetchCampaign, type Campaign, type RecipientStatus } from '@/api/broadcastsApi'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
-import { Input } from '@/components/ui/Input'
+import { SearchBox } from '@/components/ui/SearchBox'
 import { PageLoader } from '@/components/ui/Spinner'
 import { TeamHeader } from '@/features/team/teamParts'
 import { errorText } from '@/features/team/teamUtils'
@@ -14,15 +14,18 @@ import { cn } from '@/lib/utils'
 import { audienceText, CAMPAIGN_STATUS, canRetry, messageText, percent, RECIPIENT_STATUS } from './broadcastUi'
 import { DeleteCampaignDialog, RetryDialog } from './CampaignActions'
 
-const SHOWN_AT_ONCE = 50
 const FILTERS: (RecipientStatus | '')[] = ['', 'queued', 'sent', 'delivered', 'read', 'failed']
 
 /** One campaign: how it went, who got it, and why a message failed. */
 export function CampaignReportPage() {
   const { campaignId = '' } = useParams()
+  const [status, setStatus] = useState<RecipientStatus | ''>('')
+  const [search, setSearch] = useState('')
+  const [page, setPage] = useState(1)
   const query = useQuery({
-    queryKey: ['broadcast', campaignId],
-    queryFn: () => fetchCampaign(campaignId),
+    queryKey: ['broadcast', campaignId, page, status, search],
+    queryFn: () => fetchCampaign(campaignId, { page, status, search }),
+    placeholderData: keepPreviousData,
     // Delivered and read ticks keep arriving after sending finishes.
     refetchInterval: (q) => (q.state.data?.status === 'sending' ? 5000 : 20_000),
   })
@@ -33,7 +36,22 @@ export function CampaignReportPage() {
       <TeamHeader title="Campaign report" backTo="/admin/broadcasts" />
       <div className="mx-auto w-full max-w-4xl space-y-3 px-4 pb-10 pt-3 md:px-6">
         {campaign ? (
-          <Report campaign={campaign} />
+          <Report
+            campaign={campaign}
+            status={status}
+            search={search}
+            page={page}
+            loading={query.isPlaceholderData}
+            onStatus={(next) => {
+              setStatus(next)
+              setPage(1)
+            }}
+            onSearch={(next) => {
+              setSearch(next)
+              setPage(1)
+            }}
+            onPage={setPage}
+          />
         ) : query.isError ? (
           <div className="space-y-3 py-10 text-center">
             <p role="alert" className="text-[13px] text-[var(--error)]">
@@ -51,17 +69,24 @@ export function CampaignReportPage() {
   )
 }
 
-function Report({ campaign }: { campaign: Campaign }) {
+interface ReportProps {
+  campaign: Campaign
+  status: RecipientStatus | ''
+  search: string
+  page: number
+  loading: boolean
+  onStatus: (next: RecipientStatus | '') => void
+  onSearch: (next: string) => void
+  onPage: (next: number) => void
+}
+
+function Report({ campaign, status, search, page, loading, onStatus, onSearch, onPage }: ReportProps) {
   const navigate = useNavigate()
   const [retrying, setRetrying] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const [status, setStatus] = useState<RecipientStatus | ''>('')
-  const [search, setSearch] = useState('')
-  const [limit, setLimit] = useState(SHOWN_AT_ONCE)
-
-  const term = search.trim().toLowerCase()
-  const matching = campaign.recipients.filter((r) => !term || r.chatId.includes(term) || r.firstName.toLowerCase().includes(term))
-  const visible = matching.filter((r) => !status || r.status === status)
+  const counts = campaign.statusCounts
+  const matching = Object.values(counts).reduce((sum, n) => sum + n, 0)
+  const pages = Math.max(1, Math.ceil(campaign.recipientsTotal / RECIPIENTS_PER_PAGE))
 
   const stats = [
     { label: 'Processed', count: campaign.processed, of: campaign.targeted, icon: Send, color: 'var(--accent)' },
@@ -153,22 +178,12 @@ function Report({ campaign }: { campaign: Campaign }) {
       </section>
 
       <h3 className="pt-1 text-[15px] font-semibold text-[var(--text-h)]">Recipients</h3>
-      {campaign.recipients.length === 0 ? (
+      {campaign.processed + campaign.pending === 0 ? (
         <p className={cn(card, 'px-4 py-6 text-center text-[13px] text-[var(--text-muted)]')}>{campaign.status === 'scheduled' ? 'Recipients are listed once it starts sending.' : 'Nobody was sent to.'}</p>
       ) : (
         <>
-          <div className="relative">
-            <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" aria-hidden />
-            <Input
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value)
-                setLimit(SHOWN_AT_ONCE)
-              }}
-              placeholder="Search by name or number…"
-              aria-label="Search recipients"
-              className="h-11 rounded-full pl-11"
-            />
+          <div className="[&_form]:max-w-none [&_input]:h-11 [&_input]:rounded-full">
+            <SearchBox value={search} onSubmit={(v) => onSearch(v.trim())} placeholder="Search by name or number…" />
           </div>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6" role="group" aria-label="Filter recipients">
             {FILTERS.map((value) => (
@@ -176,22 +191,19 @@ function Report({ campaign }: { campaign: Campaign }) {
                 key={value || 'all'}
                 type="button"
                 aria-pressed={status === value}
-                onClick={() => {
-                  setStatus(value)
-                  setLimit(SHOWN_AT_ONCE)
-                }}
+                onClick={() => onStatus(value)}
                 className={cn('flex min-h-14 flex-col items-center justify-center rounded-2xl px-1', status === value ? 'bg-[var(--accent)] text-white shadow-sm' : 'bg-[var(--surface)] text-[var(--text-h)] ring-1 ring-[var(--border)]')}
               >
-                <span className="font-mono-num text-[17px] font-semibold leading-tight">{(value ? matching.filter((r) => r.status === value).length : matching.length).toLocaleString()}</span>
+                <span className="font-mono-num text-[17px] font-semibold leading-tight">{(value ? counts[value] : matching).toLocaleString()}</span>
                 <span className="text-[12px] font-medium leading-tight">{value ? RECIPIENT_STATUS[value].label : 'All'}</span>
               </button>
             ))}
           </div>
-          {visible.length === 0 ? (
+          {campaign.recipients.length === 0 ? (
             <p className="py-4 text-center text-[13px] text-[var(--text-muted)]">Nobody matches.</p>
           ) : (
             <ul className={cn(card, 'divide-y divide-[var(--border)] overflow-hidden')}>
-              {visible.slice(0, limit).map((r) => (
+              {campaign.recipients.map((r) => (
                 <li key={r.id} className="flex gap-3 px-3.5 py-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-bg)] text-[15px] font-semibold uppercase text-[var(--accent-strong)]" aria-hidden>
                     {r.firstName.trim().charAt(0) || '#'}
@@ -212,10 +224,18 @@ function Report({ campaign }: { campaign: Campaign }) {
               ))}
             </ul>
           )}
-          {visible.length > limit && (
-            <Button variant="secondary" className="h-11 w-full justify-center rounded-full" onClick={() => setLimit((n) => n + SHOWN_AT_ONCE)}>
-              Show more ({(visible.length - limit).toLocaleString()} left)
-            </Button>
+          {pages > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <Button variant="secondary" className="h-11 rounded-full px-5" disabled={page <= 1 || loading} onClick={() => onPage(page - 1)}>
+                Previous
+              </Button>
+              <span className="text-[12.5px] text-[var(--text-muted)]" role="status">
+                {loading ? 'Loading…' : `Page ${page} of ${pages}`}
+              </span>
+              <Button variant="secondary" className="h-11 rounded-full px-5" disabled={page >= pages || loading} onClick={() => onPage(page + 1)}>
+                Next
+              </Button>
+            </div>
           )}
         </>
       )}

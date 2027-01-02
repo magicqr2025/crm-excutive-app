@@ -1,26 +1,36 @@
 // The Campaign Performance numbers. Same rules as orm-whatsapp (pipelineData.ts, usePipelineRows.ts and
 // pipelineInsights.ts): keep them in step, so both apps show the same figures.
 
-export interface ReportLead {
+/** What the server sends instead of the leads (crm/cust-res/get-list?stats=1). */
+export interface LeadFacts {
+  /** The day added, YYYY-MM-DD in local time. */
+  day: string
+  lead_status_id: string | null
+  campaign_ids: string[]
+}
+
+export interface LeadGroup extends LeadFacts {
+  count: number
+}
+
+/** A lead whose contact has payments, follow-ups due or a meeting coming up. One contact can have several. */
+export interface ScopeContact extends LeadFacts {
   contact_id: string
-  lead_status: string | null
-  created_at: string
-  lead_campaigns: { id: string }[]
+  followups_due: number
+  followups_overdue: number
+  overdue_since: string | null
+  payments: { day: string; amount: number }[]
+}
+
+export interface PipelineStats {
+  groups: LeadGroup[]
+  contacts: ScopeContact[]
 }
 
 export interface ReportStatus {
   id: string
   lead_status: string
   stage_id: string
-}
-
-export interface ReportPayment {
-  contact_id: string
-  amount: number
-  kind: 'payment' | 'refund'
-  status: number
-  payment_date: string | null
-  created_at: string
 }
 
 export interface ReportFilters {
@@ -58,65 +68,57 @@ export function revenuePeriod(from: string, to: string, now = new Date()): { fro
   return { from: from || localDay(new Date(y, m - 1, d - (DEFAULT_REVENUE_DAYS - 1))), to: end }
 }
 
-// A plain date is already a local day; reading it as a timestamp would shift it by the time zone.
-export const paymentDay = (p: ReportPayment) => {
-  const raw = p.payment_date ?? p.created_at
-  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : localDay(raw)
-}
-
-/** Refunds subtract; voided payments count as nothing. */
-export const netAmount = (p: ReportPayment) => (p.status !== 1 ? 0 : (p.kind === 'refund' ? -1 : 1) * Number(p.amount))
-
 const empty = (): PipelineNumbers => ({ total: 0, notStarted: 0, inProgress: 0, closed: 0, converted: 0, revenue: 0 })
 
 export function pipelineNumbers(
   pipelineIds: string[],
-  leads: ReportLead[],
+  stats: PipelineStats,
   statuses: ReportStatus[],
   stages: { id: string; lead_stage: string }[],
-  payments: ReportPayment[],
   filters: ReportFilters,
   now = new Date(),
 ): Map<string, PipelineNumbers> {
   const stageName = new Map(stages.map((s) => [s.id, s.lead_stage.trim().toLowerCase()]))
-  // Leads carry their status by name.
-  const statusByName = new Map(statuses.map((s) => [s.lead_status, s]))
+  const statusById = new Map(statuses.map((s) => [s.id, s]))
   const rows = new Map(pipelineIds.map((id) => [id, empty()]))
-  const pipelinesByContact = new Map<string, Set<string>>()
+  const statusOf = (facts: LeadFacts) => (facts.lead_status_id ? statusById.get(facts.lead_status_id) : undefined)
+  const matches = (facts: LeadFacts) => {
+    const status = statusOf(facts)
+    if (filters.stageId && status?.stage_id !== filters.stageId) return false
+    return !filters.statusId || status?.id === filters.statusId
+  }
 
-  for (const lead of leads) {
-    const status = lead.lead_status ? statusByName.get(lead.lead_status) : undefined
-    if (filters.stageId && status?.stage_id !== filters.stageId) continue
-    if (filters.statusId && status?.id !== filters.statusId) continue
-
-    // Revenue looks at every matching lead, whenever it was added.
-    const known = pipelinesByContact.get(lead.contact_id) ?? new Set<string>()
-    for (const c of lead.lead_campaigns) known.add(c.id)
-    pipelinesByContact.set(lead.contact_id, known)
-
-    const day = localDay(lead.created_at)
-    if ((filters.from && day < filters.from) || (filters.to && day > filters.to)) continue
+  for (const group of stats.groups) {
+    if (!matches(group) || (filters.from && group.day < filters.from) || (filters.to && group.day > filters.to)) continue
+    const status = statusOf(group)
     const stage = status ? (stageName.get(status.stage_id) ?? '') : null
-    for (const c of lead.lead_campaigns) {
-      const row = rows.get(c.id)
+    for (const id of group.campaign_ids) {
+      const row = rows.get(id)
       if (!row) continue
-      row.total += 1
+      row.total += group.count
       // A lead with no status is in no stage, so it is only part of the total.
       if (stage === null) continue
-      if (stage === 'new') row.notStarted += 1
-      else if (stage === 'converted' || stage === 'rejected') row.closed += 1
-      else row.inProgress += 1
-      if (stage === 'converted') row.converted += 1
+      if (stage === 'new') row.notStarted += group.count
+      else if (stage === 'converted' || stage === 'rejected') row.closed += group.count
+      else row.inProgress += group.count
+      if (stage === 'converted') row.converted += group.count
     }
   }
 
+  // Revenue looks at every matching lead, whenever it was added, and counts each contact's payments once.
+  const pipelinesByContact = new Map<string, { ids: Set<string>; payments: ScopeContact['payments'] }>()
+  for (const contact of stats.contacts) {
+    if (!matches(contact)) continue
+    const known = pipelinesByContact.get(contact.contact_id) ?? { ids: new Set<string>(), payments: contact.payments }
+    for (const id of contact.campaign_ids) known.ids.add(id)
+    pipelinesByContact.set(contact.contact_id, known)
+  }
   const period = revenuePeriod(filters.from, filters.to, now)
-  for (const payment of payments) {
-    const day = paymentDay(payment)
-    if (!day || day < period.from || day > period.to) continue
-    for (const id of pipelinesByContact.get(payment.contact_id) ?? []) {
+  for (const { ids, payments } of pipelinesByContact.values()) {
+    const value = payments.filter((p) => p.day >= period.from && p.day <= period.to).reduce((sum, p) => sum + p.amount, 0)
+    for (const id of ids) {
       const row = rows.get(id)
-      if (row) row.revenue += netAmount(payment)
+      if (row) row.revenue += value
     }
   }
   return rows

@@ -18,6 +18,7 @@ import { useLeadFilterChips } from './useLeadFilterChips'
 import { CONTACT_TABS, contactsQuery, type ContactsTab } from './contactFilters'
 import { useToast } from '@/components/ui/useToast'
 import { LeadCard } from './LeadCard'
+import { ContactUsageLine } from '@/components/ContactLimit'
 import { FlagViews } from '@/features/flagRequests/FlagViews'
 import { useFlagRequestsList } from '@/features/flagRequests/useFlagRequests'
 import { BulkActionBar } from './admin/BulkActions'
@@ -245,7 +246,8 @@ export function ContactsPage() {
             </Button>
           )}
         </div>
-        {isAdmin && <ImportExportButtons />}
+        <ContactUsageLine />
+        <ImportExportButtons current={showFlags ? null : { staffId, allStaff, unassigned, filters, search }} />
 
         {isLoading ? (
           <PageLoader />

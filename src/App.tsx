@@ -76,6 +76,7 @@ const PipelineCallLogsPage = lazy(() => import('@/features/campaigns/reports/Pip
 const CampaignPerformancePage = lazy(() => import('@/features/campaigns/reports/CampaignPerformancePage').then((m) => ({ default: m.CampaignPerformancePage })))
 const SalesDashboardPage = lazy(() => import('@/features/campaigns/reports/SalesDashboardPage').then((m) => ({ default: m.SalesDashboardPage })))
 const HomePage = lazy(() => import('@/features/home/HomePage').then((m) => ({ default: m.HomePage })))
+const ImportContactsPage = lazy(() => import('@/features/contacts/admin/ImportContactsPage').then((m) => ({ default: m.ImportContactsPage })))
 const AddContactPage = lazy(() => import('@/features/contacts/AddContactPage').then((m) => ({ default: m.AddContactPage })))
 const MenuPage = lazy(() => import('@/features/home/MenuPage').then((m) => ({ default: m.MenuPage })))
 const CampaignsPage = lazy(() => import('@/features/campaigns/CampaignsPage').then((m) => ({ default: m.CampaignsPage })))
@@ -134,6 +135,7 @@ export default function App() {
             {/* Admin pages go inside this guard. */}
             <Route element={<RequireAdmin />}>
               <Route path="/admin" element={<AdminPage />} />
+              <Route path="/contacts/import" element={<ImportContactsPage />} />
               <Route path="/campaigns/new" element={<PipelineFormPage />} />
               <Route path="/campaigns/dashboard" element={<SalesDashboardPage />} />
               <Route path="/campaigns/performance" element={<CampaignPerformancePage />} />

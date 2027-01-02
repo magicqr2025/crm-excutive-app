@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Funnel, Grip, Home } from 'lucide-react'
 import { WhatsAppIcon } from '@/components/ui/WhatsAppIcon'
-import { useConversations } from '@/features/inbox/useInbox'
+import { useUnreadChatCount } from '@/features/inbox/useInbox'
 import { useCanAccess } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
 
@@ -26,8 +26,7 @@ function BarLink({ to, label, children }: { to: string; label: string; children:
 
 /** The inbox button, with the number of chats not read yet. */
 function InboxLink() {
-  const { data: conversations } = useConversations()
-  const unread = conversations?.filter((c) => (c.unreadCount ?? 0) > 0).length ?? 0
+  const unread = useUnreadChatCount() ?? 0
   return (
     <BarLink to="/inbox" label={unread ? `Inbox, ${unread} unread` : 'Inbox'}>
       <WhatsAppIcon size={25} />
@@ -40,16 +39,16 @@ function InboxLink() {
   )
 }
 
-/** Phone only: Home, Pipelines, the WhatsApp inbox and the menu page. */
+/** Home, Pipelines, the WhatsApp inbox and the menu page, on every screen size. */
 export function BottomBar() {
   const canPipelines = useCanAccess('lead_campaigns')
   const canInbox = useCanAccess('inbox')
   return (
     <nav
       aria-label="Main"
-      className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_20px_-12px_rgba(15,11,31,0.25)] md:hidden"
+      className="shrink-0 border-t border-[var(--border)] bg-[var(--surface)] pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_20px_-12px_rgba(15,11,31,0.25)]"
     >
-      <div className="flex h-[68px] items-stretch px-1.5">
+      <div className="mx-auto flex h-[68px] max-w-lg items-stretch px-1.5">
         <BarLink to="/home" label="Home">
           <Home size={25} strokeWidth={2.2} aria-hidden />
         </BarLink>

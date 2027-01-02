@@ -1,20 +1,20 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertCircle, Ban, Bot, Check, CheckCheck, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
+import { AlertCircle, Ban, Bot, Check, CheckCheck, Inbox as InboxIcon, MessageCirclePlus, MessagesSquare, RefreshCw, Search, SlidersHorizontal, Trash2, X } from 'lucide-react'
 import { Avatar } from '@/components/ui/Avatar'
 import { InfiniteScrollFooter } from '@/components/ui/InfiniteScrollFooter'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { useToast } from '@/components/ui/useToast'
 import { cn } from '@/lib/utils'
-import { useAllLeads, useCampaignLeadsPage, useMyLeadCampaigns, useStaffList } from '@/api/queries'
-import type { CrmLead } from '@/api/crmApi'
-import type { Conversation } from '@/api/inboxApi'
+import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query'
+import { useMyLeadCampaigns, useStaffList } from '@/api/queries'
+import { fetchChatlessLeads, fetchConversationsPage, type ChatlessLead, type Conversation } from '@/api/inboxApi'
 import { aiBadge } from './aiChat'
 import { formatListTime } from './inboxFormat'
 import { InboxFilterDialog } from './InboxFilterDialog'
-import { countInboxFilters, EMPTY_INBOX_FILTERS, matchesInboxFilters, readInboxFilters, writeInboxFilters, type InboxFilters } from './inboxFilters'
-import { useConversations, useStartConversation } from './useInbox'
+import { countInboxFilters, EMPTY_INBOX_FILTERS, inboxQueryParams, readInboxFilters, writeInboxFilters, type InboxFilters } from './inboxFilters'
+import { useRecentChats, useStartConversation } from './useInbox'
 
 type Filter = 'all' | 'unread' | 'open'
 const FILTERS: { value: Filter; label: string }[] = [
@@ -25,12 +25,14 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 /** The tab and search text stay while the app is open, so coming back from a chat shows the same list. */
 const VIEW_KEY = 'exec_inbox_view'
-function readView(): { search: string; filter: Filter } {
+const PAGE = 10
+const MAX_CHATS = 1000
+function readView(): { search: string; filter: Filter; limit: number } {
   try {
-    const saved = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? '{}') as { search?: string; filter?: Filter }
-    return { search: saved.search ?? '', filter: FILTERS.some((f) => f.value === saved.filter) ? saved.filter! : 'all' }
+    const saved = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? '{}') as { search?: string; filter?: Filter; limit?: number }
+    return { search: saved.search ?? '', filter: FILTERS.some((f) => f.value === saved.filter) ? saved.filter! : 'all', limit: Math.min(MAX_CHATS, Math.max(PAGE, Number(saved.limit) || PAGE)) }
   } catch {
-    return { search: '', filter: 'all' }
+    return { search: '', filter: 'all', limit: PAGE }
   }
 }
 
@@ -45,10 +47,7 @@ const EMPTY_PREVIEW: Record<string, string> = {
 }
 
 // The customer wrote last and nobody has answered yet.
-// WhatsApp's 24-hour reply window is still open.
-const windowOpen = (c: Conversation, now: number) => (c.sessionExpiresAt ? new Date(c.sessionExpiresAt).getTime() > now : false)
 const isAwaiting = (c: Conversation) => c.lastMessage?.direction === 'in'
-const byLatest = (a: Conversation, b: Conversation) => new Date(b.lastMessageAt).getTime() - new Date(a.lastMessageAt).getTime()
 
 function DeliveryTick({ status }: { status: NonNullable<Conversation['lastMessage']>['status'] }) {
   if (status === 'failed') return <AlertCircle size={13} className="shrink-0 text-[var(--error)]" />
@@ -151,7 +150,7 @@ function ConversationRow({ conversation: c, agentName, onOpen }: { conversation:
 }
 
 /** A pipeline lead nobody has chatted with yet: tap to start the conversation. */
-function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean; onOpen: () => void }) {
+function LeadRow({ lead, disabled, onOpen }: { lead: ChatlessLead; disabled: boolean; onOpen: () => void }) {
   return (
     <button type="button" onClick={onOpen} disabled={disabled} className={cn(ROW, 'disabled:opacity-60')}>
       <span className="shrink-0 self-center">
@@ -164,9 +163,9 @@ function LeadRow({ lead, disabled, onOpen }: { lead: CrmLead; disabled: boolean;
         {lead.lead_status && (
           <span
             className="mt-1.5 inline-flex max-w-full items-center gap-1.5 rounded-full px-2 py-0.5 text-[11.5px] font-semibold text-[var(--text-h)]"
-            style={{ background: `color-mix(in srgb, ${lead.lead_status_color || 'var(--accent)'} 16%, transparent)` }}
+            style={{ background: `color-mix(in srgb, var(--accent) 16%, transparent)` }}
           >
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: lead.lead_status_color || 'var(--accent)' }} />
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: 'var(--accent)' }} />
             <span className="truncate">{lead.lead_status}</span>
           </span>
         )}
@@ -196,25 +195,83 @@ function ListNote({ icon: Icon, title, hint, tone = 'muted', action }: { icon: t
 export function InboxPage() {
   const navigate = useNavigate()
   const { show } = useToast()
-  const [search, setSearch] = useState(() => readView().search)
-  const [filter, setFilter] = useState<Filter>(() => readView().filter)
+  const [search, setSearchState] = useState(() => readView().search)
+  const [filter, setFilterState] = useState<Filter>(() => readView().filter)
+  // How many chats are on screen; grows as the list is scrolled.
+  const [limit, setLimit] = useState(() => readView().limit)
+  const [chatlessLimit, setChatlessLimit] = useState(PAGE)
   useEffect(() => {
     try {
-      sessionStorage.setItem(VIEW_KEY, JSON.stringify({ search, filter }))
+      sessionStorage.setItem(VIEW_KEY, JSON.stringify({ search, filter, limit }))
     } catch {
       // Storage unavailable: the view just isn't remembered.
     }
-  }, [search, filter])
+  }, [search, filter, limit])
   const [filters, setFiltersState] = useState<InboxFilters>(readInboxFilters)
   const [filterOpen, setFilterOpen] = useState(false)
-  // The 24h-window filter compares against this; refreshed each minute.
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(t)
-  }, [])
 
-  const { data: allConversations = [], isLoading, isError } = useConversations(search || undefined)
+  const startOver = () => {
+    setLimit(PAGE)
+    setChatlessLimit(PAGE)
+  }
+  function setSearch(next: string) {
+    setSearchState(next)
+    startOver()
+  }
+  function setFilter(next: Filter) {
+    setFilterState(next)
+    startOver()
+  }
+  function setFilters(next: InboxFilters) {
+    setFiltersState(next)
+    writeInboxFilters(next)
+    startOver()
+  }
+
+  const activeFilterCount = countInboxFilters(filters)
+  // While searching or filtering the list stays still: a bar offers to refresh when a message arrives.
+  const narrowed = Boolean(search) || activeFilterCount > 0
+
+  const { data: pipelines = [], isLoading: loadingPipelines } = useMyLeadCampaigns()
+  // A remembered pipeline that is gone (or not this user's) is ignored.
+  const pipeline = pipelines.find((p) => p.id === filters.pipelineId) ?? null
+  // A remembered pipeline is waited for, so the unfiltered list never shows in its place.
+  const ready = !(filters.pipelineId && loadingPipelines)
+  const base = inboxQueryParams(filters, search, pipeline?.name ?? null)
+  const tabQuery = (tab: Filter): Record<string, string> => (tab === 'unread' ? { ...base, unread: '1' } : tab === 'open' ? { ...base, window: 'open' } : base)
+  // "Open" together with a "window closed" filter can match nothing.
+  const possible = (tab: Filter) => !(tab === 'open' && filters.window === 'closed')
+
+  const list = useQuery({
+    queryKey: ['conversations', 'list', tabQuery(filter), limit],
+    queryFn: () => fetchConversationsPage({ ...tabQuery(filter), page: '1', per_page: String(limit) }),
+    enabled: ready && possible(filter),
+    placeholderData: keepPreviousData,
+    refetchInterval: narrowed ? false : 8000,
+    refetchOnWindowFocus: !narrowed,
+  })
+  const tabCounts = useQueries({
+    queries: FILTERS.map((f) => ({
+      queryKey: ['conversations', 'count', tabQuery(f.value)],
+      queryFn: () => fetchConversationsPage({ ...tabQuery(f.value), page: '1', per_page: '1' }),
+      enabled: ready && f.value !== filter && possible(f.value),
+      refetchInterval: narrowed ? (false as const) : 30_000,
+    })),
+  })
+  const conversations = possible(filter) ? (list.data?.items ?? []) : []
+  const total = possible(filter) ? (list.data?.total ?? 0) : 0
+  // Keeping the old rows while new ones load: either more of the same list, or a different search.
+  const loadingMore = list.isPlaceholderData && limit > PAGE
+  const searching = list.isPlaceholderData && limit === PAGE
+  const counts = Object.fromEntries(FILTERS.map((f, i) => [f.value, !possible(f.value) ? 0 : f.value === filter ? total : (tabCounts[i].data?.total ?? '…')])) as Record<Filter, number | string>
+
+  const { data: recent = [] } = useRecentChats(true)
+  const newestAt = Math.max(0, ...recent.map((c) => (c.lastCustomerMessageAt ? Date.parse(c.lastCustomerMessageAt) : 0)))
+  // The newest customer message there was when the list on screen was read.
+  const [seen, setSeen] = useState({ at: 0, list: 0 })
+  if (newestAt && seen.list !== list.dataUpdatedAt) setSeen({ at: newestAt, list: list.dataUpdatedAt })
+  const hasNew = narrowed && seen.at > 0 && newestAt > seen.at
+
   // Anyone with the admin role sees every chat, so each row says whose it is.
   const { data: staff = [] } = useStaffList()
   const staffName = useMemo(
@@ -222,22 +279,19 @@ export function InboxPage() {
     [staff],
   )
 
-  // A shell made by starting a chat that was never sent to stays out of the lists.
-  const conversations = useMemo(() => allConversations.filter((c) => c.lastMessage !== null), [allConversations])
+  // Leads of the chosen pipeline nobody has chatted with yet. Any other filter is about chats, so it hides them.
+  const showChatless = Boolean(pipeline) && filter === 'all' && countInboxFilters({ ...filters, pipelineId: null }) === 0
+  const chatless = useQuery({
+    queryKey: ['conversations', 'chatless', pipeline?.name, search, chatlessLimit],
+    queryFn: () => fetchChatlessLeads(pipeline?.name ?? '', search, chatlessLimit),
+    enabled: showChatless,
+    placeholderData: keepPreviousData,
+  })
+  // They come after the last chat.
+  const allChatsShown = list.data !== undefined && conversations.length >= total
+  const noChatLeads = showChatless && allChatsShown ? (chatless.data?.items ?? []) : []
 
-  const { data: pipelines = [] } = useMyLeadCampaigns()
-  // A remembered pipeline that is gone (or not this user's) is ignored.
-  const pipeline = pipelines.find((p) => p.id === filters.pipelineId) ?? null
-  const leadsPage = useCampaignLeadsPage({ campaignId: pipeline?.id ?? '', staffId: '', anyStaff: true, scope: 'mine', search })
   const startConversation = useStartConversation()
-  // Lead status, product, flag and added-date filters read the chat contact's lead.
-  const { data: allLeads = [] } = useAllLeads()
-  const leadByContact = useMemo(() => new Map(allLeads.map((l) => [l.contact_id, l])), [allLeads])
-
-  function setFilters(next: InboxFilters) {
-    setFiltersState(next)
-    writeInboxFilters(next)
-  }
   function openLead(contactId: string) {
     startConversation.mutate(contactId, {
       onSuccess: (conversation) => navigate(`/inbox/${conversation.id}`),
@@ -245,32 +299,10 @@ export function InboxPage() {
     })
   }
 
-  // Chats that pass the filter dialog (the chips below narrow them further).
-  const shownChats = useMemo(() => {
-    return conversations
-      .filter((c) => (pipeline ? c.leadCampaignNames?.includes(pipeline.name) : true) && matchesInboxFilters(c, filters, c.contactId ? leadByContact.get(c.contactId) : undefined, now))
-      .sort(byLatest)
-  }, [conversations, pipeline, filters, now, leadByContact])
-  // Leads of the chosen pipeline nobody has chatted with yet. Any other filter is about chats, so it hides them.
-  const noChatLeads = useMemo(() => {
-    if (!pipeline || filter !== 'all' || countInboxFilters({ ...filters, pipelineId: null }) > 0) return [] as CrmLead[]
-    const chatted = new Set(conversations.map((c) => c.contactId))
-    return leadsPage.items.filter((l) => !chatted.has(l.contact_id))
-  }, [pipeline, filter, filters, conversations, leadsPage.items])
-
-  const counts = useMemo(
-    () => ({
-      all: shownChats.length,
-      unread: shownChats.filter((c) => c.unreadCount > 0).length,
-      open: shownChats.filter((c) => windowOpen(c, now)).length,
-    }),
-    [shownChats, now],
-  )
-  const visible = useMemo(
-    () => shownChats.filter((c) => (filter === 'unread' ? c.unreadCount > 0 : filter === 'open' ? windowOpen(c, now) : true)),
-    [shownChats, filter, now],
-  )
-  const activeFilters = countInboxFilters(filters)
+  const isLoading = !ready || list.isLoading
+  const isError = list.isError && !list.data
+  const visible = conversations
+  const activeFilters = activeFilterCount
   const agentFor = (c: Conversation) => (c.assignedAgentId && staffName.get(c.assignedAgentId)) || undefined
   const renderChat = (c: Conversation) => <ConversationRow key={c.id} conversation={c} agentName={agentFor(c)} onOpen={() => navigate(`/inbox/${c.id}`)} />
 
@@ -335,6 +367,27 @@ export function InboxPage() {
           </button>
         </div>
         <SearchBox value={search} onSubmit={setSearch} placeholder="Search name or number" />
+        {narrowed && (
+          <p className="text-[12.5px] text-[var(--text-muted)]" aria-live="polite">
+            {searching || isLoading ? (
+              'Searching…'
+            ) : (
+              <>
+                Total - <b className="text-[var(--text-h)]">{total.toLocaleString()}</b> chat{total === 1 ? '' : 's'} found{search ? ` for “${search}”` : ''}
+                {activeFilters > 0 ? ` · ${activeFilters} filter${activeFilters === 1 ? '' : 's'} on` : ''}
+              </>
+            )}
+          </p>
+        )}
+        {hasNew && (
+          <button
+            type="button"
+            onClick={() => void list.refetch()}
+            className="flex h-10 w-full items-center justify-center gap-2 rounded-xl bg-[var(--accent-bg)] text-[13px] font-semibold text-[var(--accent-strong)]"
+          >
+            <RefreshCw size={14} className={list.isFetching ? 'animate-spin' : ''} /> New message · Refresh
+          </button>
+        )}
       </div>
 
       <InboxFilterDialog open={filterOpen} onClose={() => setFilterOpen(false)} filters={filters} onApply={setFilters} />
@@ -345,7 +398,7 @@ export function InboxPage() {
         ) : isError ? (
           <ListNote icon={AlertCircle} tone="error" title="Couldn't load your chats" hint="Check your connection, then pull down or reopen Inbox to try again." />
         ) : visible.length === 0 && noChatLeads.length === 0 ? (
-          pipeline && leadsPage.isLoading ? (
+          showChatless && chatless.isLoading ? (
             <PageLoader />
           ) : search ? (
             <ListNote icon={Search} title={`No chats match “${search}”`} hint="Try a name or the last digits of the number." />
@@ -371,7 +424,7 @@ export function InboxPage() {
             {noChatLeads.length > 0 && (
               <>
                 <p className="sticky top-0 z-[1] bg-[var(--bg)] px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--text-muted)]">
-                  No chat yet · <span className="font-mono-num">{noChatLeads.length}</span>
+                  No chat yet · <span className="font-mono-num">{chatless.data?.total ?? noChatLeads.length}</span>
                 </p>
                 <div>
                   {noChatLeads.map((lead) => (
@@ -380,7 +433,18 @@ export function InboxPage() {
                 </div>
               </>
             )}
-            {pipeline && <InfiniteScrollFooter hasNextPage={Boolean(leadsPage.hasNextPage)} isFetchingNextPage={leadsPage.isFetchingNextPage} onLoadMore={() => void leadsPage.fetchNextPage()} />}
+            {!allChatsShown ? (
+              <InfiniteScrollFooter hasNextPage={limit < MAX_CHATS} isFetchingNextPage={loadingMore} onLoadMore={() => setLimit((n) => n + PAGE)} />
+            ) : (
+              noChatLeads.length > 0 && (
+                <InfiniteScrollFooter
+                  hasNextPage={noChatLeads.length < (chatless.data?.total ?? 0) && chatlessLimit < MAX_CHATS}
+                  isFetchingNextPage={chatless.isFetching && chatless.isPlaceholderData}
+                  onLoadMore={() => setChatlessLimit((n) => n + PAGE)}
+                />
+              )
+            )}
+            {!allChatsShown && limit >= MAX_CHATS && <p className="py-3 text-center text-[12px] text-[var(--text-muted)]">Search or filter to find older chats.</p>}
           </div>
         )}
       </div>

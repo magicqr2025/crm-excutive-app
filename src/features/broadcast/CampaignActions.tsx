@@ -23,9 +23,9 @@ export function RetryDialog({ campaign, onClose }: { campaign: Campaign; onClose
   const count = useQuery({
     queryKey: ['broadcast-retry-count', campaign.id],
     queryFn: async () => {
-      const report = await fetchCampaign(campaign.id)
-      if (report.recipients.length === 0) return { fresh: true, people: (await previewAudience(report.botId, report.config)).recipients }
-      return { fresh: false, people: report.recipients.filter((r) => r.status === 'failed').length }
+      const report = await fetchCampaign(campaign.id, { perPage: 1 })
+      if (report.recipientsTotal === 0) return { fresh: true, people: (await previewAudience(report.botId, report.config)).recipients }
+      return { fresh: false, people: report.statusCounts.failed }
     },
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowRightLeft, Check, Filter, KanbanSquare, User } from 'lucide-react'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -7,11 +7,13 @@ import { Dialog } from '@/components/ui/Dialog'
 import { PageLoader } from '@/components/ui/Spinner'
 import { SearchBox } from '@/components/ui/SearchBox'
 import { useToast } from '@/components/ui/useToast'
-import { useAllLeads, useLeadStageTypes, useLeadStatuses, useStaffList, useUpdateLead } from '@/api/queries'
-import type { CrmLead, CrmLeadStatus } from '@/api/crmApi'
-import { useIsAdminOrManager } from '@/store/useAuthStore'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { useLeadStageTypes, useLeadStatuses, useMyLeadCampaigns, useStaffList, useUpdateLead } from '@/api/queries'
+import { fetchLeadStageCounts, fetchLeadsPage, type CrmLead, type CrmLeadStatus } from '@/api/crmApi'
+import { useAuthStore, useIsAdminOrManager } from '@/store/useAuthStore'
 import { cn } from '@/lib/utils'
 
+const COLUMN_PAGE = 30
 const NO_STATUS = 'none'
 const NO_STATUS_COLOR = '#8c94a3'
 const SELECT_CLASS = 'h-10 w-full rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 text-sm text-[var(--text-h)]'
@@ -59,13 +61,94 @@ function LeadCard({ lead, onOpen, onMove }: { lead: CrmLead; onOpen: () => void;
   )
 }
 
+/** What every column asks the server for, apart from its own status. */
+interface BoardQuery {
+  staffId: string
+  allStaff: boolean
+  unassigned: boolean
+  search: string
+  campaignId: string
+}
+
+const fetchColumn = (q: BoardQuery, page: number, perPage: number, filters: { leadStatusId?: string; stageId?: string }) =>
+  fetchLeadsPage({
+    staffId: q.staffId,
+    allStaff: q.allStaff,
+    unassigned: q.unassigned,
+    search: q.search,
+    page,
+    perPage,
+    filters: { ...filters, campaignId: q.campaignId || undefined },
+  })
+
+/** One status column: its own leads, a page at a time. */
+function BoardColumn({ column, query, onOpen, onMove }: { column: Column; query: BoardQuery; onOpen: (lead: CrmLead) => void; onMove: (lead: CrmLead) => void }) {
+  // A column asks for its leads only once it is on screen or next to it: a business can have dozens
+  // of statuses, and asking for all of them at once leaves the last ones waiting in a queue.
+  const ref = useRef<HTMLElement>(null)
+  const [seen, setSeen] = useState(false)
+  useEffect(() => {
+    const el = ref.current
+    if (!el || seen) return
+    const watcher = new IntersectionObserver(([entry]) => entry.isIntersecting && setSeen(true), {
+      root: el.closest('[data-board]'),
+      rootMargin: '0px 320px',
+    })
+    watcher.observe(el)
+    return () => watcher.disconnect()
+  }, [seen])
+
+  const list = useInfiniteQuery({
+    enabled: seen,
+    queryKey: ['my-leads', 'board', column.id, query],
+    queryFn: ({ pageParam }) => fetchColumn(query, pageParam, COLUMN_PAGE, { leadStatusId: column.id }),
+    initialPageParam: 1,
+    getNextPageParam: (last, pages) => (pages.length < last.totalPages ? pages.length + 1 : undefined),
+  })
+  const items = list.data?.pages.flatMap((p) => p.items) ?? []
+  const total = list.data?.pages[0]?.total
+
+  return (
+    <section ref={ref} className="flex h-full w-[82vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-t-4 border-[var(--border)] bg-[var(--surface-hover)]" style={{ borderTopColor: column.color }}>
+      <header className="flex shrink-0 items-center gap-2 px-3 py-2" style={{ background: `color-mix(in srgb, ${column.color} 12%, var(--surface))` }}>
+        <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
+        <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--text-h)]">{column.label}</h2>
+        <span className="min-w-6 rounded-full px-2 py-0.5 text-center text-[11.5px] font-bold tabular-nums text-white" style={{ background: column.color }}>
+          {total?.toLocaleString() ?? '…'}
+        </span>
+      </header>
+      <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
+        {list.isPending ? (
+          <PageLoader />
+        ) : list.isError && items.length === 0 ? (
+          <p className="py-6 text-center text-[12px] text-[var(--error)]">Could not load these leads</p>
+        ) : items.length === 0 ? (
+          <p className="py-6 text-center text-[12px] text-[var(--text-muted)]">No leads</p>
+        ) : (
+          items.map((lead) => <LeadCard key={lead.id} lead={lead} onOpen={() => onOpen(lead)} onMove={() => onMove(lead)} />)
+        )}
+        {list.hasNextPage && (
+          <button
+            type="button"
+            onClick={() => void list.fetchNextPage()}
+            disabled={list.isFetchingNextPage}
+            className="h-10 w-full rounded-xl border border-[var(--border)] bg-[var(--surface)] text-[12.5px] font-semibold text-[var(--accent-strong)] disabled:opacity-60"
+          >
+            {list.isFetchingNextPage ? 'Loading…' : 'Load more'}
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}
+
 /** Your leads as columns, one per lead status. Swipe sideways between columns; tap "Move to…" to change a lead's status. */
 export function LeadBoardPage() {
   const navigate = useNavigate()
   const { show } = useToast()
   const seesAll = useIsAdminOrManager()
-  const { data: allLeads = [], isLoading } = useAllLeads()
-  const { data: statuses = [] } = useLeadStatuses()
+  const userId = useAuthStore((s) => s.user?.id ?? '')
+  const { data: statuses = [], isLoading: loadingStatuses } = useLeadStatuses()
   const { data: stageTypes = [] } = useLeadStageTypes()
   const { data: staff = [] } = useStaffList()
   const updateLead = useUpdateLead()
@@ -77,21 +160,11 @@ export function LeadBoardPage() {
   const [moving, setMoving] = useState<CrmLead | null>(null)
   const [showFilters, setShowFilters] = useState(false)
 
-  const pipelines = useMemo(() => {
-    const seen = new Map<string, string>()
-    for (const l of allLeads) for (const c of l.lead_campaigns) seen.set(c.id, c.name)
-    return [...seen].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name))
-  }, [allLeads])
-
-  const leads = useMemo(() => {
-    const term = search.trim().toLowerCase()
-    return allLeads.filter((l) => {
-      if (pipelineId && !l.lead_campaigns.some((c) => c.id === pipelineId)) return false
-      if (seesAll && staffId && (staffId === NO_STATUS ? l.assign_to_staff_id : l.assign_to_staff_id !== staffId)) return false
-      if (term && ![l.contact_name, l.contact_phone, l.contact_email].some((v) => v?.toLowerCase().includes(term))) return false
-      return true
-    })
-  }, [allLeads, search, pipelineId, staffId, seesAll])
+  const { data: pipelines = [] } = useMyLeadCampaigns()
+  const query = useMemo<BoardQuery>(() => {
+    const person = seesAll && staffId && staffId !== NO_STATUS ? staffId : ''
+    return { staffId: person || userId, allStaff: !person, unassigned: seesAll && staffId === NO_STATUS, search: search.trim(), campaignId: pipelineId }
+  }, [seesAll, staffId, userId, search, pipelineId])
 
   const sortedStatuses = useMemo(
     () =>
@@ -110,17 +183,6 @@ export function LeadBoardPage() {
     [sortedStatuses, stageId],
   )
 
-  const byColumn = useMemo(() => {
-    const map = new Map<string, CrmLead[]>(columns.map((c) => [c.id, []]))
-    for (const lead of leads) {
-      const column = columns.find((c) => c.name !== null && c.name === lead.lead_status)
-      if (column) map.get(column.id)?.push(lead)
-      // No matching column and no stage filter: bucket under "No status". Otherwise it belongs to another stage.
-      else if (!stageId) map.get(NO_STATUS)?.push(lead)
-    }
-    return map
-  }, [columns, leads, stageId])
-
   function moveTo(lead: CrmLead, status: CrmLeadStatus) {
     setMoving(null)
     if (lead.lead_status === status.lead_status) return
@@ -135,12 +197,20 @@ export function LeadBoardPage() {
 
   const hasFilters = search !== '' || pipelineId !== '' || staffId !== ''
   const pickedFilters = [pipelineId, staffId].filter(Boolean).length
-  // How many of the listed leads sit in each stage, for the stage buttons.
-  const inStage = (id: string | null) => {
-    if (!id) return leads.length
-    const names = new Set(statuses.filter((s) => s.stage_id === id).map((s) => s.lead_status))
-    return leads.filter((l) => l.lead_status && names.has(l.lead_status)).length
-  }
+  // The numbers on the stage buttons, all in one request.
+  const counts = useQuery({
+    queryKey: ['my-leads', 'board-count', query],
+    queryFn: () =>
+      fetchLeadStageCounts({ staffId: query.staffId, allStaff: query.allStaff, unassigned: query.unassigned, search: query.search, filters: { campaignId: query.campaignId || undefined } }),
+  })
+  const inStage = (id: string | null) => (counts.data ? (id === null ? counts.data.total : (counts.data.stages[id] ?? 0)) : undefined)
+  const everything = useQuery({
+    // Only the "of N" shown while filtering needs it.
+    enabled: hasFilters,
+    queryKey: ['my-leads', 'board-count', 'everything', userId],
+    queryFn: () => fetchColumn({ staffId: userId, allStaff: true, unassigned: false, search: '', campaignId: '' }, 1, 1, {}),
+  })
+  const shown = inStage(null)
 
   return (
     <div className="flex h-full flex-col overflow-hidden">
@@ -198,18 +268,18 @@ export function LeadBoardPage() {
               )}
             >
               {s.label}
-              <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', stageId === s.id ? 'bg-white/25' : 'bg-[var(--surface-hover)]')}>{inStage(s.id)}</span>
+              <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', stageId === s.id ? 'bg-white/25' : 'bg-[var(--surface-hover)]')}>{inStage(s.id) ?? '…'}</span>
             </button>
           ))}
         </div>
         <p className="text-[12px] font-medium text-[var(--text-muted)]">
-          {leads.length}
-          {hasFilters ? ` of ${allLeads.length}` : ''} lead{leads.length === 1 ? '' : 's'} · swipe for more columns
+          {shown?.toLocaleString() ?? '…'}
+          {hasFilters && everything.data ? ` of ${everything.data.total.toLocaleString()}` : ''} lead{shown === 1 ? '' : 's'} · swipe for more columns
         </p>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-auto px-3 pb-3 pt-2 sm:px-4">
-        {isLoading ? (
+      <div data-board className="min-h-0 flex-1 overflow-x-auto px-3 pb-3 pt-2 sm:px-4">
+        {loadingStatuses ? (
           <PageLoader />
         ) : statuses.length === 0 ? (
           <div className="flex flex-col items-center gap-2 py-12 text-center text-[var(--text-muted)]">
@@ -219,25 +289,9 @@ export function LeadBoardPage() {
           </div>
         ) : (
           <div className="flex h-full snap-x snap-mandatory gap-3">
-            {columns.map((column) => {
-              const items = byColumn.get(column.id) ?? []
-              return (
-                <section key={column.id} className="flex h-full w-[82vw] max-w-[300px] shrink-0 snap-start flex-col overflow-hidden rounded-2xl border border-t-4 border-[var(--border)] bg-[var(--surface-hover)]" style={{ borderTopColor: column.color }}>
-                  <header className="flex shrink-0 items-center gap-2 px-3 py-2" style={{ background: `color-mix(in srgb, ${column.color} 12%, var(--surface))` }}>
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: column.color }} />
-                    <h2 className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--text-h)]">{column.label}</h2>
-                    <span className="min-w-6 rounded-full px-2 py-0.5 text-center text-[11.5px] font-bold tabular-nums text-white" style={{ background: column.color }}>{items.length}</span>
-                  </header>
-                  <div className="scrollbar-thin min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-                    {items.length === 0 ? (
-                      <p className="py-6 text-center text-[12px] text-[var(--text-muted)]">No leads</p>
-                    ) : (
-                      items.map((lead) => <LeadCard key={lead.id} lead={lead} onOpen={() => navigate(`/contacts/${lead.id}`)} onMove={() => setMoving(lead)} />)
-                    )}
-                  </div>
-                </section>
-              )
-            })}
+            {columns.map((column) => (
+              <BoardColumn key={column.id} column={column} query={query} onOpen={(lead) => navigate(`/contacts/${lead.id}`)} onMove={setMoving} />
+            ))}
           </div>
         )}
       </div>

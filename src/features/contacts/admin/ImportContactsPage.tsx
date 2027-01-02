@@ -1,12 +1,20 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { useToast } from '@/components/ui/useToast'
+import { CountryCodeInput } from '@/components/ui/CountryCodeInput'
+import { WrongNumbers } from '@/components/WrongNumbers'
+import { ContactUploadLimitNotice, ContactUsageLine, useContactUploadCheck } from '@/components/ContactLimit'
+import { checkRows, type CheckedRow } from '@/lib/checkRows'
+import { addLeadsToContactGroup } from '@/api/crmApi'
+import { createGroup, fetchGroups } from '@/api/leadSetupApi'
 import { useQueryClient } from '@tanstack/react-query'
-import { Download, Upload } from 'lucide-react'
+import { ArrowLeft, Download, Upload } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
-import { Dialog } from '@/components/ui/Dialog'
 import { useLabels, useLeadStatuses } from '@/api/queries'
 import { setLeadLabels } from '@/api/crmApi'
 import { addLabels, importLead } from '@/api/leadSetupApi'
-import { downloadCsv } from '@/lib/csv'
+import { downloadCsv, safeText } from '@/lib/csv'
 import { cn } from '@/lib/utils'
 import { TEMPLATE_ROWS, readImportRows, type ImportRow } from './importRows'
 
@@ -17,8 +25,10 @@ interface RowResult {
   message: string
 }
 
-/** Mounted only while open. Rows are added one at a time, so each one gets its own result. */
-export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
+/** Rows are added one at a time, so each one gets its own result. */
+export function ImportContactsPage() {
+  const navigate = useNavigate()
+  const toast = useToast()
   const queryClient = useQueryClient()
   const { data: statuses = [] } = useLeadStatuses()
   const { data: labels = [] } = useLabels()
@@ -33,8 +43,46 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
   const [progress, setProgress] = useState(0)
   const [results, setResults] = useState<RowResult[] | null>(null)
   const stop = useRef(false)
+  // Used for rows whose number has no country code of its own.
+  const [countryCode, setCountryCode] = useState('91')
+  // Each row's number checked against its country's length; null when the row has no name or number.
+  const checks = useMemo(() => rows.map((r) => (r.name && r.phone ? checkRows([r], countryCode)[0] : null)), [rows, countryCode])
+  const checked = checks.filter((c): c is CheckedRow => c !== null)
+  const validRows = checked.filter((c) => c.valid)
+  const wrongRows = checked.filter((c) => !c.valid)
+  const missingCode = checked.filter((c) => !c.ownCode).length
+  const upload = useContactUploadCheck(!importing && !results ? validRows : [])
 
-  const close = () => !importing && onClose()
+  // Leaving the page stops the import after the row in progress; a refresh is warned about.
+  useEffect(() => () => void (stop.current = true), [])
+  useEffect(() => {
+    if (!importing) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [importing])
+
+  function downloadWrong() {
+    downloadCsv('wrong-numbers.csv', [
+      ['Name', 'Country Code', 'Mobile Number', 'Email', 'Lead Status', 'Label', 'Group', 'Problem'],
+      ...rows.flatMap((r, i) => {
+        const check = checks[i]
+        if (!check || check.valid) return []
+        // A "+971…" number is kept as typed: the + says which country it is.
+        const phone = /^[=@]/.test(r.phone) ? `'${r.phone}` : r.phone
+        return [[safeText(r.name), check.countryCode, phone, safeText(r.email), safeText(r.statusName), safeText(r.labelNames.join('|')), safeText(r.groupNames.join('|')), check.message]]
+      }),
+    ])
+  }
+
+  function reset() {
+    setRows([])
+    setFileName('')
+    setFileError('')
+    setResults(null)
+    setCommonLabelIds([])
+    setCountryCode('91')
+  }
 
   async function pick(file: File | undefined) {
     if (!file) return
@@ -69,16 +117,38 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
       }
     }
 
+    // Groups named in the file: find each one, creating those that don't exist yet.
+    const groupIdByName = new Map<string, string>()
+    const groupNames = new Map(rows.flatMap((r) => r.groupNames).map((n) => [n.toLowerCase(), n]))
+    let groupProblem = ''
+    if (groupNames.size > 0) {
+      try {
+        for (const g of await fetchGroups()) groupIdByName.set(g.name.toLowerCase(), g.id)
+        for (const [key, name] of groupNames) {
+          if (!groupIdByName.has(key)) groupIdByName.set(key, (await createGroup({ name, description: null, color: '#6d4cff' })).id)
+        }
+      } catch (err) {
+        groupProblem = err instanceof Error ? err.message : 'Could not create the groups'
+      }
+    }
+    // Filled as contacts are saved, then each group gets its people in one request.
+    const groupMembers = new Map<string, { leadId: string; outcome: RowResult }[]>()
+
     for (let i = 0; i < rows.length && !stop.current; i++) {
       const row = rows[i]
       // Line number in the file: the header is line 1.
-      const result = (ok: boolean, message: string) => outcomes.push({ row: i + 2, name: row.name || '(no name)', ok, message })
+      const result = (ok: boolean, message: string) => {
+        const outcome: RowResult = { row: i + 2, name: row.name || '(no name)', ok, message }
+        outcomes.push(outcome)
+        return outcome
+      }
+      const check = checks[i]
       const status = row.statusName ? statuses.find((s) => s.status !== '0' && s.lead_status.toLowerCase() === row.statusName.toLowerCase()) : undefined
-      if (!row.name || !row.phone) result(false, 'Missing name or mobile number')
+      if (!check || !check.valid) result(false, check?.message ?? 'Missing name or mobile number')
       else if (row.statusName && !status) result(false, `Lead status “${row.statusName}” not found`)
       else {
         try {
-          const lead = await importLead({ name: row.name, phone: row.phone, countryCode: row.countryCode || undefined, email: row.email || undefined, leadStatusId: status?.id })
+          const lead = await importLead({ name: row.name, phone: check.phone, countryCode: check.countryCode, email: row.email || undefined, leadStatusId: status?.id })
           const ids = [...new Set([...commonLabelIds, ...row.labelNames.flatMap((n) => labelIdByName.get(n.toLowerCase()) ?? [])])]
           let note = ''
           if (ids.length > 0) {
@@ -89,7 +159,12 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
             }
           }
           if (!note && labelProblem && row.labelNames.length > 0) note = `Added, but file labels could not be applied (${labelProblem})`
-          result(true, note)
+          const outcome = result(true, note)
+          for (const groupName of row.groupNames) {
+            const groupId = groupIdByName.get(groupName.toLowerCase())
+            if (groupId) groupMembers.set(groupId, [...(groupMembers.get(groupId) ?? []), { leadId: lead.id, outcome }])
+            else outcome.message = `Added, but not to the group “${groupName}”${groupProblem ? ` (${groupProblem})` : ''}`
+          }
         } catch (err) {
           result(false, err instanceof Error ? err.message : 'Could not add this contact')
         }
@@ -97,6 +172,20 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
       setProgress(i + 1)
     }
 
+    for (const [groupId, members] of groupMembers) {
+      for (let start = 0; start < members.length; start += 1000) {
+        const chunk = members.slice(start, start + 1000)
+        try {
+          await addLeadsToContactGroup(groupId, chunk.map((m) => m.leadId))
+        } catch (err) {
+          const reason = err instanceof Error ? err.message : 'request failed'
+          for (const m of chunk) m.outcome.message = `Added, but not to a group (${reason})`
+        }
+      }
+    }
+
+    const saved = outcomes.filter((o) => o.ok).length
+    toast.show({ title: `Import finished: ${saved} added, ${outcomes.length - saved} skipped`, tone: 'success' })
     setResults(outcomes)
     setImporting(false)
     void queryClient.invalidateQueries()
@@ -107,12 +196,17 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
   const notRun = results ? rows.length - results.length : 0
 
   return (
-    <Dialog open onClose={close} className="sm:max-w-lg">
-      <Dialog.Header>
-        <Dialog.Title>Import contacts</Dialog.Title>
-        <Dialog.CloseButton onClose={close} />
-      </Dialog.Header>
-      <Dialog.Body className="space-y-4">
+    <div className="flex h-full flex-col overflow-y-auto">
+      <PageHeader
+        title="Import contacts"
+        action={
+          <Button size="sm" variant="secondary" onClick={() => navigate('/contacts')}>
+            <ArrowLeft size={14} /> Contacts
+          </Button>
+        }
+      />
+      <div className="mx-auto w-full max-w-2xl space-y-4 p-3 sm:p-4">
+        <ContactUsageLine />
         {results ? (
           <>
             <p className="text-[14px] font-semibold text-[var(--text-h)]">
@@ -134,7 +228,7 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             <button type="button" onClick={() => downloadCsv('contacts-import-template.csv', TEMPLATE_ROWS)} className="flex h-9 items-center gap-1.5 text-[13px] font-medium text-[var(--accent-strong)]">
-              <Download size={14} /> Download CSV template
+              <Download size={14} /> Sample CSV template
             </button>
             <button
               type="button"
@@ -149,9 +243,20 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
             {fileError && <p className="text-[12.5px] text-[var(--error)]">{fileError}</p>}
             {rows.length > 0 && (
               <p className="text-[12.5px] text-[var(--text-muted)]">
-                {rows.length} row{rows.length === 1 ? '' : 's'} found. Name and Mobile Number are required. Put several labels in one cell like VIP|Diwali Lead.
+                {rows.length} row{rows.length === 1 ? '' : 's'} found, {validRows.length} ready to import. Name and Mobile Number are required. Put several labels or groups in one cell like
+                VIP|Diwali.
               </p>
             )}
+            {missingCode > 0 && (
+              <div className="space-y-1.5 rounded-2xl border border-[var(--border)] p-3">
+                <p className="text-[12.5px] text-[var(--text-muted)]">
+                  {missingCode} number{missingCode === 1 ? ' has' : 's have'} no country code in the file. Choose the country for {missingCode === 1 ? 'it' : 'them'}.
+                </p>
+                <CountryCodeInput value={countryCode} onChange={setCountryCode} className="max-w-[240px]" />
+              </div>
+            )}
+            <WrongNumbers rows={wrongRows} onDownload={downloadWrong} />
+            <ContactUploadLimitNotice check={upload.check} />
             {labels.length > 0 && (
               <div className="space-y-1.5">
                 <p className="text-[12.5px] font-medium text-[var(--text-h)]">
@@ -192,22 +297,29 @@ export function ImportContactsDialog({ onClose }: { onClose: () => void }) {
             )}
           </>
         )}
-      </Dialog.Body>
-      <Dialog.Footer>
         {results ? (
-          <Button className="w-full justify-center" onClick={onClose}>
-            Done
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" className="flex-1 justify-center" onClick={reset}>
+              Import another file
+            </Button>
+            <Button className="flex-1 justify-center" onClick={() => navigate('/contacts')}>
+              Go to Contacts
+            </Button>
+          </div>
         ) : importing ? (
           <Button variant="secondary" className="w-full justify-center" onClick={() => (stop.current = true)}>
             Stop after the current row
           </Button>
         ) : (
-          <Button className="w-full justify-center" onClick={() => void start()} disabled={rows.length === 0}>
-            Import {rows.length || ''} contact{rows.length === 1 ? '' : 's'}
+          <Button
+            className="w-full justify-center"
+            onClick={() => void start()}
+            disabled={validRows.length === 0 || (missingCode > 0 && !countryCode) || upload.checking || upload.blocked}
+          >
+            Import {validRows.length || ''} contact{validRows.length === 1 ? '' : 's'}
           </Button>
         )}
-      </Dialog.Footer>
-    </Dialog>
+      </div>
+    </div>
   )
 }

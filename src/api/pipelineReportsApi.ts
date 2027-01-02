@@ -1,5 +1,6 @@
 // Read-only pipeline reports. Same data as orm-whatsapp's Call Logs and Campaign Performance pages.
-import type { CrmFollowup, CrmLead } from '@/api/crmApi'
+import type { CrmMeeting } from '@/api/crmApi'
+import type { PipelineStats } from '@/features/campaigns/reports/performanceData'
 import { apiRequest, apiRequestWithMeta } from '@/lib/apiClient'
 import { crmSessionAuthHeaders } from '@/lib/crmSessionClient'
 import { toPageResult, type PageResult } from '@/lib/paging'
@@ -65,21 +66,17 @@ export async function fetchTeamCalls(pipelineId: string, filters: CallFilters, p
   return { ...toPageResult(result.data, result.meta), summary: result.summary as unknown as Record<string, number> | undefined }
 }
 
-/** Every open follow-up the viewer may see. */
-export function fetchOpenFollowups(): Promise<CrmFollowup[]> {
-  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', status: 'active' })
-  return apiRequest<CrmFollowup[]>(`/crm/followup/list?${query}`, { headers: crmSessionAuthHeaders() })
-}
-
-/** Every lead in one pipeline, whoever owns it. */
-export function fetchPipelineLeads(pipelineId: string): Promise<CrmLead[]> {
-  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', lead_campaign_id: pipelineId })
-  return apiRequest<CrmLead[]>(`/crm/cust-res/get-list?${query}`, { headers: crmSessionAuthHeaders() })
-}
-
-/** Every lead of the business (or one person's): the performance report counts them in the browser. */
-export function fetchReportLeads(staffId: string): Promise<CrmLead[]> {
-  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '' })
+/** Lead, payment and follow-up counts for the whole business (or one person's leads). */
+export function fetchPipelineStats(staffId: string): Promise<PipelineStats> {
+  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', stats: '1', tz_offset: String(-new Date().getTimezoneOffset()) })
   if (staffId) query.set('assign_to_staff_id', staffId)
-  return apiRequest<CrmLead[]>(`/crm/cust-res/get-list?${query}`, { headers: crmSessionAuthHeaders() })
+  return apiRequest<PipelineStats>(`/crm/cust-res/get-list?${query}`, { headers: crmSessionAuthHeaders() })
+}
+
+/** Meetings still scheduled from the start of today, soonest first. */
+export function fetchComingMeetings(): Promise<CrmMeeting[]> {
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const query = new URLSearchParams({ business_id: useAuthStore.getState().activeBusinessId ?? '', upcoming_from: today.toISOString() })
+  return apiRequest<CrmMeeting[]>(`/crm/meetings/list?${query}`, { headers: crmSessionAuthHeaders() })
 }

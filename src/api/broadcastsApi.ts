@@ -47,8 +47,12 @@ export interface Campaign {
   country: string
   recentSubscriberFilter: boolean
   templateName: string | null
-  /** Only on a single campaign's report. */
+  /** Only on a single campaign's report: one page of them. */
   recipients: Recipient[]
+  /** How many match the status and search asked for. */
+  recipientsTotal: number
+  /** How many of the searched recipients are in each status. */
+  statusCounts: Record<RecipientStatus, number>
   /** What was saved by the campaign form; sent back as it is when counting the audience. */
   config: { templateId?: string; audienceType?: 'any' | 'session'; sessionWindowHours?: number; messageText?: string } & Record<string, unknown>
 }
@@ -58,7 +62,13 @@ const request = <T>(path: string, method: 'GET' | 'POST' | 'PUT' | 'DELETE' = 'G
 const id = encodeURIComponent
 
 export const fetchCampaigns = (botId: string) => request<Campaign[]>(`/automation/broadcasts/list?bot_id=${id(botId)}`)
-export const fetchCampaign = (campaignId: string) => request<Campaign>(`/automation/broadcasts/detail/${id(campaignId)}`)
+export const RECIPIENTS_PER_PAGE = 20
+export function fetchCampaign(campaignId: string, opts: { page?: number; perPage?: number; search?: string; status?: RecipientStatus | '' } = {}) {
+  const query = new URLSearchParams({ page: String(opts.page ?? 1), per_page: String(opts.perPage ?? RECIPIENTS_PER_PAGE) })
+  if (opts.search) query.set('search', opts.search)
+  if (opts.status) query.set('status', opts.status)
+  return request<Campaign>(`/automation/broadcasts/detail/${id(campaignId)}?${query}`)
+}
 
 export interface AudiencePreview {
   recipients: number
